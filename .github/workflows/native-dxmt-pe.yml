@@ -1,0 +1,64 @@
+name: Native DXMT PE
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/core]
+    paths:
+      - .github/workflows/native-dxmt-pe.yml
+      - scripts/build_native_dxmt.py
+      - manifests/upstreams.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-dxmt-pe-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-pe:
+    if: github.event.repository.private
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Prepare official build dependencies
+        shell: bash
+        run: |
+          test "$(uname -m)" = arm64
+          if ! arch -x86_64 /usr/bin/true; then
+            sudo softwareupdate --install-rosetta --agree-to-license
+          fi
+          if ! xcrun -sdk macosx -f metal; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          for formula in meson ninja cmake pkgconf zstd; do
+            brew list --versions "$formula" || brew install "$formula"
+          done
+      - name: Build and inspect official PE components
+        shell: bash
+        run: |
+          if ! python3 scripts/build_native_dxmt.py --pe-only; then
+            find .local/build/native-dxmt-runs -name build.log -exec tail -100 {} \; || true
+            exit 1
+          fi
+      - name: Store private build evidence and payload
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: native-dxmt-pe
+          path: |
+            .local/build/native-dxmt-runs/*/receipt.json
+            .local/build/native-dxmt-runs/*/*.dll.txt
+            .local/build/native-dxmt-runs/*/build.log
+            .local/build/fx-*/work/out/dxmt-arm64ec/aarch64-windows/d3d11.dll
+            .local/build/fx-*/work/out/dxmt-arm64ec/aarch64-windows/d3d10core.dll
+            .local/build/fx-*/work/out/dxmt-arm64ec/aarch64-windows/dxgi.dll
+            .local/build/fx-*/work/out/dxmt-arm64ec/aarch64-windows/winemetal.dll
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 5

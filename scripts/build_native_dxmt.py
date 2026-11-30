@@ -15,7 +15,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / ".local" / "build"
-TARGETS = ("fetch", "pe-arm64ec", "client-arm64", "payload-arm64ec")
+PE_TARGETS = ("fetch", "pe-arm64ec")
+TARGETS = (*PE_TARGETS, "client-arm64", "payload-arm64ec")
 TOOLCHAIN = "llvm-mingw-20260908-ucrt-macos-universal"
 PAYLOAD = {
     "aarch64-windows/d3d11.dll": ("D3D11CreateDevice", "D3D11CreateDeviceAndSwapChain"),
@@ -30,7 +31,7 @@ def output(*argv, cwd=None):
     return subprocess.check_output(argv, cwd=cwd, text=True, stderr=subprocess.STDOUT).strip()
 
 
-def preflight():
+def preflight(pe_only=False):
     if (platform.system(), platform.machine()) != ("Darwin", "arm64"):
         return ["Official PE target requires native Apple Silicon macOS."], {}
     errors = []
@@ -41,9 +42,11 @@ def preflight():
         ("Metal", ("xcrun", "-sdk", "macosx", "-f", "metal")),
         ("Rosetta", ("arch", "-x86_64", "/usr/bin/true")),
         ("Homebrew", ("brew", "--version")),
-        ("Docker", ("docker", "info", "--format", "{{.OSType}} {{.Architecture}} {{.ServerVersion}}")),
         ("make", ("make", "--version")),
     )
+    if not pe_only:
+        probes += (("Docker", ("docker", "info", "--format",
+                              "{{.OSType}} {{.Architecture}} {{.ServerVersion}}")),)
     for name, command in probes:
         try:
             versions[name] = output(*command) or "available"
@@ -87,11 +90,13 @@ def prepare_source(component):
     return source
 
 
-def inspect_payload(source, report):
+def inspect_payload(source, report, pe_only=False):
     tool = source / "work/cache/toolchains" / TOOLCHAIN / "bin/llvm-readobj"
-    payload = source / "work/out/dxmt"
+    payload = source / ("work/out/dxmt-arm64ec" if pe_only else "work/out/dxmt")
     hashes = {}
     for relative, symbols in PAYLOAD.items():
+        if pe_only and not relative.endswith(".dll"):
+            continue
         binary = payload / relative
         data = binary.read_bytes()
         if binary.suffix == ".dll":
@@ -125,7 +130,8 @@ def inspect_payload(source, report):
     return hashes
 
 
-def build(versions):
+def build(versions, pe_only=False):
+    targets = PE_TARGETS if pe_only else TARGETS
     BUILD.mkdir(mode=0o700, parents=True, exist_ok=True)
     with (BUILD / "native-dxmt.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -138,14 +144,14 @@ def build(versions):
         print(f"BUILD log and inspection reports: {report}", flush=True)
         with (report / "build.log").open("wb") as log:
             subprocess.run(
-                ["bash", "host/dxmt/build.sh", *TARGETS], cwd=source,
+                ["bash", "host/dxmt/build.sh", *targets], cwd=source,
                 env={**os.environ, "JOBS": "2", "DXMT_PREBUILT_METAL": ""},
                 stdout=log, stderr=subprocess.STDOUT, check=True,
             )
-        hashes = inspect_payload(source, report)
+        hashes = inspect_payload(source, report, pe_only)
         receipt = {
-            "fx": component, "targets": TARGETS, "host_tools": versions,
-            "sha256": hashes, "payload_relative_to_source": "work/out/dxmt",
+            "fx": component, "targets": targets, "host_tools": versions,
+            "sha256": hashes, "payload_relative_to_source": "work/out/dxmt-arm64ec" if pe_only else "work/out/dxmt",
             "runtime_verified": False,
         }
         (report / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
@@ -154,14 +160,15 @@ def build(versions):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--preflight", action="store_true", help="check local tools without fetching or building")
+    parser.add_argument("--pe-only", action="store_true", help="build and inspect only the ARM64X PE components")
     args = parser.parse_args()
     try:
-        errors, versions = preflight()
+        errors, versions = preflight(args.pe_only)
         print(json.dumps(versions, indent=2))
         if errors:
             parser.exit(1, "\n".join(errors) + "\n")
         if not args.preflight:
-            build(versions)
+            build(versions, args.pe_only)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.exit(1, f"Native DXMT BUILD failed: {exc}\n")
 

@@ -6,11 +6,10 @@ root=$(pwd -P)
 dev="$root/.local/environments/DEV-NATIVE"
 app="$dev/FX Steam Launcher.app"
 disk="$dev/steamos.img"
-[[ $# == 0 ]] || { echo "Usage: bash scripts/boot-dev-offline.sh" >&2; exit 2; }
-[[ $(sysctl -n kern.memorystatus_vm_pressure_level) == 1 ]] || {
-    echo "Host memory pressure is above normal. DEV boot deferred." >&2
-    exit 1
-}
+if [[ $# -gt 1 || ($# -eq 1 && $1 != --preflight) ]]; then
+    echo "Usage: bash scripts/boot-dev-offline.sh [--preflight]" >&2
+    exit 2
+fi
 if pgrep -x steamac-vm >/dev/null; then
     echo "FX is already running. DEV boot deferred." >&2
     exit 1
@@ -37,6 +36,44 @@ if (
 PY
 codesign --verify --strict \
     -R='anchor apple generic and certificate leaf[subject.OU] = "V25VKGTW55" and identifier "es.fxgam.steamac"' "$app"
+
+python3 - <<'PY'
+import re
+import subprocess
+import sys
+import time
+
+
+def sysctl(key):
+    return subprocess.check_output(["/usr/sbin/sysctl", "-n", key], text=True).strip()
+
+
+samples = []
+for index in range(3):
+    pressure = sysctl("kern.memorystatus_vm_pressure_level")
+    if pressure != "1":
+        sys.exit(f"Host memory pressure is not normal (level {pressure}). DEV boot deferred.")
+    used = re.search(r"\bused\s*=\s*([0-9.]+)([KMG])\b", sysctl("vm.swapusage"))
+    if used is None:
+        sys.exit("Could not read current swap usage. DEV boot deferred.")
+    value, unit = used.groups()
+    samples.append(float(value) * {"K": 1 / 1024, "M": 1, "G": 1024}[unit])
+    if index < 2:
+        time.sleep(2)
+
+growth = samples[-1] - samples[0]
+if samples[0] < samples[1] < samples[2] and growth >= 64:
+    sys.exit(f"Swap is actively growing (+{growth:.0f} MiB in about 4 seconds). DEV boot deferred.")
+print(f"Host memory pressure normal in all three samples. Swap change {growth:+.1f} MiB.")
+PY
+if pgrep -x steamac-vm >/dev/null; then
+    echo "FX started during preflight. DEV boot deferred." >&2
+    exit 1
+fi
+if [[ ${1:-} == --preflight ]]; then
+    echo "DEV offline preflight passed."
+    exit 0
+fi
 umask 077
 export STEAMAC_DEFAULTS_DOMAIN=io.github.lsjop.protonfx.native
 exec "$app/Contents/MacOS/steamac-vm" \
