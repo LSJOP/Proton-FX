@@ -20,3 +20,18 @@ Use FX's x86-64 `d3d11_device_test.exe` from the Linux build artifact. It exerci
 After Level 00, copy the assembled payload and `scripts/manage_native_overlay.py` into private DEV storage. As the ordinary guest user with Steam stopped, pass the boot ID from the current verified Level 00 receipt to `manage_native_overlay.py install --boot-id BOOT_ID --payload PAYLOAD_DIR`. The script checks the installed FX installer and uses its staging logic, a private Steam tool ID and a distinct compatdata suffix. Run `check` with the same options to verify the stock Proton receipt, prefix guard and deployed payload against the build. Select the experimental entry corresponding to `proton_fx_native_experimental` and verify the mapping before launch.
 
 To roll back, restore the previous Steam tool selection, exit Steam, then run `manage_native_overlay.py disable --boot-id BOOT_ID`. Disabling moves the experimental tool outside Steam's compatibility-tools directory. It preserves the isolated prefix and leaves the stock and historical tool trees intact. Confirm the original mapping before resuming the historical baseline.
+
+## 2026-12-01 offline DEV result
+
+The signed layer is attached explicitly as a read-only second disk. The VM has no external network device and no host share. The payload was transferred through the authenticated serial console and verified against the assembly checksums inside the Guest. With DEV Steam stopped, the experiment installed and checked the isolated Steam tool, keeping the probe prefix separate from the game.
+
+Run the existing x86-64 probe using the installed `SteamLinuxRuntime_4-arm64/_v2-entry-point` and the experimental tool's `run` entry. Pass the Guest graphical session's X11 display and user runtime directory when starting from serial. The first attempt without a display timed out after WMTR connected. With `DISPLAY=:0` and the Guest runtime directory, a Windows command file captured the probe's own output and exit code.
+
+Observed results include:
+
+- AArch64 probe process ELF and actual mappings for `libarm64ecfex.so`, the isolated Prefix D3D11 PE and the installed AArch64 `winemetal.so`.
+- Loader events for the x86-64 probe, ARM64EC FEX builtin, DXGI, D3D11 and WineMetal PE. The loaded overlay payload matched the verified ARM64X build.
+- WMTR ring connection with 64 slots. The probe reported D3D11 device creation and `D3D11 GPU readback: passed` with exit code 0.
+- The probe uses an offscreen buffer. Swapchain presentation and Steam's own tool selection still need verification. Neither the legacy nor the Native game was launched.
+
+The real DEV tool was then disabled, removed from the compatibility-tools directory, and reinstalled from the verified payload. The probe prefix survived and the stock Proton entry point, version file and tool manifest digests were unchanged. This verifies tool-level recovery. A full disk restoration, isolated SSH transport and Steam Cloud/account acceptance remain pending.

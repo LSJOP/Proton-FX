@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-01 · Offline Native DXMT integration
+
+- Explicitly attached the signed FX Guest layer read-only and verified test writes on the existing isolated DEV disk.
+- Installed and checked the experimental tool over the existing ARM64 Proton depot, then passed the x86-64 DX11 GPU readback probe through the ARM64 runtime.
+
 ## 2026-12-01 · Complete Native DXMT payload
 
 - Built and inspected official ARM64X DLLs on macOS ARM64 and assembled the five-file payload.

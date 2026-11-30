@@ -22,3 +22,9 @@ Use `bash scripts/boot-dev-offline.sh` when host memory pressure returns to norm
 After the host returned to normal with stable swap, a four-vCPU, 6 GiB offline boot reached the Guest multi-user target, mounted /home and exited after a graceful shutdown request. The FX process opened the bound DEV image. Its mtime advanced; BASELINE remained read-only, immutable and unchanged. SSH was disabled for the offline boot. Level 00 remains incomplete. See the [boot record](../research/native-payload-20261201.md).
 
 The serial retry used a controlling foreground PTY. FX's console otherwise only forwards output. The ordinary Guest account authenticated, and read-only commands confirmed AArch64, a boot ID, a machine identity hash, writable /home, SSH host-key fingerprints and the Steam-managed Proton 11.0 (ARM64) directory. Guest identity evidence remains private. The Steam configuration readback did not establish Steam Cloud protection. SSH transport, cloud/account isolation, recovery and full Level 00 are still open.
+
+## Offline integration scope
+
+Online game operation still requires the independent SSH and Steam Cloud/account checks. For the disconnected graphics probe, the host checked the FX worker and DEV disk binding, the authenticated Guest confirmed its own writable home, and no host filesystem share or default network route was present. A test file written beneath the private Guest state directory survived a shutdown and reboot. The BASELINE stayed immutable with unchanged metadata. The existing DEV image remains the only writable VM image in the test. A full image restore has yet to be exercised.
+
+An explicit FX disk argument suppresses FX's default secondary-disk setup. The offline launcher now explicitly attaches the signed FX layer as a read-only secondary disk, which restores the official Guest graphics and overlay tools.
