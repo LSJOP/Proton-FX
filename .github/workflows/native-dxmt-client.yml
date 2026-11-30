@@ -1,5 +1,12 @@
 name: Native DXMT WineMetal client
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/core]
+    paths:
+      - .github/workflows/native-dxmt-client.yml
+      - scripts/build_native_client.sh
+      - manifests/upstreams.json
 permissions:
   contents: read
 concurrency:
