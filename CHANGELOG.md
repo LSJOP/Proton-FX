@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-01 · HELLDIVERS 2 Steam comparison
+
+- Rechecked the historical DX11 launch and EAC success with build 26568081. The Native launch used the same game files and settings in a separate prefix and reached the official EAC loader's module mapping error 206.
+- Disabled FX statistics sharing for DEV boots. Recorded the Steam Cloud behavior and recovery in the runtime evidence.
+
 ## 2026-12-01 · Incremental development and live Native window
 
 - Made Levels 00–06 progress records and removed host pressure and swap hard stops in development preflight. Retained bound DEV disk and signed FX checks, isolated writes and account and cloud protections.

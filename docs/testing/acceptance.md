@@ -24,6 +24,8 @@ From the bound DEV Guest, copy the assembled payload and `scripts/manage_native_
 
 To roll back, restore the previous Steam tool selection, exit Steam, then run `manage_native_overlay.py disable --boot-id BOOT_ID`. Disabling moves the experimental tool outside Steam's compatibility-tools directory. It preserves the isolated prefix and leaves the stock and historical tool trees intact. Confirm the original mapping before resuming the historical baseline.
 
+Use the same `install` command with a newly verified payload to update components or a retained earlier payload to restore them. The FX installer stages the tool before replacing the active directory. The per-title compatdata stays separate.
+
 ## 2026-12-01 offline DEV result
 
 The signed layer is attached explicitly as a read-only second disk. The VM has no external network device and no host share. The payload was transferred through the authenticated serial console and verified against the assembly checksums inside the Guest. With DEV Steam stopped, the experiment installed and checked the isolated Steam tool, keeping the probe prefix separate from the game.
@@ -48,3 +50,13 @@ Reuse the bound offline Guest, ARM64 Runtime 4, signed 1.9.17 executor, experime
 On 2026-12-01 the reused probe exited 0 after 180 successful Presents. In the direct serial launch, the Host Executor logged 180 drawable callbacks and zero positive presentation timestamps. FX keeps the WMTR game layer hidden while Gamescope focuses Steam. A repeat with a temporary Gamescope ID for the probe window, on the game Xwayland display, recorded the FX focus transition and 174 positive drawable timestamps across the same 180 callbacks. The probe exited 0 and the original Gamescope focus order was restored.
 
 DEV Steam registered `proton_fx_native_experimental`, loaded its manifest and resolved the ARM64 Runtime 4 command prefix. In the actual HELLDIVERS 2 compatibility menu, Valve Proton, Proton-JE and `Proton-FX Native DXMT (Experimental)` were present. Choosing Proton-FX and then restoring the historical Proton-JE produced both per-title mapping entries in Steam's compatibility log. This verified discovery and selection with the installed Steam depot. The window probe used its own compatdata.
+
+## HELLDIVERS 2 through DEV Steam
+
+Build 26568081 launched under the historical Proton-JE + x86_64 DXMT mapping. Easy Anti-Cheat reported in-game load success (301), the FX window rendered the opening and the Guest exposed two unmuted game audio streams. The game's launch wrapper exited 0 after an Alt+F4 request. Current bridge interaction and audible output were outside the captured evidence. The earlier bridge evidence is documented in the [HD2FXNative upstream report](https://github.com/fxgl/steamac/issues/135).
+
+The Native launch reused two settings files in the independent suffix prefix. DEV Steam selected the experimental tool and ran the official VC redistributable and protected entry point with `--use-d3d11`. AArch64 Wine and the ARM64EC FEX builtin loaded. Easy Anti-Cheat installed its service and downloaded the Linux client module with HTTP 200. At Wine module mapping it returned 206. The protected launcher displayed the error and closed on request. The game renderer and bridge were not reached. Steam accepted the request to install Valve's EAC Runtime, but DEV Steam produced neither an active download nor a local installation receipt. The same-title upstream report remains open. The official launch and security checks were used. [FX issue #36](https://github.com/fxgl/steamac/issues/36)
+
+Steam honored the per-title Cloud switch during the historical run. After restart it downloaded one Cloud save into isolated DEV before the Native run. The exit log showed an upload phase with no new upload observed. DEV Steam Cloud was then disabled globally. FX sent a session statistic before its DEV sharing setting was disabled. The boot script now writes that setting only in the DEV preferences domain and sends frame dumps to project evidence storage. The first legacy dump used FX's default host Logs location.
+
+The two runs did not reach comparable scenes. FX statistics covering the Native launcher error dialog are not gameplay measurements.

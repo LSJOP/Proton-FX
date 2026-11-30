@@ -45,6 +45,7 @@ umask 077
 export STEAMAC_DEFAULTS_DOMAIN=io.github.lsjop.protonfx.native
 export STEAMAC_GAME_STATS_FILE="$root/.local/evidence/dev-native-game-stats.json"
 export STEAMAC_STREAM_DIR="$dev/stream"
+/usr/bin/defaults write "$STEAMAC_DEFAULTS_DOMAIN" shareGameStats -bool false
 exec "$app/Contents/MacOS/steamac-vm" \
     --disk "$disk" --disk "$app/Contents/Resources/steamac-layer.img:ro" \
     --no-share --no-share-library --no-net --no-ssh \
