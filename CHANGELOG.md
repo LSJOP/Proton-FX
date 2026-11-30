@@ -4,7 +4,7 @@
 
 - Built and inspected official ARM64X DLLs on macOS ARM64 and assembled the five-file payload.
 - Verified experimental overlay lifecycle on fixtures, including installation with the real payload.
-- Booted the existing DEV clone offline at reduced VM resources and verified the actual disk binding and filesystem unmount.
+- Booted the existing DEV clone offline at reduced VM resources and verified actual disk binding and filesystem unmount. Authenticated over the foreground serial console and confirmed the installed Valve ARM64 tool directory.
 
 ## 2026-12-01 · Native build split
 

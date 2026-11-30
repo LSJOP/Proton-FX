@@ -20,3 +20,5 @@ Use `bash scripts/boot-dev-offline.sh` when host memory pressure returns to norm
 ## Subsequent offline boot
 
 After the host returned to normal with stable swap, a four-vCPU, 6 GiB offline boot reached the Guest multi-user target, mounted /home and exited after a graceful shutdown request. The FX process opened the bound DEV image. Its mtime advanced; BASELINE remained read-only, immutable and unchanged. SSH was disabled for the offline boot. Level 00 remains incomplete. See the [boot record](../research/native-payload-20261201.md).
+
+The serial retry used a controlling foreground PTY. FX's console otherwise only forwards output. The ordinary Guest account authenticated, and read-only commands confirmed AArch64, a boot ID, a machine identity hash, writable /home, SSH host-key fingerprints and the Steam-managed Proton 11.0 (ARM64) directory. Guest identity evidence remains private. The Steam configuration readback did not establish Steam Cloud protection. SSH transport, cloud/account isolation, recovery and full Level 00 are still open.
