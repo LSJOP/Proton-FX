@@ -8,12 +8,15 @@ import os
 from pathlib import Path
 import platform
 import sys
+import tempfile
 
 FX_PIN = "30db882e366ec0eb0b8ca16524ff43fb26c7eb03"
 INSTALLER = Path("/usr/lib/steamac/steam-dxmt-arm64ec")
 INSTALLER_HASH = "907bdc3b5300a39f0d92a46f67a2b833774536f2e2ed486d16094f459263359c"
 TOOL_ID = "proton_fx_native_experimental"
 TOOL_DIR = "proton-fx-native-experimental"
+TOOL_LABEL = "Proton-FX Native DXMT (Experimental)"
+UPSTREAM_LABEL = '"display_name" "SteamMac DXMT (ARM64EC)"'
 PREFIX_SETUP = """#!/bin/sh
 case ${STEAM_COMPAT_DATA_PATH:-} in
     /*) ;;
@@ -63,12 +66,16 @@ def manage(overlay, operation, steam, payload=None):
             raise ValueError(f"Unexpected symlink in managed path: {path}")
     if target.exists() and not (target / overlay.RECEIPT).is_file():
         raise ValueError("Existing experimental tool has no Proton-FX receipt")
+    manifest = target / "compatibilitytool.vdf"
     if operation == "check":
         if payload is None:
             raise ValueError("--payload is required for check")
         verify_payload(overlay, payload)
         if not overlay.available(stock, target):
             raise ValueError("Experimental tool layout or stock Proton receipt is invalid")
+        registration = manifest.read_text()
+        if f'"{TOOL_ID}"' not in registration or f'"display_name" "{TOOL_LABEL}"' not in registration:
+            raise ValueError("Experimental tool registration is invalid")
         if (target / "tool/run").read_text() != overlay.RUN:
             raise ValueError("Experimental tool prefix binding is invalid")
         for name in overlay.DXVK:
@@ -101,6 +108,14 @@ def manage(overlay, operation, steam, payload=None):
         raise ValueError("--payload is required for install")
     verify_payload(overlay, payload)
     overlay.install(stock, payload, target)
+    registration = manifest.read_text()
+    if UPSTREAM_LABEL in registration:
+        with tempfile.NamedTemporaryFile(mode="w", dir=target, delete=False) as staged:
+            staged.write(registration.replace(UPSTREAM_LABEL, f'"display_name" "{TOOL_LABEL}"', 1))
+        try:
+            Path(staged.name).replace(manifest)
+        finally:
+            Path(staged.name).unlink(missing_ok=True)
     manage(overlay, "check", steam, payload)
 
 

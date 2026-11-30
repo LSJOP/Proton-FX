@@ -35,3 +35,11 @@ Observed results include:
 - The probe uses an offscreen buffer. Swapchain presentation and Steam's own tool selection still need verification. Neither the legacy nor the Native game was launched.
 
 The real DEV tool was then disabled, removed from the compatibility-tools directory, and reinstalled from the verified payload. The probe prefix survived and the stock Proton entry point, version file and tool manifest digests were unchanged. This verifies tool-level recovery. A full disk restoration, isolated SSH transport and Steam Cloud/account acceptance remain pending.
+
+## Window probe
+
+The [DXVK D3D11 triangle sample](https://github.com/doitsujin/dxvk-tests/blob/257d9e47c1e6092df1f5da4ab36367769cb13f35/d3d11/d3d11_triangle.cpp) renders through a Win32 swap chain. The project patch writes the result after 180 successful Presents or on a failed Present. It retains the sample's renderer. The [ARM64 build](https://github.com/LSJOP/Proton-FX/actions/runs/46481283132) produced x86-64 PE SHA-256 `2481dacb36cd57e4a314f341c198476956c228d1a0b2dbcfcd9e55218edeafbb`, which matched the downloaded executable.
+
+Reuse the accepted offline Guest binding, ARM64 Runtime 4, signed 1.9.17 executor, existing experimental tool and independent probe prefix. Record the application's successful Present count and exit status, the WMTR Host Executor's positive drawable presentation timestamps under `WMTR_PRESENT_TRACE=1`, and mappings for Wine, FEX and DXMT. The readback log and the five-file [payload fingerprints](../research/native-payload-20261201.md) remain the baseline evidence. The window test did not start because another FX instance was active.
+
+The experimental VDF uses the ID `proton_fx_native_experimental` and display name `Proton-FX Native DXMT (Experimental)`. The migration was tested against an existing FX-generated VDF and the real payload in a fixture. Steam enumeration and per-title selection require live validation.

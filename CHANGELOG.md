@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Upstream window probe
+
+- Built the pinned DXVK D3D11 triangle sample with a bounded Present counter and clean exit.
+- Added a Proton-FX display name to the experimental Steam registration and verified repeat installation against the existing payload fixture.
+- Recorded upstream-first development practices.
+
 ## 2026-12-01 · Offline Native DXMT integration
 
 - Explicitly attached the signed FX Guest layer read-only and verified test writes on the existing isolated DEV disk.
