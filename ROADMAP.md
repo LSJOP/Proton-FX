@@ -3,8 +3,8 @@
 | Phase | Exit evidence |
 | --- | --- |
 | 01 | Verified local handoff and historical evidence index |
-| 02 | Independent DEV-NATIVE, DEV-LEGACY, BASELINE and BUILD with Level 00 receipts |
-| 03 | Official payload or pinned reproducible PE/ELF build and ABI checks |
+| 02 | Historical DX11 CoW baseline, independent DEV-NATIVE, Level 00 receipts and bridge recheck |
+| 03 | Official payload or pinned reproducible PE/ELF build and ABI checks, prepared alongside Phase 02 |
 | 04 | Actual Steam selection, Native runtime module loads, WMTR and Metal presentation |
 | 05 | Repeatable ordinary x86_64 and DX11 test with audio, input and resource metrics |
 | 06 | Official HELLDIVERS 2 launch, bridge, interaction, sound and clean restart |

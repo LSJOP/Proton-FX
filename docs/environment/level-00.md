@@ -1,19 +1,18 @@
 # Phase 02 · Level 00
 
-| Check | 2026-12-01 |
+| Check | 2026-12-01 evidence |
 | --- | --- |
-| Host and filesystem | Apple Silicon, 24 GiB unified memory, external APFS, about 1.0 TiB available |
-| Production and historical images | Protected. Existing historical master explicitly contains Steam login and game data. |
-| Host load | Observed memory pressure warning and 14.4 GiB swap in use. VM boot and heavy builds deferred. |
-| Independent local storage | Directories created for Native, Legacy, baseline and build. Both DEV directories contain separate signature-verified FX 1.9.17 bundles. No guests provisioned. |
-| Seed, shutdown and active writers | Official CLI preflight with a dedicated Native preference domain exited at Valve's agreement prompt and created no image. Existing historical master is excluded. |
-| Unique disk, actual writes and restore | NOT RUN on a real new SteamOS disk |
-| Dedicated FX domain, SSH trust, Guest mount and Steam state | NOT RUN |
-| BUILD runtime | Dedicated Linux environment pending |
-| Level 00 | BLOCKED on Valve agreement acceptance and safe host resources for live checks |
+| Historical source identity | The cold-regression script identified the same work image as the FX host log paired with the final 1.9.17 DXMT boot. The historical renderer log reports loaded DXMT modules and D3D feature level 12.1. |
+| Shutdown and source ownership | The final host log shows Guest unmount of /home, deactivation of swap and System Power Off. No competing handle was observed around cloning, and the exclusive lock used by FX was acquired. The historical source stayed in place. |
+| APFS CoW | Two strict clonefile calls produced distinct same-volume file identities, each 144,286,154,752 logical bytes. Sixty-five 64 KiB regions matched among source and both clones. Source identity, size and modification/change times matched before and after. |
+| BASELINE | Read-only and user-immutable. Kept offline. |
+| DEV-NATIVE | Private writable clone, separate vendor-signed FX app, dedicated preference domain, explicit DXMT host library and offline first-boot entry point. |
+| Existing project images | No project VM images existed before this step. Migrated both project-owned FX app copies into the consolidated environment directories. |
+| Shared Metal cache | FX's startup probe uses a unique exclusive temporary file and unlinks it. The directory is a per-user, bundle-ID system compiler cache. Keep normal cache behavior and avoid deleting, redirecting or changing permissions on the shared tree. Guest shader and game caches remain on the isolated image. Live cache behavior is pending. |
+| Host load | Memory pressure level 2 and roughly 14.4 GiB swap in use. The project entry point refused to start FX. |
+| Live binding, writable layer, SSH and recovery | Pending. No DEV VM was booted. |
+| Historical gameplay recheck | Pending. No new bridge, movement, menus, sound or exit evidence. |
 
-Keep the private environment receipt fail-closed. On first boot, use the new test disk and separate settings, with host shares disabled. Verify actual FX process and disk identity, SSH listener and host key, guest boot and mount identity, independent Steam state and all writable paths. Verify real test writes and recovery on an independently identified test disk before deploying Proton.
+Historical component anchors for DEV readback are Proton-JE 11.0-20261014-3 with ntdll prefix `a699b73899f8`, active RF FEX `ce93cadae7b7`, Runtime 4 `4.0.20261021.265997`, active DXMT D3D11 `139a2752b292` and WineMetal `187eb37633f1`. These values come from the historical run. Read them back from the clone after boot.
 
-The signed launcher logged a writable Metal compiler cache at its common bundle-ID cache path during CLI startup. Separate preferences and app paths alone do not establish host cache isolation. Check actual cache paths before live validation and resolve overlapping writable state.
-
-Official seed creation requires acceptance of the [SteamOS agreement](https://store.steampowered.com/steamos/download/?ver=steamframe) and [Steam Subscriber Agreement](https://store.steampowered.com/subscriber_agreement/). The CLI preflight was run without recording acceptance.
+Use `bash scripts/boot-dev-offline.sh` when host memory pressure returns to normal and FX is idle. It accepts only the bound DEV clone, verifies the signed app and boots without a host share, network or SSH. Validate the FX PID and actual open disk, then verify the Guest mount and writable paths. Use a dedicated unused localhost forwarding port and separate known-hosts file for a later SSH run. Validate account use and Steam Cloud state before enabling the network and Steam. Keep game settings intact. Run the historical DX11 checks before changing the Steam tool assignment. Verify real write isolation and recovery before installing Native components.
