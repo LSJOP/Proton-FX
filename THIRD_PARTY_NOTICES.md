@@ -8,3 +8,5 @@ The repository currently ships original project documentation and tooling. Upstr
 - Obtain SteamOS, Steam Runtime and games through their official channels. Record source, build recipe, architecture, digest, notices and redistribution rights per artifact before publication.
 
 See [locked upstream references](manifests/upstreams.json).
+
+The Phase 03 runner delegates to FX’s pinned build instructions. Build output stays local and includes no cleared redistribution grant. Review the precise FX, DXMT, Wine crt, LLVM and ELF artifacts before any distribution.
