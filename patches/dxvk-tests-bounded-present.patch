@@ -1,16 +1,14 @@
 diff --git a/d3d11/d3d11_triangle.cpp b/d3d11/d3d11_triangle.cpp
-index d8d9f77..6966680 100644
+index d8d9f77..f110542 100644
 --- a/d3d11/d3d11_triangle.cpp
 +++ b/d3d11/d3d11_triangle.cpp
 @@ -11,0 +12 @@
 +#include <cstdio>
 @@ -283 +284,2 @@ public:
 -    m_context->ClearState();
-+    if (m_context)
++    if (m_context.ptr())
 +      m_context->ClearState();
-@@ -397,0 +400 @@ public:
-+      if (m_context)
-@@ -465,0 +469,8 @@ public:
+@@ -465,0 +468,8 @@ public:
 +    if (FAILED(hr)) {
 +      writeResult("present-error", hr);
 +      return false;
@@ -19,7 +17,7 @@ index d8d9f77..6966680 100644
 +      writeResult("present-complete", hr);
 +      PostQuitMessage(0);
 +    }
-@@ -468,0 +480,8 @@ public:
+@@ -468,0 +479,8 @@ public:
 +  void writeResult(const char* status, HRESULT hr) const {
 +    if (auto file = std::fopen("present-result.txt", "w")) {
 +      std::fprintf(file, "%s frames=%u hr=%08lx\n", status, m_presentCount,
@@ -28,8 +26,8 @@ index d8d9f77..6966680 100644
 +    }
 +  }
 +
-@@ -526,0 +546 @@ private:
+@@ -526,0 +545 @@ private:
 +  uint32_t                      m_presentCount = 0;
-@@ -568 +588 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
+@@ -568 +587 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 -  return msg.wParam;
 +  return 1;
