@@ -1,0 +1,10 @@
+name: Research task
+description: Track an upstream check, build, or experiment
+labels: [research]
+body:
+  - type: textarea
+    id: scope
+    attributes:
+      label: Objective, control and acceptance evidence
+    validations:
+      required: true

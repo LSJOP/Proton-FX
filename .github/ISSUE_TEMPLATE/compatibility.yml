@@ -1,0 +1,19 @@
+name: Compatibility report
+description: Report a result from an isolated test environment
+title: "[Compatibility] "
+labels: [compatibility]
+body:
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment and component fingerprints
+      description: Include FX, SteamOS, tool and runtime builds, target architecture and Level 00 result. Remove account data and private paths.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Steps, earliest observed stage and evidence
+      description: Use official Steam launch and attach only sanitized evidence.
+    validations:
+      required: true

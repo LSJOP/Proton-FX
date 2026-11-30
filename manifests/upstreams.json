@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "components": [
+    {"name": "FX Steam Launcher", "url": "https://github.com/fxgl/steamac", "commit": "30db882e366ec0eb0b8ca16524ff43fb26c7eb03", "license_review": "pending"},
+    {"name": "Valve Proton", "url": "https://github.com/ValveSoftware/Proton", "commit": "e78e12322b45bb31e95420a98d41e9aa13c2c07f", "license_review": "pending"},
+    {"name": "FX-pinned DXMT", "url": "https://github.com/3Shain/dxmt", "commit": "e94c312f5c054263acf261cfa109edf13e757587", "license_review": "pending"},
+    {"name": "Historical Proton-JE", "url": "https://github.com/jegglest/proton-je", "commit": "a69793ad2c48dbdf0299e5ef3264b99edb96eeda", "license_review": "historical"}
+  ]
+}
