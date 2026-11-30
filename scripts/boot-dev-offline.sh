@@ -78,6 +78,6 @@ umask 077
 export STEAMAC_DEFAULTS_DOMAIN=io.github.lsjop.protonfx.native
 exec "$app/Contents/MacOS/steamac-vm" \
     --disk "$disk" --no-share --no-share-library --no-net --no-ssh \
-    --no-crash-reports --cpus 8 --mem 12288 --display 1920x1080 --refresh 120 \
+    --no-crash-reports --cpus 4 --mem 6144 --display 1920x1080 --refresh 120 \
     --wmtr-lib "$app/Contents/Frameworks/libwmtr_host.dylib" \
     --log "$root/.local/evidence/dev-native-offline-console.log"

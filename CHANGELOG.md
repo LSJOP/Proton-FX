@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Complete Native DXMT payload
+
+- Built and inspected official ARM64X DLLs on macOS ARM64 and assembled the five-file payload.
+- Verified experimental overlay lifecycle on fixtures, including installation with the real payload.
+- Booted the existing DEV clone offline at reduced VM resources and verified the actual disk binding and filesystem unmount.
+
 ## 2026-12-01 · Native build split
 
 - Built and tested the official AArch64 WineMetal client on GitHub ARM64 Linux.

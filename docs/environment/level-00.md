@@ -16,3 +16,7 @@
 Historical component anchors for DEV readback are Proton-JE 11.0-20261014-3 with ntdll prefix `a699b73899f8`, active RF FEX `ce93cadae7b7`, Runtime 4 `4.0.20261021.265997`, active DXMT D3D11 `139a2752b292` and WineMetal `187eb37633f1`. These values come from the historical run. Read them back from the clone after boot.
 
 Use `bash scripts/boot-dev-offline.sh` when host memory pressure returns to normal and FX is idle. It accepts only the bound DEV clone, verifies the signed app and boots without a host share, network or SSH. Validate the FX PID and actual open disk, then verify the Guest mount and writable paths. Use a dedicated unused localhost forwarding port and separate known-hosts file for a later SSH run. Validate account use and Steam Cloud state before enabling the network and Steam. Keep game settings intact. Run the historical DX11 checks before changing the Steam tool assignment. Verify real write isolation and recovery before installing Native components.
+
+## Subsequent offline boot
+
+After the host returned to normal with stable swap, a four-vCPU, 6 GiB offline boot reached the Guest multi-user target, mounted /home and exited after a graceful shutdown request. The FX process opened the bound DEV image. Its mtime advanced; BASELINE remained read-only, immutable and unchanged. SSH was disabled for the offline boot. Level 00 remains incomplete. See the [boot record](../research/native-payload-20261201.md).
