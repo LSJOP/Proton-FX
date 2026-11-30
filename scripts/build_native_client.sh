@@ -13,6 +13,18 @@ git -C "$source_dir" checkout --detach "$pin"
 [[ $(git -C "$source_dir" rev-parse HEAD) == "$pin" ]]
 JOBS=2 bash "$source_dir/host/dxmt/build.sh" fetch client-arm64 2>&1 | tee "$artifact/build.log"
 cp "$source_dir/wmtr/build/aarch64-linux/winemetal.so" "$artifact/"
+# Compile FX's upstream x86-64 DX11 device/readback probe on the same ARM64 worker.
+client_image=$(sed -n 's/^CLIENT_ARM64_IMAGE=//p' "$source_dir/host/dxmt/build.sh")
+docker run --rm --platform linux/arm64 \
+    -v "$PWD/$source_dir/wmtr/tests:/source:ro" \
+    -v "$PWD/$artifact:/artifact" "$client_image" sh -euc '
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends gcc-mingw-w64-x86-64-posix >/dev/null
+        dpkg-query -W gcc-mingw-w64-x86-64-posix > /artifact/probe-toolchain.txt
+        x86_64-w64-mingw32-gcc -Wall -Wextra /source/d3d11_device_test.c \
+            -ld3d11 -ldxgi -o /artifact/d3d11_device_test.exe
+    '
+
 printf '%s\n' "$pin" > "$artifact/fx-commit.txt"
 docker version > "$artifact/docker-version.txt"
 (
@@ -28,6 +40,6 @@ docker version > "$artifact/docker-version.txt"
         echo "GLIBC dependency exceeds compatibility ceiling" >&2
         exit 1
     fi
-    sha256sum winemetal.so > SHA256SUMS
+    sha256sum winemetal.so d3d11_device_test.exe > SHA256SUMS
     cat SHA256SUMS
 )
