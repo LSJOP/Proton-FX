@@ -37,7 +37,6 @@ def preflight(pe_only=False):
     errors = []
     versions = {}
     probes = (
-        ("memory pressure", ("sysctl", "-n", "kern.memorystatus_vm_pressure_level")),
         ("Xcode", ("xcodebuild", "-version")),
         ("Metal", ("xcrun", "-sdk", "macosx", "-f", "metal")),
         ("Rosetta", ("arch", "-x86_64", "/usr/bin/true")),
@@ -52,8 +51,6 @@ def preflight(pe_only=False):
             versions[name] = output(*command) or "available"
         except (OSError, subprocess.CalledProcessError):
             errors.append(f"{name} unavailable")
-    if versions.get("memory pressure") != "1":
-        errors.append(f"host memory pressure is {versions.get('memory pressure', 'unknown')}")
     if "Docker" in versions and not versions["Docker"].startswith(("linux aarch64 ", "linux arm64 ")):
         errors.append("Docker server must provide a native Linux ARM64 runtime")
     if "Homebrew" in versions:

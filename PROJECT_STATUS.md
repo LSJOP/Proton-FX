@@ -1,9 +1,18 @@
 # Project status
 
-Phase 01 is archived and checksum-verified. Phase 02 identified the historical FX 1.9.17 DX11 image and created distinct BASELINE and DEV-NATIVE APFS clones. The source remains in place. DEV-NATIVE retains the historical configuration at clone time. DEV-NATIVE passed a bounded offline boot, authenticated serial readback and orderly filesystem unmount. The clone contains the Steam-managed Proton 11.0 (ARM64) directory. Level 00 still requires authenticated SSH, account/cloud handling and the remaining isolation and recovery evidence.
+## Current runtime · 2026-12-01
 
-FX Latest remains v1.9.17. Fresh inspection of the signed DEV layer found the official ARM64EC Overlay and only x86_64 DXMT payloads. The first Native candidate is Valve Proton ARM64 with the official FX ARM64EC Overlay and matching DXMT payload. The official AArch64 WineMetal client built on GitHub ARM64 Linux and passed its ntdll stand-in test. The macOS 15 ARM64 job built and verified all four ARM64X DLLs, and the official FX target assembled all five payload components locally. The experimental tool was installed and checksum-verified in the disconnected DEV Guest. The x86-64 probe loaded the ARM64EC FEX components, Native D3D11/DXGI and AArch64 WineMetal, and established WMTR transport. The probe reported a successful GPU readback and exited 0. Online Steam tool selection, actual Metal swapchain presentation and HELLDIVERS 2 gameplay remain unverified.
+- DEV-NATIVE used the original project CoW clone, authenticated serial access and the signed FX 1.9.17 layer. FX opened the bound DEV inode, the Guest had its own writable home, and BASELINE retained its immutable flag and original metadata.
+- The pinned experimental tool loaded AArch64 Wine, ARM64EC FEX, ARM64X DXMT and AArch64 WineMetal through ARM64 Steam Runtime 4. Existing GPU readback and tool disable/reinstall evidence remain applicable.
+- The upstream triangle probe completed 180 successful DXGI Presents and exited 0. The direct launch yielded zero positive Metal presentation timestamps. With the probe focused in Gamescope, the signed Host Executor recorded 174 positive timestamps in 180 callbacks.
+- Steam discovered and loaded `proton_fx_native_experimental`. The HELLDIVERS 2 compatibility menu showed Proton-FX alongside Valve Proton and Proton-JE. DEV Steam logged selection of Proton-FX and restoration of the historical Proton-JE mapping. The window probe used isolated compatdata.
 
-See the [Native build and offline boot record](docs/research/native-payload-20261201.md), [storage](docs/environment/storage.md), [Level 00](docs/environment/level-00.md), [build](docs/development/build.md) and [roadmap](ROADMAP.md).
+## Current static
 
-The pinned upstream DXVK D3D11 triangle sample now builds on ARM64 CI. It counts successful Present calls and exits after 180 frames. Its Windows executable passed local checksum verification. The offline launcher deferred the window run because another FX instance was already running. The experimental tool's standard Steam VDF now has a Proton-FX display name, validated against a fixture with the existing payload. Live Steam enumeration and selection, window presentation and game testing remain open. See the [window experiment](docs/testing/acceptance.md).
+Levels 00–06 are evidence records. DEV preflight validates disk and signed FX identity. Resource decisions use live host conditions. Native source builds and static CI run independently of Guest and release acceptance. The source locks, build recipes and window patch reuse upstream components.
+
+## Historical and open
+
+Phase 01 is archived and checksum-verified. The historical FX 1.9.17 DX11 image and its Proton-JE/DXMT configuration supplied the source for BASELINE and DEV-NATIVE. The prior gameplay result is historical evidence. A current historical-baseline run, the Native HELLDIVERS 2 bridge and matched performance measurements are open.
+
+See the [Level 00 evidence](docs/environment/level-00.md), [Native build and offline boot](docs/research/native-payload-20261201.md), [runtime evidence](docs/testing/acceptance.md) and [roadmap](ROADMAP.md).

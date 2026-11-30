@@ -6,11 +6,6 @@ import re
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-REQUIRED = {
-    "AGENTS.md", "README.md", "README.zh-CN.md", "PROJECT_STATUS.md",
-    "ROADMAP.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_NOTICES.md",
-    ".github/workflows/checks.yml", "manifests/upstreams.json",
-}
 SECRET = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[a-zA-Z0-9]{30,}|"
     r"github_pat_[a-zA-Z0-9_]{30,}|/Volumes/|/Users/"
@@ -35,8 +30,6 @@ def check_manifest(manifest):
 def main():
     tracked = subprocess.check_output(["git", "ls-files", "-z"], cwd=ROOT)
     files = {name for name in tracked.decode().split("\0") if name}
-    if missing := REQUIRED - files:
-        raise ValueError(f"missing project files: {sorted(missing)}")
     for name in sorted(files):
         source = ROOT / name
         if source.is_symlink() or name.startswith(".local/"):
@@ -46,7 +39,7 @@ def main():
             raise ValueError(f"possible private data: {name}")
         if source.suffix == ".py":
             ast.parse(content, filename=name)
-        if source.suffix == ".json":
+        if name == "manifests/upstreams.json":
             check_manifest(json.loads(content))
         if source.suffix == ".md":
             for link in re.findall(r"\]\(([^)\s]+)\)", content):

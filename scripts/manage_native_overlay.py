@@ -1,4 +1,4 @@
-"""Manage the experimental FX overlay from an already accepted DEV Guest."""
+"""Manage the experimental FX overlay in the bound DEV Guest."""
 import argparse
 import hashlib
 import importlib.machinery
@@ -122,12 +122,12 @@ def manage(overlay, operation, steam, payload=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("install", "check", "disable"))
-    parser.add_argument("--boot-id", required=True, help="current boot ID from the Level 00 receipt")
+    parser.add_argument("--boot-id", required=True, help="boot ID read from the bound DEV Guest")
     parser.add_argument("--payload", type=Path)
     args = parser.parse_args()
     try:
         if (platform.system(), platform.machine()) != ("Linux", "aarch64") or os.geteuid() == 0:
-            raise ValueError("Run as the ordinary user in the accepted ARM64 DEV Guest")
+            raise ValueError("Run as the ordinary user in the bound ARM64 DEV Guest")
         if Path("/proc/sys/kernel/random/boot_id").read_text().strip() != args.boot_id:
             raise ValueError("Guest boot identity changed")
         home = Path.home().resolve()

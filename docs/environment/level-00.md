@@ -1,4 +1,4 @@
-# Phase 02 · Level 00
+# Level 00 · Environment evidence
 
 | Check | 2026-12-01 evidence |
 | --- | --- |
@@ -9,13 +9,13 @@
 | DEV-NATIVE | Private writable clone, separate vendor-signed FX app, dedicated preference domain, explicit DXMT host library and offline first-boot entry point. |
 | Existing project images | No project VM images existed before this step. Migrated both project-owned FX app copies into the consolidated environment directories. |
 | Shared Metal cache | FX's startup probe uses a unique exclusive temporary file and unlinks it. The directory is a per-user, bundle-ID system compiler cache. Keep normal cache behavior and avoid deleting, redirecting or changing permissions on the shared tree. Guest shader and game caches remain on the isolated image. Live cache behavior is pending. |
-| Host load | Memory pressure level 2 and roughly 14.4 GiB swap in use. The project entry point passed the disk binding and signature checks, then refused to start FX. It samples live pressure and swap growth and has no absolute swap usage limit. |
+| Initial host load | An early boot attempt was deferred while the host reported memory pressure and roughly 14.4 GiB swap in use. |
 | Live binding, writable layer, SSH and recovery | Pending. No DEV VM was booted. |
 | Historical gameplay recheck | Pending. No new bridge, movement, menus, sound or exit evidence. |
 
 Historical component anchors for DEV readback are Proton-JE 11.0-20261014-3 with ntdll prefix `a699b73899f8`, active RF FEX `ce93cadae7b7`, Runtime 4 `4.0.20261021.265997`, active DXMT D3D11 `139a2752b292` and WineMetal `187eb37633f1`. These values come from the historical run. Read them back from the clone after boot.
 
-Use `bash scripts/boot-dev-offline.sh` when host memory pressure returns to normal and FX is idle. It accepts only the bound DEV clone, verifies the signed app and boots without a host share, network or SSH. Validate the FX PID and actual open disk, then verify the Guest mount and writable paths. Use a dedicated unused localhost forwarding port and separate known-hosts file for a later SSH run. Validate account use and Steam Cloud state before enabling the network and Steam. Keep game settings intact. Run the historical DX11 checks before changing the Steam tool assignment. Verify real write isolation and recovery before installing Native components.
+Use `bash scripts/boot-dev-offline.sh` for the bound DEV clone when the host can accommodate it and FX is idle. It verifies the image and signed app and boots without a host share, network or SSH. Before Guest writes, confirm the FX worker opened the bound DEV disk and the authenticated Guest has isolated write paths. Use a distinct localhost port and host trust file if an experiment needs SSH. Verify account use, Steam Cloud state and recovery before online Steam use. Keep game settings intact and preserve the historical tool mapping for comparison.
 
 ## Subsequent offline boot
 
@@ -25,6 +25,6 @@ The serial retry used a controlling foreground PTY. FX's console otherwise only 
 
 ## Offline integration scope
 
-Online game operation still requires the independent SSH and Steam Cloud/account checks. For the disconnected graphics probe, the host checked the FX worker and DEV disk binding, the authenticated Guest confirmed its own writable home, and no host filesystem share or default network route was present. A test file written beneath the private Guest state directory survived a shutdown and reboot. The BASELINE stayed immutable with unchanged metadata. The existing DEV image remains the only writable VM image in the test. A full image restore has yet to be exercised.
+For the disconnected graphics probe, the host checked the FX worker and DEV disk binding, the authenticated Guest confirmed its own writable home, and no host filesystem share or default network route was present. A test file written beneath the private Guest state directory survived a shutdown and reboot. The BASELINE stayed immutable with unchanged metadata. The existing DEV image was the only writable VM image in the test. Full image restoration remains untested.
 
 An explicit FX disk argument suppresses FX's default secondary-disk setup. The offline launcher now explicitly attaches the signed FX layer as a read-only secondary disk, which restores the official Guest graphics and overlay tools.

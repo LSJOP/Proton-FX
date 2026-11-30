@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Incremental development and live Native window
+
+- Made Levels 00–06 progress records and removed host pressure and swap hard stops in development preflight. Retained bound DEV disk and signed FX checks, isolated writes and account and cloud protections.
+- Reused the existing DXVK triangle binary. The probe exited normally after 180 successful Presents and the FX Host Executor recorded actual Metal presentation after Gamescope focused its test window.
+- Verified Steam enumeration, per-title selection and restoring the historical Proton-JE mapping in DEV.
+
 ## 2026-12-01 · Upstream window probe
 
 - Built the pinned DXVK D3D11 triangle sample with a bounded Present counter and clean exit.

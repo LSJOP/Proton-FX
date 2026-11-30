@@ -11,8 +11,6 @@ on:
   push:
     branches: [dev/core]
     paths:
-      - .github/workflows/native-dxmt-pe.yml
-      - scripts/build_native_dxmt.py
       - manifests/upstreams.json
 
 permissions:

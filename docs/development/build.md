@@ -1,10 +1,10 @@
 # Native DXMT build
 
-The [FX v1.9.17 release](https://github.com/fxgl/steamac/releases/tag/v1.9.17) and the installed signed 1.9.17 test layer provide the Overlay installer and x86-64 DXMT payloads. The Native client build uses the same FX release commit as the Host Executor. BUILD is independent of Level 00. Keep the resulting payload out of a real Guest until Level 00 passes.
+The installed signed FX 1.9.17 test layer provides the Overlay installer and x86-64 DXMT payloads. The Native client build uses the same FX release commit as the Host Executor. Builds are independent of Guest validation. Install into the bound DEV Guest once the target paths are isolated. [FX v1.9.17 release](https://github.com/fxgl/steamac/releases/tag/v1.9.17)
 
-The private GitHub Actions workflows split the build across Linux ARM64 and macOS ARM64. Linux runs the official `fetch client-arm64` target in the pinned ARM64 Debian container. macOS runs `python3 scripts/build_native_dxmt.py --pe-only` using Xcode with no Docker dependency. A change to the respective build recipe on dev/core queues that workflow.
+The private GitHub Actions workflows split the build across Linux ARM64 and macOS ARM64. Linux runs the official `fetch client-arm64` target in the pinned ARM64 Debian container. macOS runs `python3 scripts/build_native_dxmt.py --pe-only` using Xcode. The PE workflow runs automatically on source-lock changes and is available on demand for recipe changes. Reuse existing artifacts when their inputs and the components under test are unchanged.
 
-On Apple Silicon macOS, use Xcode with the Metal toolchain, Rosetta, Homebrew's meson, ninja, cmake, pkgconf and zstd, and a Docker Linux ARM64 runtime. Leave enough disk space and wait for normal host memory pressure before building.
+On Apple Silicon macOS, use Xcode with the Metal toolchain, Rosetta, and Homebrew's meson, ninja, cmake, pkgconf and zstd. The complete build also uses a Docker Linux ARM64 runtime. Assess local build capacity from live host conditions.
 
 ```sh
 python3 scripts/build_native_dxmt.py --preflight
