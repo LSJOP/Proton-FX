@@ -1,0 +1,40 @@
+name: Upstream D3D11 window probe
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/core]
+    paths:
+      - .github/workflows/d3d11-window-probe.yml
+      - patches/dxvk-tests-bounded-present.patch
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build pinned DXVK triangle sample
+        run: |
+          set -eux
+          pin=257d9e47c1e6092df1f5da4ab36367769cb13f35
+          mkdir -p upstream/dxvk-tests dist
+          git -C upstream/dxvk-tests init -q
+          git -C upstream/dxvk-tests fetch --depth 1 https://github.com/doitsujin/dxvk-tests.git "$pin"
+          git -C upstream/dxvk-tests checkout --detach "$pin"
+          git -C upstream/dxvk-tests apply --unidiff-zero "$PWD/patches/dxvk-tests-bounded-present.patch"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq g++-mingw-w64-x86-64-posix
+          x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -static -mwindows \
+            upstream/dxvk-tests/d3d11/d3d11_triangle.cpp -ld3d11 -ldxgi -ld3dcompiler_47 -o dist/d3d11-triangle.exe
+          cp upstream/dxvk-tests/LICENSE dist/
+          cd dist
+          sha256sum d3d11-triangle.exe > SHA256SUMS
+          printf '%s\n' "$pin" > source-commit.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: d3d11-window-probe
+          path: dist/
+          retention-days: 7
