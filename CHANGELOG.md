@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Native build split
+
+- Built and tested the official AArch64 WineMetal client on GitHub ARM64 Linux.
+- Added a macOS ARM64 PE build job and official payload assembly, compiled the upstream DX11 readback probe, and moved Actions checkout to Node.js 24.
+- Changed DEV preflight to use realtime pressure and swap growth.
+
 ## 2026-12-01 · Historical DX11 environment reuse
 
 - Bound the historical DX11 source to its last clean FX shutdown logs and created distinct APFS clones.

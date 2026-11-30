@@ -8,3 +8,9 @@
 - Levels 05 and 06 require matched reproducible measurements and verified independent installation, update, rollback, compliance and release.
 
 Mark each case PASS, FAIL, BLOCKED or NOT RUN. Retain versions, digests, evidence and test scope.
+
+## Native smoke test
+
+After Level 00 and the historical DX11 recheck, stage the verified payload inside DEV-NATIVE. Use the pinned FX ARM64EC Overlay with its `STEAMAC_DXMT_DIR` option and the Steam-provided Valve Proton ARM64 depot. Confirm the Native tool and compatdata resolve to independent paths before running anything. Keep the existing JE mapping available to restore.
+
+Use FX's x86-64 `d3d11_device_test.exe` from the Linux build artifact. It exercises actual D3D11 device creation and GPU readback. Record its exit status, Wine and FEX process architecture, mapped modules and WMTR evidence from that run. This probe does not present a swapchain. Collect actual Metal presentation evidence separately during the game test.

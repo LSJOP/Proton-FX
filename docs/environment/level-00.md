@@ -9,7 +9,7 @@
 | DEV-NATIVE | Private writable clone, separate vendor-signed FX app, dedicated preference domain, explicit DXMT host library and offline first-boot entry point. |
 | Existing project images | No project VM images existed before this step. Migrated both project-owned FX app copies into the consolidated environment directories. |
 | Shared Metal cache | FX's startup probe uses a unique exclusive temporary file and unlinks it. The directory is a per-user, bundle-ID system compiler cache. Keep normal cache behavior and avoid deleting, redirecting or changing permissions on the shared tree. Guest shader and game caches remain on the isolated image. Live cache behavior is pending. |
-| Host load | Memory pressure level 2 and roughly 14.4 GiB swap in use. The project entry point refused to start FX. |
+| Host load | Memory pressure level 2 and roughly 14.4 GiB swap in use. The project entry point passed the disk binding and signature checks, then refused to start FX. It samples live pressure and swap growth and has no absolute swap usage limit. |
 | Live binding, writable layer, SSH and recovery | Pending. No DEV VM was booted. |
 | Historical gameplay recheck | Pending. No new bridge, movement, menus, sound or exit evidence. |
 

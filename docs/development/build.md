@@ -2,6 +2,8 @@
 
 The [FX v1.9.17 release](https://github.com/fxgl/steamac/releases/tag/v1.9.17) and the installed signed 1.9.17 test layer provide the Overlay installer and x86-64 DXMT payloads. The Native client build uses the same FX release commit as the Host Executor. BUILD is independent of Level 00. Keep the resulting payload out of a real Guest until Level 00 passes.
 
+The private GitHub Actions workflows split the build across Linux ARM64 and macOS ARM64. Linux runs the official `fetch client-arm64` target in the pinned ARM64 Debian container. macOS runs `python3 scripts/build_native_dxmt.py --pe-only` using Xcode with no Docker dependency. A change to the respective build recipe on dev/core queues that workflow.
+
 On Apple Silicon macOS, use Xcode with the Metal toolchain, Rosetta, Homebrew's meson, ninja, cmake, pkgconf and zstd, and a Docker Linux ARM64 runtime. Leave enough disk space and wait for normal host memory pressure before building.
 
 ```sh
@@ -14,3 +16,13 @@ The runner uses the FX commit in the [source manifest](../../manifests/upstreams
 Each run keeps a private build log and LLVM inspection output. A successful receipt includes host tool versions, the FX source lock and the SHA-256 of the four PE DLLs and AArch64 WineMetal Unix library. The checks cover PE hybrid metadata, ARM64X fixups, key Direct3D exports, ELF machine and type, WineMetal call-table symbols and the glibc version ceiling. Inspect the PE import tables and ELF needed libraries against the actual installed Valve Proton ARM64 depot and its Runtime before installing. The upstream container has a pinned base image but installs Debian toolchain packages from its configured APT repository, so bit-for-bit reproducibility depends on recording and locking those resolved package versions.
 
 Use the tested upstream targets and sources before considering changes. Verify Steam tool selection, actual loaded modules, WMTR protocol behavior and Metal presentation separately. See the [runtime acceptance criteria](../testing/acceptance.md).
+
+## WineMetal client evidence
+
+The [Linux ARM64 build](https://github.com/LSJOP/Proton-FX/actions/runs/46471247469) built and ran the upstream `wmtr_ntdll_test`. The downloaded ELF shared object is AArch64. It exports `__wine_unix_call_funcs` and `wmtr_debug_ping`, needs `libc.so.6` and `ld-linux-aarch64.so.1`, and requires GLIBC_2.17. Its SHA-256 is `748315e78f4ea0249a219af7b5557504cdf4524c3f61d0906fe6444e91019cc3`.
+
+The signed FX 1.9.17 Host Executor is arm64 Mach-O. Its `wmtr_host_abi_version` implementation returns 1, and its SHA-256 is `e5cfc48ac8a8dd71b809ad6d709f14c2ee38a89ba40a774d5ca9947086b866f4`. The client uses the pinned release's WMTR wire version 2. These are distinct ABI layers. The upstream test uses an ntdll stand-in. Host/Guest transport compatibility and presentation still require a real FX run.
+
+The [repeat Linux build](https://github.com/LSJOP/Proton-FX/actions/runs/46471707225) produced the same WineMetal SHA-256. It also compiled the pinned FX DX11 device/readback probe as Windows x86-64 PE32+. The probe SHA-256 is `c652fa1ecf863f5034fcb32bb25fe926b15e04380aec079156d4876614ed2d50`. Both downloads passed local checksum verification.
+
+Use `python3 scripts/assemble_native_dxmt.py PE_ARTIFACT_DIR CLIENT_ARTIFACT_DIR PAYLOAD_NAME` to verify the separate builds' FX source pins and checksums, then invoke upstream's `dxmt-payload-arm64ec` target. The result stays in local artifact storage with a new payload receipt.
