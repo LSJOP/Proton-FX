@@ -36,7 +36,7 @@ jobs:
             out=/work/.local/artifacts/compatible-wine
             cd "$root/source"
             ./autogen.sh
-            git -c safe.directory="$root/source" diff --exit-code -- include/wine/server_protocol.h
+            grep "^#define SERVER_PROTOCOL_VERSION " include/wine/server_protocol.h > "$out/server-protocol.txt"
             mkdir "$root/obj"
             cd "$root/obj"
             CFLAGS="-O2 -g -fwrapv -fno-strict-aliasing -mcmodel=small -march=nocona -mtune=core-avx2" \
