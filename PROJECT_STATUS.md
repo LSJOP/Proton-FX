@@ -1,5 +1,7 @@
 # Project status
 
+On 2026-12-02 the dedicated Proton-FX 1.9.17 and HD2 FX 1.9.17 each booted offline on their bound disks with authenticated serial readback. DEV targets and the immutable BASELINE were checked. Native research resumed by validating the installed DXMT and WineMetal files against existing hybrid PE and ELF receipts. The last official game test on the Native route still stopped at EAC 206. See the [FX runtime isolation audit](docs/environment/isolation.md).
+
 ## Current runtime · 2026-12-01
 
 - The isolated build backports [GE-Proton's nonblocking thread-stack reclamation and duplicate-queue fix](https://github.com/GloriousEggroll/proton-ge-custom/tree/50e528a245e02a3d32b5635b06b4558f2be4729d) to the playable JE Wine source. The same [Proton-JE probe](https://github.com/jegglest/proton-je/blob/120e4c442c3d87d4aa178586fadf58c30c7fb281/docs-je/repro/killed_thread_stacks.c) ran with stock, rebuilt unpatched and patched modules in DEV. For 200 terminated running threads, the rebuilt control retained 407 private regions and 612.2 MiB of commit. The patch left 1 region and 0.6 MiB. For 200 terminated suspended threads, the corresponding results were 406 to 152 regions and 611.7 to 229.3 MiB of commit. These snapshots measure probe allocations and working sets.

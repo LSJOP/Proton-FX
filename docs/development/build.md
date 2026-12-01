@@ -1,6 +1,6 @@
 # Native DXMT build
 
-The installed signed FX 1.9.17 test layer provides the Overlay installer and x86-64 DXMT payloads. The Native client build uses the same FX release commit as the Host Executor. Builds are independent of Guest validation. Install into the bound DEV Guest once the target paths are isolated. [FX v1.9.17 release](https://github.com/fxgl/steamac/releases/tag/v1.9.17)
+Use the [bound DEV FX and disk](../environment/isolation.md) for runtime work. The installed signed FX 1.9.17 test layer provides the Overlay installer and x86-64 DXMT payloads. The Native client build uses the same FX release commit as the Host Executor. Builds are independent of Guest validation. Install into the bound DEV Guest once the target paths are isolated. [FX v1.9.17 release](https://github.com/fxgl/steamac/releases/tag/v1.9.17)
 
 The private GitHub Actions workflows split the build across Linux ARM64 and macOS ARM64. Linux runs the official `fetch client-arm64` target in the pinned ARM64 Debian container. macOS runs `python3 scripts/build_native_dxmt.py --pe-only` using Xcode. The PE workflow runs automatically on source-lock changes and is available on demand for recipe changes. Reuse existing artifacts when their inputs and the components under test are unchanged.
 

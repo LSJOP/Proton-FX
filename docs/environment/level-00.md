@@ -1,5 +1,7 @@
 # Level 00 · Environment evidence
 
+See the [2026-12-02 isolation audit](isolation.md) for the current named FX, split Guest bindings and offline runtime readback. The original clone procedure follows.
+
 | Check | 2026-12-01 evidence |
 | --- | --- |
 | Historical source identity | The cold-regression script identified the same work image as the FX host log paired with the final 1.9.17 DXMT boot. The historical renderer log reports loaded DXMT modules and D3D feature level 12.1. |

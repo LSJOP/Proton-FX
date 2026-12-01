@@ -5,6 +5,7 @@ Work can proceed in parallel. Levels and phases track evidence for the relevant 
 | Phase | Evidence |
 | --- | --- |
 | 01 | Verified local handoff and historical evidence index |
+| Host binding | Dedicated FX apps, disk paths and offline sessions verified. Post-move production SSH and the Finder/Dock and updater behavior for DEV remain open. |
 | 02 | Historical DX11 CoW baseline and authenticated DEV-NATIVE isolation observed. Compatible verified EAC, bridge movement, menus, Guest playback, ordinary window close and Steam relaunch. |
 | 03 | Official PE/ELF build and local payload assembly passed. Live ABI validation remains in Phase 04. |
 | 04 | Native readback, 180 successful Presents, actual Metal presentation with guest focus, and Steam per-title selection observed in DEV-NATIVE. |

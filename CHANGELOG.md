@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-02 · FX runtime isolation
+
+- Bound Proton-FX to its dedicated signed app and the existing DEV disk. Isolated the settings suite, FX home, logs and offline transport. Added a host worker binding check and Guest overlay write checks.
+- Verified both relocated FX apps through sequential offline boots. Read back distinct Guest identities, retained Native DXMT and WineMetal fingerprints, and checked the immutable BASELINE samples. Recorded HD2 migration, remaining update and SSH checks, and the handoff.
+
 ## 2026-12-01 · Compatible Wine thread reclamation
 
 - Backported GE-Proton's nonblocking TEB and stack reclamation and duplicate-queue fix to the Wine revision used by playable Proton-JE 11.0-20261014-3. Built paired Unix modules in the Valve Proton SDK and verified reclamation with JE's thread probe in the RF FEX Guest.

@@ -2,6 +2,12 @@
 
 Use dev/core for integration and merge independently verified changes into main. Keep source locks and minimal patches in Git and project environments, builds and private evidence under .local. Keep HD2FXNative separate.
 
+## FX runtime binding
+
+Use `.local/FX/FX Steam Launcher - Proton.app` through `scripts/boot-dev-offline.sh` with `.local/environments/DEV-NATIVE/steamos.img`. The sibling HD2 project owns `FX/FX Steam Launcher.app` and `Images/steamos.img`. Keep the vendor signature and Bundle ID. The Proton launch sets its own preference domain, private FX home and explicit disk, renderer and network settings.
+
+Before Guest writes, use `--verify-running` and check the authenticated Guest boot and private paths. Coordinate live VMs by checking process ownership and workload, and leave another project's running session alone. Keep BASELINE offline and immutable. DEV-LEGACY is an FX archive without a writable disk. Keep host-specific receipts, logs, app bundles, images, credentials and build output under ignored `.local`. See the [FX binding and development procedure](docs/environment/isolation.md).
+
 ## Development and validation
 
 Levels 00–06 are evidence records. Run relevant checks in any order, reuse reliable results, and recheck only what changed. Continue independent work through local failures. Use an authenticated serial console or SSH as appropriate. Concentrate compatibility, stability and distribution acceptance on release candidates with game validation. New major permanent restrictions require a concrete technical basis and user approval.

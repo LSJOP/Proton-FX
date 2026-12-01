@@ -10,6 +10,8 @@ The PE and ELF builds use FX commit `30db882e366ec0eb0b8ca16524ff43fb26c7eb03`. 
 | DXGI PE | `5994fb10bfad520c54a4621053dd5646eabf3d44719af39a143933a391d70cc2` |
 | WineMetal PE | `9240ee818d9c6e8bb3884fcc9dc19cb89e81fba3969c48d0ba12995d867efe36` |
 
+The 2026-12-02 DEV readback matched the pinned build receipts and the inspected ARM64X/ARM64EC views. Each installed graphics DLL matched the official FX overlay transformation. Both installed views of WineMetal PE and the AArch64 Unix client matched the built payload. See the [current FX binding](../environment/isolation.md).
+
 All four DLLs report ARM64X machine `0xA64E`, CHPE metadata and ARM64X fixups. The reports show the embedded ARM64EC view `0xA641`. Direct3D exports and Windows imports were inspected. WineMetal PE imports ntdll and the Windows CRT. The ELF dynamic ABI and signed Host Executor were examined in the [build record](../development/build.md). Actual Guest loader, WMTR handshake and Metal presentation remain open. [PE job](https://github.com/LSJOP/Proton-FX/actions/runs/46472471099) · [ELF job](https://github.com/LSJOP/Proton-FX/actions/runs/46471707225)
 
 FX's 12 stock overlay tests passed. The real assembled payload passed install, repeated install, checksum readback and disable on a synthetic Valve directory layout. The prefix routing and tamper rejection were also exercised on a fixture.

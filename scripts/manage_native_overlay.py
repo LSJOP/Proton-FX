@@ -130,6 +130,13 @@ def main():
             raise ValueError("Run as the ordinary user in the bound ARM64 DEV Guest")
         if Path("/proc/sys/kernel/random/boot_id").read_text().strip() != args.boot_id:
             raise ValueError("Guest boot identity changed")
+        if args.operation != "check":
+            cmdline = Path("/proc/cmdline").read_text().split()
+            if "protonfx.dev_native=1" not in cmdline or "steamac.ssh=0" not in cmdline:
+                raise ValueError("Overlay writes require the bound offline DEV launch")
+            mounts = Path("/proc/self/mountinfo").read_text().splitlines()
+            if any(" - virtiofs " in mount for mount in mounts):
+                raise ValueError("Disconnect host filesystem shares before writing")
         home = Path.home().resolve()
         steam = (home / ".local/share/Steam").resolve(strict=True)
         if not steam.is_relative_to(home):
