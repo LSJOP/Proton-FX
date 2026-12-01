@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-01 · Compatibility-first bridge verification
+
+- Verified the existing Proton-JE and x86_64 DXMT route reached the HELLDIVERS 2 bridge with official EAC verification, movement, menu navigation and a measurable Guest playback signal.
+- Recorded the bridge close stall, Steam Stop recovery and the upstream ABI boundary for ARM64EC and mixed WineMetal configurations.
+- Installed Valve's EAC Runtime through DEV Steam and verified the installed x86 ELF architectures.
+
 ## 2026-12-01 · HELLDIVERS 2 Steam comparison
 
 - Rechecked the historical DX11 launch and EAC success with build 26568081. The Native launch used the same game files and settings in a separate prefix and reached the official EAC loader's module mapping error 206.

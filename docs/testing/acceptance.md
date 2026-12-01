@@ -60,3 +60,13 @@ The Native launch reused two settings files in the independent suffix prefix. DE
 Steam honored the per-title Cloud switch during the historical run. After restart it downloaded one Cloud save into isolated DEV before the Native run. The exit log showed an upload phase with no new upload observed. DEV Steam Cloud was then disabled globally. FX sent a session statistic before its DEV sharing setting was disabled. The boot script now writes that setting only in the DEV preferences domain and sends frame dumps to project evidence storage. The first legacy dump used FX's default host Logs location.
 
 The two runs did not reach comparable scenes. FX statistics covering the Native launcher error dialog are not gameplay measurements.
+
+### Compatibility-first bridge and Runtime follow-up
+
+The same game build and historical Proton-JE mapping returned official EAC 301 and reached the bridge. The FX window showed the character moving toward the map table in response to movement input. The Acquisitions Center opened and responded to tab navigation. The Guest's stereo playback monitor recorded 98,304 signed 16-bit samples with peak 6,253 and RMS 2,385.4 on the bridge. This verifies a playback signal at the Guest sink. Physical listening was unverified.
+
+After Alt+F4 the guest display stayed black and the game process remained alive. Steam's Stop control returned to the library. The game's launch wrapper exited 0 and Steam ceased tracking the game processes. The ordinary close stall remains open.
+
+DEV global Steam Cloud stayed off across offline and online restarts. The client logged disabled sync at game launch and exit. Game settings were left as configured. The Native tool, Prefix and the historical rollback paths remain available.
+
+After the game stopped, the official Steam Runtime installation progressed from the compatibility notice to storage confirmation and the content scheduler. The earlier attempt produced no scheduler entry. The precise reason it did not enqueue is unknown. In this run Steam spent about 80 seconds staging the older Steam Linux Runtime dependency and the EAC depot content, then committed Runtime build 10437216. The installed Unix binaries were x86 and x86_64. See the [compatibility boundary](../architecture/native.md) and [Valve runtime documentation](https://github.com/ValveSoftware/steam-runtime/blob/master/doc/reporting-steamlinuxruntime-bugs.md).
