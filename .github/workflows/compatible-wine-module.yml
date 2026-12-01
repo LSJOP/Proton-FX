@@ -1,0 +1,68 @@
+name: Compatible Wine module
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/core]
+    paths:
+      - .github/workflows/compatible-wine-module.yml
+      - patches/wine-killed-thread-reclaim.patch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build the baseline and backported Unix modules in the Proton SDK
+        run: |
+          set -euo pipefail
+          wine=d360cd46d58bf6d2601dba414e0f84ad3ec0bd98
+          probe=120e4c442c3d87d4aa178586fadf58c30c7fb281
+          sdk=registry.gitlab.steamos.cloud/proton/steamrt4/sdk/x86_64:4.0.20260714.251823-0
+          mkdir -p .local/build/compatible-wine/source .local/artifacts/compatible-wine/{control,patched}
+          git -C .local/build/compatible-wine/source init -q
+          git -C .local/build/compatible-wine/source fetch --depth 1 https://github.com/jegglest/wine.git "$wine"
+          git -C .local/build/compatible-wine/source checkout --detach FETCH_HEAD
+          curl -fsSL "https://raw.githubusercontent.com/jegglest/proton-je/$probe/docs-je/repro/killed_thread_stacks.c" \
+            -o .local/build/compatible-wine/killed_thread_stacks.c
+          docker run --rm -v "$PWD:/work" -w /work --entrypoint /bin/bash "$sdk" -euo pipefail -c '
+            root=/work/.local/build/compatible-wine
+            out=/work/.local/artifacts/compatible-wine
+            cd "$root/source"
+            ./autogen.sh
+            git -c safe.directory="$root/source" diff --exit-code -- include/wine/server_protocol.h
+            mkdir "$root/obj"
+            cd "$root/obj"
+            CFLAGS="-O2 -g -fwrapv -fno-strict-aliasing -mcmodel=small -march=nocona -mtune=core-avx2" \
+              "$root/source/configure" --enable-win64 --enable-archs=x86_64,i386 --with-mingw=gcc --disable-tests \
+              > "$out/configure.log" 2>&1 || { tail -100 "$out/configure.log"; exit 1; }
+            make -j"$(nproc)" dlls/ntdll/ntdll.so > "$out/control-build.log" 2>&1 || { tail -100 "$out/control-build.log"; exit 1; }
+            install -s dlls/ntdll/ntdll.so "$out/control/ntdll.so"
+            git -c safe.directory="$root/source" -C "$root/source" apply /work/patches/wine-killed-thread-reclaim.patch
+            make -j"$(nproc)" dlls/ntdll/ntdll.so > "$out/patched-build.log" 2>&1 || { tail -100 "$out/patched-build.log"; exit 1; }
+            install -s dlls/ntdll/ntdll.so "$out/patched/ntdll.so"
+            x86_64-w64-mingw32-gcc -O2 "$root/killed_thread_stacks.c" -lpsapi -o "$out/killed_thread_stacks.exe"
+            cd "$out"
+            file control/ntdll.so patched/ntdll.so killed_thread_stacks.exe > file.txt
+            readelf -d -V control/ntdll.so > control/elf.txt
+            readelf -d -V patched/ntdll.so > patched/elf.txt
+            sha256sum control/ntdll.so patched/ntdll.so killed_thread_stacks.exe > SHA256SUMS
+          '
+          {
+            printf 'Wine %s\nProbe %s\nSDK %s\n' "$wine" "$probe" "$sdk"
+            docker image inspect --format '{{index .RepoDigests 0}}' "$sdk"
+            sha256sum patches/wine-killed-thread-reclaim.patch
+          } > .local/artifacts/compatible-wine/source.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: compatible-wine-module
+          path: .local/artifacts/compatible-wine/
+          include-hidden-files: true
+          retention-days: 7
