@@ -2,8 +2,11 @@
 
 ## Current runtime · 2026-12-01
 
+- Proton-FX Compatible passed official EAC and reached the bridge with Proton-JE 11.0-20261014-3 twice in one VM. Direct X11 window close returned to Steam both times with no remaining game, wineserver or winedevice processes. The earlier Alt+F4 stall remains a separate close path.
+- The idle bridge sample measured 70.79 FPS average and 46.04 FPS 1% low from WMTR completion intervals. Guest game virtual size grew 537.7 MiB in 55 seconds. Guest RSS grew 21.6 MiB. Host Metal allocation fell from 6,006 MiB to about 1,144 MiB after exit.
+- The upstream JE 11.0-20261027b-2 candidate includes a Wine thread-stack reclamation fix. With byte-identical DXMT, the existing RF FEX and an isolated Prefix, it passed EAC and then crashed with `0xc0000005` before gameplay. The existing JE mapping was restored and reached the bridge again. The memory fix remains a candidate for a compatible Proton build.
 - The compatibility-first bridge run used HELLDIVERS 2 build 26568081, the existing Proton-JE mapping and x86_64 DXMT. The official EAC bootstrapper returned 301. FX captured gameplay on the bridge before and after movement. Opening the Acquisitions Center and switching tabs worked. The Guest playback monitor measured a non-silent stereo output signal during bridge gameplay. Physical listening was unverified.
-- Alt+F4 left the game on a black closing screen with its process still alive. Steam's Stop control ended the session and returned to the library. The Steam launch wrapper exited 0. Unassisted exit from the bridge remains open.
+- In the previous bridge run, Alt+F4 left the game on a black closing screen with its process still alive. Steam's Stop control ended that session and returned to the library. The Steam launch wrapper exited 0.
 - DEV global Steam Cloud was off after both offline and online restart. Steam logged sync disabled on launch and exit. The existing DEV mapping and game settings were used.
 - Steam installed Valve EAC Runtime build 10437216 on the follow-up attempt. The install queued a Steam Linux Runtime dependency and committed depot 1826331. The installed libraries are i386 and x86_64 ELF. The previous request had no scheduler entry.
 - DEV-NATIVE used the original project CoW clone, authenticated serial access and the signed FX 1.9.17 layer. FX opened the bound DEV inode, the Guest had its own writable home, and BASELINE retained its immutable flag and original metadata.

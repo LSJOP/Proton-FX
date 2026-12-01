@@ -70,3 +70,26 @@ After Alt+F4 the guest display stayed black and the game process remained alive.
 DEV global Steam Cloud stayed off across offline and online restarts. The client logged disabled sync at game launch and exit. Game settings were left as configured. The Native tool, Prefix and the historical rollback paths remain available.
 
 After the game stopped, the official Steam Runtime installation progressed from the compatibility notice to storage confirmation and the content scheduler. The earlier attempt produced no scheduler entry. The precise reason it did not enqueue is unknown. In this run Steam spent about 80 seconds staging the older Steam Linux Runtime dependency and the EAC depot content, then committed Runtime build 10437216. The installed Unix binaries were x86 and x86_64. See the [compatibility boundary](../architecture/native.md) and [Valve runtime documentation](https://github.com/ValveSoftware/steam-runtime/blob/master/doc/reporting-steamlinuxruntime-bugs.md).
+
+### Compatible exit and bridge measurements
+
+Build 26568081 used the established Proton-JE 11.0-20261014-3, RF FEX and x86_64 DXMT route in the same signed FX 1.9.17 Guest. From the bound DEV Guest, `DISPLAY=:1 python3 close_compatible_window.py --boot-id BOOT_ID` sends the game window its advertised X11 close event. Use the game Xwayland display and boot ID verified for the current DEV boot. The direct close returned to Steam without using Stop. Steam's launch wrapper exited 0 and the game, wineserver and winedevice processes cleared. [Window close helper](../../scripts/close_compatible_window.py)
+
+The idle bridge sample used 4 vCPUs, 8 GiB Guest RAM and the existing 2560×1440 game window. WMTR records Metal command completion intervals. The sampling window excluded startup, UI interactions and exit. CPU percentages use 100% per logical CPU.
+
+| Metric | Compatible baseline |
+| --- | --- |
+| 60-second WMTR sample | 70.79 FPS average, 46.04 FPS 1% low |
+| Frame interval p50 / p95 / p99 / max | 13.98 / 15.84 / 18.99 / 30.18 ms |
+| CPU | FX VM worker 407.3%, Guest game process 317.1% |
+| Guest game memory over 55 seconds | Virtual size +537.7 MiB, RSS +21.6 MiB, anonymous RSS +21.2 MiB |
+| Guest available memory | 1,672 to 1,668 MiB |
+| Host VM footprint and Metal allocations | Footprint 20,699 to 14,871 MiB, Metal allocation 6,006 to 1,144 MiB after closing |
+
+The short bridge sample had no interval over 50 ms. FX reported stalls during startup and transitions. The Guest CPU sample includes the game, Wine and FEX and gives no translation-only percentage. System swap grew during the session and the host reported memory pressure. The snapshot after game exit showed much lower Metal allocations. A sustained Host leak or long-session stability was not established.
+
+After restoring the stable JE selection in the same VM, Steam again reached EAC 301 and the bridge. A second stationary view sampled for 120 seconds returned 63.91 FPS average, 41.53 FPS 1% low and frame p95/p99 of 19.27/22.29 ms. The Host worker averaged 432.8% CPU and the Guest game averaged 353.7%. Guest game virtual size grew 1,126.6 MiB over 115 seconds, while RSS grew 34.8 MiB. The two camera views were different. The tracked close helper rejected the wrong boot ID and closed the correct window on the subsequent invocation. The game and Wine processes cleared again with Steam sync still disabled. The two successful sessions lasted 256 and 291 seconds.
+
+The game process's virtual-size growth matches the scale of Proton-JE's reported killed-thread stack retention. The candidate used upstream Proton-JE 11.0-20261027b-2, downloaded from its release and verified by SHA-256 `8f07a2e311264017ab24ecb7b82fce10b1a5c845ceba3e303d090784b074f77a`. FX's official overlay applied five byte-identical DXMT and WineMetal components, RF FEX stayed on the existing path and Steam used an independent candidate Prefix. Official EAC returned 301, then the game hit `0xc0000005` before its first gameplay frame. This comparison changed the Proton build, which includes upstream changes beyond the stack reclamation patch. The candidate was left unselected. [Proton-JE release](https://github.com/jegglest/proton-je/releases/tag/proton-je-11.0-20261027b-2) · [Wine stack reclamation change](https://github.com/jegglest/wine/commit/e77a883bccbfbe5cac92056fd2d63b2937e204b2)
+
+The tested FX release already contains the project's current WMTR and Metal code. FX's main branch had documentation and feed updates after that release. Its open DXMT memory report concerns resources after the VM process exits. The recorded Guest address-space growth is a separate measurement. The newer RF FEX release reports emulator and VRChat validation. Valve's newer Proton Experimental notes a HELLDIVERS 2 crash fix without evidence for this exact JE and RF FEX combination. Keep the known renderer and FEX until a specific change can be compared in this route. [FX memory issue](https://github.com/fxgl/steamac/issues/111) · [RF FEX release](https://github.com/StonkGuy/FEX/releases/tag/eac-2611.1) · [Valve changelog](https://github.com/ValveSoftware/Proton/wiki/Changelog)

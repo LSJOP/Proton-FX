@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-01 · Compatible exit and profiling
+
+- Added a DEV Guest helper for the ordinary HELLDIVERS 2 X11 window-close protocol. The game and its Wine processes cleared without Steam Stop.
+- Measured Compatible bridge frame timing, CPU, and Host and Guest memory. Tried the upstream Proton-JE thread-stack reclamation build with the same DXMT and RF FEX. It passed EAC and crashed before gameplay. Restored the playable build.
+
 ## 2026-12-01 · Compatibility-first bridge verification
 
 - Verified the existing Proton-JE and x86_64 DXMT route reached the HELLDIVERS 2 bridge with official EAC verification, movement, menu navigation and a measurable Guest playback signal.

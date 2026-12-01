@@ -18,4 +18,6 @@ Proton-FX is an ARM64 Windows game compatibility tool for Apple Silicon and FX. 
 
 Prioritize game compatibility, then performance. Use upstream-supported ARM64, ARM64EC, ARM64X and x86_64 combinations as needed. Keep the proven gameplay route available while testing native components. Evaluate translation and memory costs after comparable gameplay is available.
 
+Proton-FX Compatible tracks Proton-JE, RF FEX and x86_64 DXMT. Proton-FX Native tracks Valve Proton ARM64, the FX ARM64EC Overlay and the native DXMT payload. Preserve the existing Native build, Steam registration, separate prefix and graphics evidence while improving the Compatible route.
+
 Adopt existing upstream implementations and fixes, official build scripts and toolchains, and proven project artifacts. Change only what reproduces a real compatibility issue. Keep patches minimal, avoid long-lived forks, and record upstream revisions and patch provenance. Use GitHub Actions for suitable builds. Reuse downloaded inputs, verified builds and prior tests until a relevant component or configuration changes. Prepare general fixes for upstream review where practical. Honor licenses and redistribution terms. Keep validation and documentation proportional to each change.
