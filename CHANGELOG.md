@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-01 · Compatible Wine thread reclamation
+
+- Backported GE-Proton's nonblocking TEB and stack reclamation and duplicate-queue fix to the Wine revision used by playable Proton-JE 11.0-20261014-3. Built paired Unix modules in the Valve Proton SDK and verified reclamation with JE's thread probe in the RF FEX Guest.
+- Recorded the Wine syscall-dispatch evidence for the newer JE crash and a fresh stock bridge sample. The isolated backport remains an experimental module pending game validation.
+
 ## 2026-12-01 · Compatible exit and profiling
 
 - Added a DEV Guest helper for the ordinary HELLDIVERS 2 X11 window-close protocol. The game and its Wine processes cleared without Steam Stop.
