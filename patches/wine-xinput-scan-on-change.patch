@@ -1,0 +1,66 @@
+Source: https://github.com/jegglest/wine/commit/575131f385ce36dfac83828207ad5ae7e9a3a1ba
+
+From 575131f385ce36dfac83828207ad5ae7e9a3a1ba Mon Sep 17 00:00:00 2001
+From: Paul Gofman <pgofman@codeweavers.com>
+Date: Thu, 15 Oct 2026 20:05:22 -0600
+Subject: [PATCH] xinput: Only rescan controllers if device could have changed.
+
+(fixes a performance regression introduced by
+a4b1092361605f83b818e184b4584bcff51eba76).
+
+CW-Bug-Id: #27566
+CW-Bug-Id: #27876
+---
+ dlls/xinput1_3/main.c | 33 +++++++++++++++++++++++++++++++++
+ 1 file changed, 33 insertions(+)
+
+diff --git a/dlls/xinput1_3/main.c b/dlls/xinput1_3/main.c
+index 2d0f3facacfb..fcf06ee99813 100644
+--- a/dlls/xinput1_3/main.c
++++ b/dlls/xinput1_3/main.c
+@@ -98,6 +98,9 @@ static HANDLE start_event;
+ static HANDLE update_event;
+ static HANDLE steam_overlay_event;
+
++static HKEY deviface_key;
++static HANDLE key_changed_event;
++
+ static SRWLOCK state_lock = SRWLOCK_INIT;
+ static XINPUT_STATE current_state[XUSER_MAX_COUNT];
+
+@@ -535,5 +538,35 @@ static void update_controller_list(void)
+
+     EnterCriticalSection(&xinput_cs);
+
++    if (deviface_key)
++    {
++        if (WaitForSingleObject(key_changed_event, 0) == WAIT_TIMEOUT)
++        {
++            LeaveCriticalSection(&xinput_cs);
++            return;
++        }
++        TRACE("key changed.\n");
++    }
++    else
++    {
++        WCHAR keystr[256];
++
++        swprintf(keystr, ARRAY_SIZE(keystr), L"System\\CurrentControlSet\\Control\\DeviceClasses\\{%08X-%04X-%04X-%02X%02X-%02X%02X%02X%02X%02X%02X}",
++                 guid.Data1,
++                 guid.Data2, guid.Data3, guid.Data4[0], guid.Data4[1], guid.Data4[2], guid.Data4[3],
++                 guid.Data4[4], guid.Data4[5], guid.Data4[6], guid.Data4[7]);
++
++        if (RegOpenKeyW(HKEY_LOCAL_MACHINE, keystr, &deviface_key))
++        {
++            TRACE("Failed to open key %s.\n", debugstr_w(keystr));
++            LeaveCriticalSection(&xinput_cs);
++            return;
++        }
++        key_changed_event = CreateEventW(NULL, FALSE, FALSE, NULL);
++        TRACE("opened key %p, event %p.\n", deviface_key, key_changed_event);
++    }
++    if (RegNotifyChangeKeyValue(deviface_key, TRUE, REG_NOTIFY_CHANGE_NAME | REG_NOTIFY_CHANGE_LAST_SET, key_changed_event, TRUE))
++        ERR("RegNotifyChangeKeyValue failed.\n");
++
+     set = SetupDiGetClassDevsW(&guid, NULL, NULL, DIGCF_DEVICEINTERFACE | DIGCF_PRESENT);
+     detail->cbSize = sizeof(*detail);

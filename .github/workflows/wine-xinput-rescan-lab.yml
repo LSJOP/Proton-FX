@@ -1,0 +1,65 @@
+name: Wine XInput rescan experiment
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/core]
+    paths:
+      - .github/workflows/wine-xinput-rescan-lab.yml
+      - patches/wine-xinput-scan-on-change.patch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build matched XInput 1.4 PE DLLs from Compatible Wine
+        run: |
+          set -euo pipefail
+          wine=d360cd46d58bf6d2601dba414e0f84ad3ec0bd98
+          sdk=registry.gitlab.steamos.cloud/proton/steamrt4/sdk/x86_64@sha256:6c1789cad862fd8ed9d46d71bbf8752bb7cb2336ab5e9680c0f0e3e7c88d77f1
+          lab=.local/build/wine-xinput-rescan
+          out=.local/artifacts/wine-xinput-rescan
+          mkdir -p "$lab"/{source,obj} "$out"/{control,patched}
+          git -C "$lab/source" init -q
+          git -C "$lab/source" fetch --depth 1 https://github.com/jegglest/wine.git "$wine"
+          git -C "$lab/source" checkout --detach "$wine"
+          docker run --rm -v "$PWD:/work" --entrypoint /bin/bash "$sdk" -euo pipefail -c '
+            lab=/work/.local/build/wine-xinput-rescan
+            out=/work/.local/artifacts/wine-xinput-rescan
+            cd "$lab/source"
+            ./autogen.sh
+            cd "$lab/obj"
+            CFLAGS="-O2 -g -fwrapv -fno-strict-aliasing -mcmodel=small -march=nocona -mtune=core-avx2" \
+              "$lab/source/configure" --enable-win64 --enable-archs=x86_64,i386 --with-mingw=gcc --disable-tests \
+              > "$out/configure.log" 2>&1 || { tail -80 "$out/configure.log"; exit 1; }
+            target=dlls/xinput1_4/x86_64-windows/xinput1_4.dll
+            for build in control patched; do
+              if [ "$build" = patched ]; then
+                git -c safe.directory="$lab/source" -C "$lab/source" apply /work/patches/wine-xinput-scan-on-change.patch
+              fi
+              make -j"$(nproc)" "$target" > "$out/$build-build.log" 2>&1 || {
+                tail -80 "$out/$build-build.log"
+                exit 1
+              }
+              x86_64-w64-mingw32-strip --strip-debug -o "$out/$build/xinput1_4.dll" "$target"
+            done
+          '
+          ! cmp -s "$out/control/xinput1_4.dll" "$out/patched/xinput1_4.dll"
+          printf 'Wine %s\nSDK %s\n' "$wine" "$sdk" > "$out/source.txt"
+          sha256sum patches/wine-xinput-scan-on-change.patch >> "$out/source.txt"
+          python3 scripts/protonfx_version.py --route compatible --stamp "$out"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: wine-xinput-rescan
+          path: .local/artifacts/wine-xinput-rescan/
+          include-hidden-files: true
+          retention-days: 7
