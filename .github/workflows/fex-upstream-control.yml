@@ -1,0 +1,106 @@
+name: Upstream FEX Steam control
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.repository.private
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 35
+    strategy:
+      matrix:
+        build: [first, second]
+    env:
+      FEX_REVISION: 4f9c1f1e36443d22d7655477e34f51b95b685bf1 # FEX-2611.1
+      LC_ALL: C
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install the ARM64 build toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang-19 lld-19 ninja-build cmake nasm autoconf pkg-config
+      - name: Build the unmodified Steam integration
+        shell: bash
+        run: |
+          lab="$PWD/.local/build/fex-upstream-control"
+          out="$PWD/.local/artifacts/fex-upstream-control"
+          mkdir -p "$lab/source" "$out/bin"
+          git -C "$lab/source" init -q
+          git -C "$lab/source" fetch --depth 1 https://github.com/FEX-Emu/FEX.git "$FEX_REVISION"
+          git -C "$lab/source" checkout --detach "$FEX_REVISION"
+          mapfile -t modules < <(git -C "$lab/source" config -f .gitmodules --get-regexp '\.path$' |
+            awk '$2 !~ /^External\/fex-/{print $2}')
+          git -C "$lab/source" submodule update --init --recursive --jobs 4 -- "${modules[@]}"
+          export SOURCE_DATE_EPOCH
+          SOURCE_DATE_EPOCH=$(git -C "$lab/source" show -s --format=%ct HEAD)
+          {
+            git -C "$lab/source" rev-parse HEAD
+            git -C "$lab/source" submodule status --recursive
+            printf 'SOURCE_DATE_EPOCH=%s\n' "$SOURCE_DATE_EPOCH"
+            dpkg-query -W
+          } > "$out/toolchain.txt"
+          cd "$lab"
+          cmake -S source -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 -DUSE_LINKER=lld \
+            -DCMAKE_C_FLAGS="-ffile-prefix-map=$lab=/fex-build" \
+            -DCMAKE_CXX_FLAGS="-ffile-prefix-map=$lab=/fex-build" \
+            -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DBUILD_STEAM_SUPPORT=ON \
+            -DBUILD_TESTING=OFF -DBUILD_FEX_LINUX_TESTS=OFF -DBUILD_THUNKS=OFF -DBUILD_FEXCONFIG=OFF \
+            -DENABLE_LTO=OFF -DENABLE_ASSERTIONS=OFF -DTUNE_ARCH=armv8-a -DTUNE_CPU=none
+          cmake --build build --target FEX FEXServer FEXCompatTool FEXServerManager FEXGetConfig -j"$(nproc)"
+          cp build/Bin/{FEX,FEXServer,FEXCompatTool,FEXServerManager,FEXGetConfig} "$out/bin/"
+          cp build/CMakeCache.txt "$out/"
+          cp source/LICENSE "$out/LICENSE"
+          cd "$out"
+          sha256sum bin/* > binaries.sha256
+          for f in bin/*; do
+            readelf -h -d --version-info "$f"
+          done > elf-abi.txt
+      - name: Smoke-test an ordinary x86-64 executable
+        shell: bash
+        run: |
+          out="$PWD/.local/artifacts/fex-upstream-control"
+          cat > "$out/smoke.S" <<'ASM'
+          .global _start
+          .text
+          _start:
+              mov $39, %eax
+              syscall
+              test %eax, %eax
+              setle %dil
+              movzbl %dil, %edi
+              mov $60, %eax
+              syscall
+          ASM
+          clang-19 --target=x86_64-linux-gnu -fuse-ld=lld-19 -static -nostdlib "$out/smoke.S" -o "$out/smoke"
+          state=$(mktemp -d)
+          env XDG_RUNTIME_DIR="$state" FEX_APP_CONFIG_LOCATION="$state" FEX_DISKCACHE=0 \
+            timeout 30 "$out/bin/FEX" "$out/smoke"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: fex-upstream-control-${{ matrix.build }}
+          path: .local/artifacts/fex-upstream-control/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+  compare:
+    needs: build
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: fex-upstream-control-*
+          path: controls
+      - name: Compare independent binary fingerprints
+        run: |
+          for variant in first second; do
+            (cd "controls/fex-upstream-control-$variant" && sha256sum -c binaries.sha256)
+          done
+          diff -u controls/fex-upstream-control-{first,second}/binaries.sha256
