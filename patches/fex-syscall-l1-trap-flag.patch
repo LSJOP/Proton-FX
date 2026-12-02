@@ -1,0 +1,16 @@
+Backport the single-step guard for the existing syscall-return L1 patch.
+Source: https://github.com/FEX-Emu/FEX/commit/26d8ec55fc7aaf7fd0e2e575c712cc17d5dca87f
+
+The RF source does not yet have the later CPUID dispatch stub.
+Apply after fex-syscall-l1.patch.
+
+--- a/FEXCore/Source/Interface/Core/Dispatcher/Dispatcher.cpp
++++ b/FEXCore/Source/Interface/Core/Dispatcher/Dispatcher.cpp
+@@ -570,4 +570,7 @@
+       // L1 lookup after syscall. Mirrors the implementation in `ExitFunction`.
+       // Most syscall instructions just return to the following RIP, so it is highly likely to be in the L1 in tight loops.
+       ldr(TMP3, STATE_PTR(CpuStateFrame, State.rip));
++      // A cached block can have been compiled without per-instruction traps.
++      ldrb(TMP1, STATE_PTR(CpuStateFrame, State.flags[X86State::RFLAG_TF_RAW_LOC]));
++      (void)cbnz(ARMEmitter::Size::i32Bit, TMP1, &LoopTop);
+       ldp<ARMEmitter::IndexType::OFFSET>(TMP1, TMP2, STATE, offsetof(FEXCore::Core::CpuStateFrame, State.L1Pointer));

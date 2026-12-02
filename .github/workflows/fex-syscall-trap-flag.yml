@@ -1,0 +1,65 @@
+name: FEX syscall single-step lab
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/core]
+    paths:
+      - .github/workflows/fex-syscall-trap-flag.yml
+      - patches/fex-syscall-l1.patch
+      - patches/fex-syscall-l1-trap-flag.patch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.repository.private
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build the indexed dispatcher with the upstream single-step guard
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld ninja-build cmake nasm autoconf pkg-config gcc-x86-64-linux-gnu libc6-dev-amd64-cross
+          source_commit=87c57f0a5f2a0e87c6b994e9d91f72ac6d512ab8
+          lab="$PWD/.local/build/fex-syscall-trap-flag"
+          out="$PWD/.local/artifacts/fex-syscall-trap-flag"
+          mkdir -p "$lab/source" "$out"
+          git -C "$lab/source" init -q
+          git -C "$lab/source" fetch --depth 1 https://github.com/StonkGuy/FEX.git "$source_commit"
+          git -C "$lab/source" checkout --detach FETCH_HEAD
+          mapfile -t modules < <(git -C "$lab/source" config -f .gitmodules --get-regexp '\.path$' |
+            awk '$2 !~ /^External\/fex-/{print $2}')
+          git -C "$lab/source" submodule update --init --recursive --jobs 4 -- "${modules[@]}"
+          git -C "$lab/source" apply "$PWD/patches/fex-syscall-l1.patch"
+          git -C "$lab/source" apply "$PWD/patches/fex-syscall-l1-trap-flag.patch"
+          {
+            git -C "$lab/source" rev-parse HEAD
+            git -C "$lab/source" submodule status --recursive
+            clang --version
+            sha256sum patches/fex-syscall-l1{,-trap-flag}.patch
+          } > "$out/source.txt"
+          cmake -S "$lab/source" -B "$lab/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DUSE_LINKER=lld \
+            -DBUILD_TESTING=OFF -DBUILD_THUNKS=OFF -DBUILD_FEXCONFIG=OFF \
+            -DENABLE_LTO=OFF -DENABLE_ASSERTIONS=OFF -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+            -DTUNE_ARCH=armv8-a -DTUNE_CPU=none
+          cmake --build "$lab/build" --target FEX FEXServer -j"$(nproc)" \
+            > "$out/build.log" 2>&1 || { tail -90 "$out/build.log"; exit 1; }
+          cp "$lab/build/Bin/"{FEX,FEXServer} "$lab/source/LICENSE" "$out/"
+          x86_64-linux-gnu-gcc -static -O2 -Wall -Wextra -Werror \
+            tests/fex_syscall_single_step.c -o "$out/single-step"
+          FEX_DISKCACHE=0 FEX_NEEDSSECCOMP=1 timeout 20 "$out/FEX" "$out/single-step" | tee "$out/check.txt"
+          python3 scripts/protonfx_version.py --route compatible --stamp "$out"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: fex-syscall-single-step
+          path: .local/artifacts/fex-syscall-trap-flag/
+          include-hidden-files: true
+          retention-days: 7
