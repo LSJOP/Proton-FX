@@ -1,0 +1,118 @@
+name: FEX syscall dispatch lab
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/core]
+    paths:
+      - .github/workflows/fex-syscall-lab.yml
+      - patches/fex-syscall-l1.patch
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    if: github.event.repository.private
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build the same RF source family with and without the upstream dispatcher change
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang lld ninja-build cmake nasm autoconf pkg-config
+          source_commit=87c57f0a5f2a0e87c6b994e9d91f72ac6d512ab8
+          lab="$PWD/.local/build/fex-syscall"
+          out="$PWD/.local/artifacts/fex-syscall"
+          mkdir -p "$lab/source" "$out"/{control,patched}
+          git -C "$lab/source" init -q
+          git -C "$lab/source" fetch --depth 1 https://github.com/StonkGuy/FEX.git "$source_commit"
+          git -C "$lab/source" checkout --detach FETCH_HEAD
+          mapfile -t modules < <(git -C "$lab/source" config -f .gitmodules --get-regexp '\.path$' |
+            awk '$2 !~ /^External\/fex-/{print $2}')
+          git -C "$lab/source" submodule update --init --recursive --jobs 4 -- "${modules[@]}"
+          git -C "$lab/source" apply --check "$PWD/patches/fex-syscall-l1.patch"
+          {
+            git -C "$lab/source" rev-parse HEAD
+            git -C "$lab/source" submodule status --recursive
+            clang --version
+            uname -a
+            sha256sum patches/fex-syscall-l1.patch
+          } > "$out/source.txt"
+          cmake -S "$lab/source" -B "$lab/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DUSE_LINKER=lld \
+            -DBUILD_TESTING=OFF -DBUILD_THUNKS=OFF -DBUILD_FEXCONFIG=OFF \
+            -DENABLE_LTO=OFF -DENABLE_ASSERTIONS=OFF -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
+          for build in control patched; do
+            if [ "$build" = patched ]; then
+              git -C "$lab/source" apply "$PWD/patches/fex-syscall-l1.patch"
+            fi
+            cmake --build "$lab/build" --target FEX FEXServer -j"$(nproc)" \
+              > "$out/$build-build.log" 2>&1 || { tail -90 "$out/$build-build.log"; exit 1; }
+            cp "$lab/build/Bin/"{FEX,FEXServer} "$out/$build/"
+          done
+          test "$(sha256sum "$out/control/FEX" | cut -d' ' -f1)" != "$(sha256sum "$out/patched/FEX" | cut -d' ' -f1)"
+      - name: Run a static x86-64 syscall round-trip probe
+        run: |
+          set -euo pipefail
+          out="$PWD/.local/artifacts/fex-syscall"
+          cat > "$out/round-trip.S" <<'ASM'
+          .global _start
+          .text
+          _start:
+              mov $2000000, %r12d
+          1:  mov $121, %eax
+              xor %edi, %edi
+              syscall
+              test %eax, %eax
+              jle 2f
+              dec %r12d
+              jnz 1b
+              xor %edi, %edi
+              jmp 3f
+          2:  mov $1, %edi
+          3:  mov $60, %eax
+              syscall
+          ASM
+          clang --target=x86_64-linux-gnu -fuse-ld=lld -static -nostdlib \
+            "$out/round-trip.S" -o "$out/round-trip"
+          FEX_DISKCACHE=0 FEX_PORTABLE=1 python3 - "$out" <<'PY' | tee "$out/benchmark.json"
+          import json
+          import os
+          from pathlib import Path
+          import statistics
+          import subprocess
+          import sys
+          import tempfile
+          import time
+
+          out = Path(sys.argv[1])
+          samples = {"control": [], "patched": []}
+          for repeat in range(7):
+              pair = ("control", "patched") if repeat % 2 == 0 else ("patched", "control")
+              for flavor in pair:
+                  # Separate FEXServer sockets and state for every measured process.
+                  with tempfile.TemporaryDirectory() as home:
+                      env = dict(os.environ, HOME=home, XDG_RUNTIME_DIR=home)
+                      start = time.perf_counter()
+                      subprocess.run([out / flavor / "FEX", out / "round-trip"], env=env,
+                                     check=True, timeout=45)
+                      if repeat:
+                          samples[flavor].append(time.perf_counter() - start)
+          print(json.dumps({"wall_seconds": samples,
+                            "medians": {name: statistics.median(vals) for name, vals in samples.items()}},
+                           indent=2))
+          PY
+          python3 scripts/protonfx_version.py --route compatible --stamp "$out"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: fex-syscall-dispatch-lab
+          path: .local/artifacts/fex-syscall/
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 7
