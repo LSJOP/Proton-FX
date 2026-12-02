@@ -114,7 +114,7 @@ static void run(HANDLE mapping, unsigned int count)
 int main(void)
 {
     HANDLE file = CreateFileA("view-data.bin", GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-    check(file != GetCurrentProcess(), "open");
+    check(file != INVALID_HANDLE_VALUE, "open");
     HANDLE mapping = CreateFileMappingA(file, NULL, PAGE_READONLY, 0, 0, NULL);
     check(mapping != 0, "section");
     append("views,insert_ticks,1000_interior_lookup_ticks,1000_churn_ticks,delete_ticks");

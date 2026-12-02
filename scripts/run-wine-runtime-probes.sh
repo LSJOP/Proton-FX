@@ -11,7 +11,7 @@ export LD_LIBRARY_PATH="$files/lib64:$files/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_P
 cd "$lab"
 truncate -s 65536 view-data.bin
 printf P | dd of=view-data.bin conv=notrunc status=none
-timeout 90 wineboot -u > "$out/wineboot.log" 2>&1
+timeout 90 wine wineboot.exe -u > "$out/wineboot.log" 2>&1
 timeout 20 wineserver -w
 set_server() {
     install -m755 "$lab/server/$1/wineserver" "$files/bin/wineserver"
