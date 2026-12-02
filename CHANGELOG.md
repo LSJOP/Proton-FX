@@ -5,7 +5,9 @@
 - Established the bridge-verified Wine reclamation build as the Compatible candidate, with the original Proton-JE tool available for stable rollback. Kept Native experimental.
 - Added shared SemVer, stable Steam tool identities, versioned build records and a DEV installer that reuses the verified Wine module.
 
-## Unreleased · Stage two
+## Unreleased · Core experiments
+
+- Backported WineHQ on-demand page-protection table allocation into an experimental Compatible Unix module. The candidate reached and rendered the bridge under official Steam and EAC. The v0.1.0 module remains the default.
 
 - Added paired ARM64 CI builds for the pinned upstream Steam-enabled FEX control and a disposable-thread Linux/AArch64 TSO probe. Both builds matched by SHA-256. DEV confirmed native TSO on historical RF, both previous lab builds and the new upstream control. The upstream control returned EAC 210 during the official Steam launch.
 

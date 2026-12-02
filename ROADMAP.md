@@ -1,6 +1,6 @@
 # Roadmap
 
-The first internal tag freezes the gameplay-tested Compatible candidate. The second stage investigates FEX translation, progressive ARM migration and long-session memory independently.
+The first internal tag freezes the gameplay-tested Compatible candidate. Wine optimization, FEX translation and progressive ARM migration proceed independently. A core optimization with verified gameplay and a meaningful measured benefit can establish v0.2.0.
 
 Work can proceed in parallel. Levels and phases track evidence for the relevant changes and the target release.
 
@@ -15,6 +15,7 @@ Work can proceed in parallel. Levels and phases track evidence for the relevant 
 | 06 | Prioritize gameplay compatibility. Proton-JE reached the bridge. The Native launch returned EAC 206 and remains a graphics research route for this title. |
 | 07 | Physical duplex audio, two-way voice and completed multiplayer matches |
 | 08 | GE thread reclamation retained EAC and bridge gameplay on the playable Wine base. A patched relaunch closed normally and released Metal allocations. Short matched control and patched samples show flatter Guest virtual-size growth. Direct reclaim traces and a longer resident-memory comparison remain open. The newer JE syscall-dispatch regression is a separate experiment. |
+| Wine page protections | The lazy metadata module built reproducibly and reached the bridge with the historical RF binary. Compare memory on a matched scene and complete exit validation before promoting it. |
 | 09 | Progressively migrate independent components or ABI-coupled groups from the playable route. The host Metal stack, Guest and RF FEX host code are already ARM64. Keep Wine architecture changes separate from the reclamation patch. |
 | FEX | The upstream L1 syscall-return backport passed a synthetic comparison on ARM64 CI and offline FX Guest with matched portable builds. Profile applicable game workloads before adopting it. RF game acceptance and the newer JE native-syscall retry are separate checks. |
 | Upstream FEX build | Two upstream Steam-enabled build jobs produced identical binaries. DEV smoke and TSO passed. Official Steam gameplay stopped at EAC 210. Keep the gameplay-tested RF rollback and run the L1 game comparison after a rebuilt control reaches the bridge. |
