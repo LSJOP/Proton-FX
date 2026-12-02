@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-02 · Incremental ARM and Compatible Wine validation
+
+- Audited the actual host and guest architectures and the Wine, DXMT and WineMetal ABI boundaries. Made the playable route the starting point for incremental upstream migrations.
+- Reused the existing Wine artifacts to validate official EAC and interactive bridge gameplay on the control and patched modules. Recorded frame timing and virtual versus resident memory, and restored the original DEV Steam tool selection.
+
 ## 2026-12-02 · FX runtime isolation
 
 - Bound Proton-FX to its dedicated signed app and the existing DEV disk. Isolated the settings suite, FX home, logs and offline transport. Added a host worker binding check and Guest overlay write checks.

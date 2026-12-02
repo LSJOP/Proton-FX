@@ -9,9 +9,9 @@ Work can proceed in parallel. Levels and phases track evidence for the relevant 
 | 02 | Historical DX11 CoW baseline and authenticated DEV-NATIVE isolation observed. Compatible verified EAC, bridge movement, menus, Guest playback, ordinary window close and Steam relaunch. |
 | 03 | Official PE/ELF build and local payload assembly passed. Live ABI validation remains in Phase 04. |
 | 04 | Native readback, 180 successful Presents, actual Metal presentation with guest focus, and Steam per-title selection observed in DEV-NATIVE. |
-| 05 | Repeatable ordinary x86_64 and DX11 test with audio, input and resource metrics |
+| 05 | Use the verified x86_64 DX11 gameplay route as the starting point. Check official Steam and EAC, bridge interaction and audio, exit and relevant resource metrics after component changes. |
 | 06 | Prioritize gameplay compatibility. Proton-JE reached the bridge. The Native launch returned EAC 206 and remains a graphics research route for this title. |
 | 07 | Physical duplex audio, two-way voice and completed multiplayer matches |
-| 08 | Compatible bridge metrics and Guest virtual-size growth measured on stock JE. The JE 20261027b build crashed after EAC. GE thread reclamation backported to the playable Wine base and verified with the upstream probe. Official game launch and matched bridge metrics remain open for the backport. Compare Native after it reaches the same scene. |
-| 09 | GE ARM64 comparison and separate single-variable x86_64 diagnosis |
+| 08 | GE thread reclamation retained EAC and bridge gameplay on the playable Wine base. Short matched control and patched samples show flatter Guest virtual-size growth. Collect repeatable clean exit, direct reclaim evidence, and a longer resident-memory comparison before changing the default. The newer JE syscall-dispatch regression remains a separate experiment. |
+| 09 | Progressively migrate independent components or ABI-coupled groups from the playable route. The host Metal stack, Guest and RF FEX host code are already ARM64. Keep Wine architecture changes separate from the reclamation patch. |
 | 10 | Audited install, update, rollback, uninstall and release |
