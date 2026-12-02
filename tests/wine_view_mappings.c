@@ -1,7 +1,7 @@
 /* Check file-backed view lookups, reuse and churn through the public Wine client APIs. */
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <winternl.h>
+#include <psapi.h>
 
 typedef unsigned long long size;
 typedef LARGE_INTEGER ticks;
@@ -46,9 +46,12 @@ static void check(int good, const char *stage)
 
 static int file_at_offset(HANDLE process, unsigned char *view)
 {
-    size buffer[256], result = 0;
-    int status = NtQueryVirtualMemory(process, view + VIEW_SIZE - 1, (MEMORY_INFORMATION_CLASS)2, buffer, sizeof(buffer), &result);
-    return status == 0 && result > 16;
+    static const WCHAR suffix[] = L"\\view-data.bin";
+    WCHAR path[MAX_PATH];
+    const DWORD length = GetMappedFileNameW(process, view + VIEW_SIZE - 1, path, MAX_PATH);
+    const size_t suffix_length = ARRAYSIZE(suffix) - 1;
+    return length >= suffix_length && length < MAX_PATH &&
+           !lstrcmpiW(path + length - suffix_length, suffix);
 }
 
 static void run(HANDLE mapping, unsigned int count)

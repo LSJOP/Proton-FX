@@ -47,7 +47,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq gcc-mingw-w64-x86-64 xvfb xauth libfreetype6 libxext6 libxrender1 libxrandr2 libxcursor1 libxinerama1 libxi6 libvulkan1
-          x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -Werror tests/wine_view_mappings.c -lntdll -o "$WINE_PROBE_BUILD/views.exe"
+          x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -Werror tests/wine_view_mappings.c -lpsapi -o "$WINE_PROBE_BUILD/views.exe"
           x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -Werror tests/wine_xinput_poll.c -lxinput -o "$WINE_PROBE_BUILD/xinput.exe"
           xvfb-run -a bash scripts/run-wine-runtime-probes.sh
           python3 scripts/protonfx_version.py --route compatible --stamp "$WINE_PROBE_OUTPUT"
