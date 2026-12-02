@@ -1,5 +1,7 @@
 # Project status
 
+The internal [project version](VERSION) starts from the verified Wine thread reclamation build. Reclamation is implemented and passed official HELLDIVERS 2 validation. Compatible is the candidate for continued research. Original Proton-JE 11.0-20261014-3 remains the stable rollback. Native graphics are verified separately and Native gameplay remains experimental.
+
 On 2026-12-02 the dedicated Proton-FX 1.9.17 and HD2 FX 1.9.17 each booted offline on their bound disks with authenticated serial readback. DEV targets and the immutable BASELINE were checked. Native research resumed by validating the installed DXMT and WineMetal files against existing hybrid PE and ELF receipts. The last official game test on the Native route still stopped at EAC 206. See the [FX runtime isolation audit](docs/environment/isolation.md).
 
 ## Incremental ARM and Wine · 2026-12-02

@@ -4,19 +4,17 @@ import hashlib
 import importlib.machinery
 import importlib.util
 import json
-import os
 from pathlib import Path
-import platform
 import sys
-import tempfile
+
+from dev_steam import require_steam_stopped, steam_root
+from protonfx_version import ROUTES, label_registration, tool_label
 
 FX_PIN = "30db882e366ec0eb0b8ca16524ff43fb26c7eb03"
 INSTALLER = Path("/usr/lib/steamac/steam-dxmt-arm64ec")
 INSTALLER_HASH = "907bdc3b5300a39f0d92a46f67a2b833774536f2e2ed486d16094f459263359c"
-TOOL_ID = "proton_fx_native_experimental"
+TOOL_ID = ROUTES["native"][0]
 TOOL_DIR = "proton-fx-native-experimental"
-TOOL_LABEL = "Proton-FX Native DXMT (Experimental)"
-UPSTREAM_LABEL = '"display_name" "SteamMac DXMT (ARM64EC)"'
 PREFIX_SETUP = """#!/bin/sh
 case ${STEAM_COMPAT_DATA_PATH:-} in
     /*) ;;
@@ -74,7 +72,7 @@ def manage(overlay, operation, steam, payload=None):
         if not overlay.available(stock, target):
             raise ValueError("Experimental tool layout or stock Proton receipt is invalid")
         registration = manifest.read_text()
-        if f'"{TOOL_ID}"' not in registration or f'"display_name" "{TOOL_LABEL}"' not in registration:
+        if f'"{TOOL_ID}"' not in registration or f'"display_name" "{tool_label("native")}"' not in registration:
             raise ValueError("Experimental tool registration is invalid")
         if (target / "tool/run").read_text() != overlay.RUN:
             raise ValueError("Experimental tool prefix binding is invalid")
@@ -90,14 +88,14 @@ def manage(overlay, operation, steam, payload=None):
             if digest(target / "tool/dxmt" / arch / filename) != digest(payload / source_arch / filename):
                 raise ValueError(f"Installed tool checksum mismatch: {arch}/{filename}")
         return
-    for process in Path("/proc").glob("[0-9]*/comm"):
-        try:
-            if process.read_text().strip() in {"steam", "steamwebhelper"}:
-                raise ValueError("Exit DEV Steam before managing its compatibility tools")
-        except (FileNotFoundError, PermissionError, ProcessLookupError):
-            continue
+    require_steam_stopped()
     if overlay.in_use(target):
         raise ValueError("Experimental tool is in use")
+    if operation == "label":
+        if not overlay.available(stock, target) or (target / "tool/run").read_text() != overlay.RUN:
+            raise ValueError("Experimental tool layout or prefix binding is invalid")
+        label_registration(manifest, "native")
+        return
     if operation == "disable":
         if target.exists():
             if disabled.exists():
@@ -108,41 +106,20 @@ def manage(overlay, operation, steam, payload=None):
         raise ValueError("--payload is required for install")
     verify_payload(overlay, payload)
     overlay.install(stock, payload, target)
-    registration = manifest.read_text()
-    if UPSTREAM_LABEL in registration:
-        with tempfile.NamedTemporaryFile(mode="w", dir=target, delete=False) as staged:
-            staged.write(registration.replace(UPSTREAM_LABEL, f'"display_name" "{TOOL_LABEL}"', 1))
-        try:
-            Path(staged.name).replace(manifest)
-        finally:
-            Path(staged.name).unlink(missing_ok=True)
+    label_registration(manifest, "native")
     manage(overlay, "check", steam, payload)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=("install", "check", "disable"))
+    parser.add_argument("operation", choices=("install", "check", "disable", "label"))
     parser.add_argument("--boot-id", required=True, help="boot ID read from the bound DEV Guest")
     parser.add_argument("--payload", type=Path)
     args = parser.parse_args()
     try:
-        if (platform.system(), platform.machine()) != ("Linux", "aarch64") or os.geteuid() == 0:
-            raise ValueError("Run as the ordinary user in the bound ARM64 DEV Guest")
-        if Path("/proc/sys/kernel/random/boot_id").read_text().strip() != args.boot_id:
-            raise ValueError("Guest boot identity changed")
-        if args.operation != "check":
-            cmdline = Path("/proc/cmdline").read_text().split()
-            if "protonfx.dev_native=1" not in cmdline or "steamac.ssh=0" not in cmdline:
-                raise ValueError("Overlay writes require the bound offline DEV launch")
-            mounts = Path("/proc/self/mountinfo").read_text().splitlines()
-            if any(" - virtiofs " in mount for mount in mounts):
-                raise ValueError("Disconnect host filesystem shares before writing")
-        home = Path.home().resolve()
-        steam = (home / ".local/share/Steam").resolve(strict=True)
-        if not steam.is_relative_to(home):
-            raise ValueError("Expected a private Steam root under the DEV home")
+        steam = steam_root(args.boot_id, args.operation != "check")
         manage(load_installer(INSTALLER), args.operation, steam, args.payload)
-        print(f"Proton-FX overlay {args.operation}: OK")
+        print(f"Proton-FX overlay {args.operation}: OK · {tool_label('native')}")
     except (OSError, ValueError, KeyError) as exc:
         parser.exit(1, f"Proton-FX overlay: {exc}\n")
 

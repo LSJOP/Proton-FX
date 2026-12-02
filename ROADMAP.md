@@ -1,5 +1,7 @@
 # Roadmap
 
+The first internal tag freezes the gameplay-tested Compatible candidate. The second stage investigates FEX translation, progressive ARM migration and long-session memory independently.
+
 Work can proceed in parallel. Levels and phases track evidence for the relevant changes and the target release.
 
 | Phase | Evidence |

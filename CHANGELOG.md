@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.0 · Internal Compatible development baseline
+
+- Established the bridge-verified Wine reclamation build as the Compatible candidate, with the original Proton-JE tool available for stable rollback. Kept Native experimental.
+- Added shared SemVer, stable Steam tool identities, versioned build records and a DEV installer that reuses the verified Wine module.
+
 ## 2026-12-02 · Incremental ARM and Compatible Wine validation
 
 - Audited the actual host and guest architectures and the Wine, DXMT and WineMetal ABI boundaries. Made the playable route the starting point for incremental upstream migrations.

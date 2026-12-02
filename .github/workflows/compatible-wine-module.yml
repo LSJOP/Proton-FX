@@ -5,7 +5,6 @@ on:
   push:
     branches: [dev/core]
     paths:
-      - .github/workflows/compatible-wine-module.yml
       - patches/wine-killed-thread-reclaim.patch
 
 permissions:
@@ -59,10 +58,15 @@ jobs:
             docker image inspect --format '{{index .RepoDigests 0}}' "$sdk"
             sha256sum patches/wine-killed-thread-reclaim.patch
           } > .local/artifacts/compatible-wine/source.txt
+      - name: Stamp the internal Compatible build
+        id: version
+        run: |
+          python3 scripts/protonfx_version.py --route compatible --stamp .local/artifacts/compatible-wine
+          printf 'value=%s\n' "$(python3 scripts/protonfx_version.py --version)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:
-          name: compatible-wine-module
+          name: proton-fx-${{ steps.version.outputs.value || 'unversioned' }}-compatible-wine
           path: .local/artifacts/compatible-wine/
           include-hidden-files: true
           retention-days: 7

@@ -9,3 +9,17 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
       - run: python3 scripts/check_project.py
       - run: python3 -m unittest discover -s tests
+      - name: Generate the internal version record
+        if: github.event.repository.private
+        id: version
+        run: |
+          python3 scripts/protonfx_version.py --stamp .local/artifacts/version
+          printf 'value=%s\n' "$(python3 scripts/protonfx_version.py --version)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.event.repository.private
+        with:
+          name: proton-fx-${{ steps.version.outputs.value }}-version
+          path: .local/artifacts/version/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7

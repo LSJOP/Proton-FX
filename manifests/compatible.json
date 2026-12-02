@@ -1,0 +1,43 @@
+{
+  "proton_je": {
+    "version": "11.0-20261014-3",
+    "commit": "a69793ad2c48dbdf0299e5ef3264b99edb96eeda",
+    "proton_base": "7a94df49e4695fc101fd47d614166e69c43d9669",
+    "license": "Upstream Proton-JE notices and per-component terms"
+  },
+  "wine": {
+    "commit": "d360cd46d58bf6d2601dba414e0f84ad3ec0bd98",
+    "ge_patch_source": "50e528a245e02a3d32b5635b06b4558f2be4729d",
+    "stock_ntdll_sha256": "3317c09e593006f5f0cd0a13a652813d475829ab0016a44a30ed9fa5579b053b",
+    "tested_ntdll_sha256": "0241d18bc91ef900cc44db904325e3a7d85fbfe9bbdfb92f099ab96ba340fe57",
+    "control_ntdll_sha256": "25aa1105b41eda6cf0b53099d851bbcc85f5c85172571f20fb9ae632d7f23d36",
+    "build_run": 46602587499,
+    "license": "LGPL-2.1-or-later"
+  },
+  "fex": {
+    "description": "Historical RF FEX, external to Proton-JE",
+    "source_family": "87c57f0a5f2a0e87c6b994e9d91f72ac6d512ab8",
+    "fex_sha256": "ce93cadae7b7d3ef01376ba2acd58aedb602a7fc077e49592179766d13c294bf",
+    "exact_public_source": null,
+    "license": "MIT, with separate dependency and wrapper terms"
+  },
+  "fx": {
+    "version": "1.9.17",
+    "commit": "30db882e366ec0eb0b8ca16524ff43fb26c7eb03"
+  },
+  "dxmt": {
+    "description": "FX x86-64 overlay; exact Compatible source revision unverified",
+    "d3d11_sha256": "139a2752b29240ee549cb124f26cc0dd26f7e8e5db79b75df01025b8c89d528b",
+    "license": "Review exact FX overlay source and dependency terms"
+  },
+  "winemetal": {
+    "description": "FX x86-64 Unix client in the Compatible overlay",
+    "observed_sha256_prefix": "187eb37633f1",
+    "license": "Review exact FX overlay source and dependency terms"
+  },
+  "steam_runtime": {
+    "version": "4.0.20261021.265997",
+    "description": "Steam-managed Runtime 4 x86-64 in Compatible; ARM64 depot for Native",
+    "license": "Steam runtime and per-component upstream terms"
+  }
+}
