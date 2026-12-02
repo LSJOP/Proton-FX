@@ -12,6 +12,9 @@
 
 ## Unreleased · Core experiments
 
+- Reused the paired Wine Server builds for four official Steam launches. The indexed server reached the bridge twice and exited normally. The observed bridge CPU and frame results leave the index experimental.
+- Added independent Wine XInput rescan and Linux VMA attribution builds. Backported FEX's trap-flag guard for the experimental L1 syscall-return path and validated the five expected traps in ARM64 CI.
+
 - Backported WineHQ on-demand page-protection table allocation into an experimental Compatible Unix module. The candidate reached and rendered the bridge under official Steam and EAC. This was the experimental module promoted in v0.2.0.
 
 - Added paired ARM64 CI builds for the pinned upstream Steam-enabled FEX control and a disposable-thread Linux/AArch64 TSO probe. Both builds matched by SHA-256. DEV confirmed native TSO on historical RF, both previous lab builds and the new upstream control. The upstream control returned EAC 210 during the official Steam launch.
