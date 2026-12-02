@@ -2,6 +2,9 @@ name: Upstream FEX Steam control
 
 on:
   workflow_dispatch:
+  push:
+    branches: [dev/core]
+    paths: [.github/workflows/fex-upstream-control.yml]
 
 permissions:
   contents: read
@@ -48,7 +51,7 @@ jobs:
           } > "$out/toolchain.txt"
           cd "$lab"
           cmake -S source -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 -DUSE_LINKER=lld \
+            -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 -DUSE_LINKER=lld-19 \
             -DCMAKE_C_FLAGS="-ffile-prefix-map=$lab=/fex-build" \
             -DCMAKE_CXX_FLAGS="-ffile-prefix-map=$lab=/fex-build" \
             -DCMAKE_CXX_SCAN_FOR_MODULES=OFF -DBUILD_STEAM_SUPPORT=ON \
