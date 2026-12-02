@@ -1,0 +1,62 @@
+name: Wine page protection memory attribution
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/core]
+    paths:
+      - .github/workflows/wine-vprot-vma-names.yml
+      - patches/wine-vprot-vma-names.patch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build the Compatible Wine module with opt-in Linux VMA names
+        run: |
+          set -euo pipefail
+          wine=d360cd46d58bf6d2601dba414e0f84ad3ec0bd98
+          sdk=registry.gitlab.steamos.cloud/proton/steamrt4/sdk/x86_64@sha256:6c1789cad862fd8ed9d46d71bbf8752bb7cb2336ab5e9680c0f0e3e7c88d77f1
+          lab=.local/build/wine-vprot-vma-names
+          out=.local/artifacts/wine-vprot-vma-names
+          mkdir -p "$lab"/{source,obj} "$out"
+          git -C "$lab/source" init -q
+          git -C "$lab/source" fetch --depth 1 https://github.com/jegglest/wine.git "$wine"
+          git -C "$lab/source" checkout --detach "$wine"
+          patches=(wine-killed-thread-reclaim wine-lazy-vprot wine-vprot-vma-names)
+          for patch in "${patches[@]}"; do
+            git -C "$lab/source" apply "$PWD/patches/$patch.patch"
+          done
+          docker run --rm -v "$PWD:/work" --entrypoint /bin/bash "$sdk" -euo pipefail -c '
+            lab=/work/.local/build/wine-vprot-vma-names
+            out=/work/.local/artifacts/wine-vprot-vma-names
+            cd "$lab/source"
+            ./autogen.sh
+            cd "$lab/obj"
+            CFLAGS="-O2 -g -fwrapv -fno-strict-aliasing -mcmodel=small -march=nocona -mtune=core-avx2" \
+              "$lab/source/configure" --enable-win64 --enable-archs=x86_64,i386 --with-mingw=gcc --disable-tests \
+              > "$out/configure.log" 2>&1 || { tail -80 "$out/configure.log"; exit 1; }
+            make -j"$(nproc)" dlls/ntdll/ntdll.so > "$out/build.log" 2>&1 || { tail -80 "$out/build.log"; exit 1; }
+            install -s dlls/ntdll/ntdll.so "$out/ntdll.so"
+          '
+          LC_ALL=C strings "$out/ntdll.so" | grep -Fx wine-vprot
+          printf 'Wine %s\nSDK %s\n' "$wine" "$sdk" > "$out/source.txt"
+          for patch in "${patches[@]}"; do
+            sha256sum "patches/$patch.patch" >> "$out/source.txt"
+          done
+          python3 scripts/protonfx_version.py --route compatible --stamp "$out"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: wine-vprot-vma-names
+          path: .local/artifacts/wine-vprot-vma-names/
+          include-hidden-files: true
+          retention-days: 7

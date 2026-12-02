@@ -1,0 +1,36 @@
+Label the x86-64 page-protection table chunks for Linux smaps attribution.
+Apply after the Compatible Wine patches and enable with WINEDEBUG=+vprotmap.
+Each allocated table is labelled once. The in-process virtual allocation
+statistics channel remains independent. The kernel VMA-name API is optional.
+
+--- a/dlls/ntdll/unix/virtual.c
++++ b/dlls/ntdll/unix/virtual.c
+@@ -38,4 +38,7 @@
+ #include <sys/mman.h>
+ #include <sys/ioctl.h>
++#ifdef HAVE_SYS_PRCTL_H
++# include <sys/prctl.h>
++#endif
+ #ifdef HAVE_SYS_SYSINFO_H
+ # include <sys/sysinfo.h>
+@@ -105,4 +108,5 @@
+ WINE_DECLARE_DEBUG_CHANNEL(virtual_ranges);
+ WINE_DECLARE_DEBUG_CHANNEL(virtstat);
++WINE_DECLARE_DEBUG_CHANNEL(vprotmap);
+
+ /* Gdb integration, in loader/main.c */
+@@ -1433,4 +1437,14 @@
+         }
+         pages_vprot[i] = ptr;
++#if defined(__linux__) && defined(PR_SET_VMA) && defined(PR_SET_VMA_ANON_NAME)
++        if (TRACE_ON(vprotmap))
++        {
++            int saved_errno = errno;
++            if (prctl( PR_SET_VMA, (unsigned long)PR_SET_VMA_ANON_NAME, (unsigned long)ptr,
++                       (unsigned long)(pages_vprot_mask + 1), (unsigned long)"wine-vprot" ) == -1)
++                TRACE_(vprotmap)( "Failed to name page protection table: %s.\n", strerror(errno) );
++            errno = saved_errno;
++        }
++#endif
+     }
+ #endif
