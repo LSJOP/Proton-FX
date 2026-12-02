@@ -7,6 +7,8 @@
 
 ## Unreleased · Stage two
 
+- Both portable FEX builds passed EAC and stalled before the bridge at the same SIGSYS site. Restored the stock mapping and kept v0.1.0. Verified on-demand allocator behavior in the existing control under a bounded data limit.
+
 - Reused the upstream FEX syscall-return lookup in an isolated source-family experiment. Matched ARMv8-A builds ran the same synthetic workload on ARM64 CI and offline FX DEV, with lower median wall time and DEV child CPU time. The playable translator remains on the proven RF build.
 - Added versioned Native build receipts and confirmed the existing Compatible renderer and translator fingerprints.
 

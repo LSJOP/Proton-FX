@@ -19,7 +19,18 @@
     "source_family": "87c57f0a5f2a0e87c6b994e9d91f72ac6d512ab8",
     "fex_sha256": "ce93cadae7b7d3ef01376ba2acd58aedb602a7fc077e49592179766d13c294bf",
     "exact_public_source": null,
-    "license": "MIT, with separate dependency and wrapper terms"
+    "license": "MIT, with separate dependency and wrapper terms",
+    "historical_build": {
+      "reported_patch_prs": [
+        "https://github.com/StonkGuy/FEX/pull/6",
+        "https://github.com/StonkGuy/FEX/pull/7",
+        "https://github.com/StonkGuy/FEX/pull/20"
+      ],
+      "synthetic_source_sha1": "e42baddf6fbf43a8286a21dd9a3abcd68b617f77",
+      "diskcache_format": 36,
+      "compiler": "Clang 19.1.7",
+      "build_steam_support": true
+    }
   },
   "fx": {
     "version": "1.9.17",

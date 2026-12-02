@@ -1,13 +1,14 @@
 #!/bin/bash
-# Boot the bound DEV-NATIVE image with the signed FX layer and no network.
+# Boot the bound DEV-NATIVE image with the signed FX layer. Networking is disabled by default.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd -P)
 dev="$root/.local/environments/DEV-NATIVE"
 app="$root/.local/FX/FX Steam Launcher - Proton.app"
 disk="$dev/steamos.img"
-if [[ $# -gt 1 || ($# -eq 1 && $1 != --preflight && $1 != --verify-running) ]]; then
-    echo "Usage: bash scripts/boot-dev-offline.sh [--preflight|--verify-running]" >&2
+if [[ $# -gt 2 || ($# -eq 2 && ($1 != --verify-running || $2 != --online)) ||
+      ($# -eq 1 && $1 != --preflight && $1 != --verify-running && $1 != --online) ]]; then
+    echo "Usage: bash scripts/boot-dev-offline.sh [--preflight|--online|--verify-running [--online]]" >&2
     exit 2
 fi
 python3 - "$disk" "$app" <<'PY'
@@ -43,11 +44,11 @@ for component in "$executable" "$layer" "$wmtr"; do
 done
 
 if [[ ${1:-} == --verify-running ]]; then
-    python3 - "$executable" "$disk" "$layer" <<'PY'
+    python3 - "$executable" "$disk" "$layer" "${2:-}" <<'PY'
 import subprocess
 import sys
 
-executable, disk, layer = sys.argv[1:]
+executable, disk, layer, network_mode = sys.argv[1:]
 baseline = disk.replace("/DEV-NATIVE/", "/BASELINE/")
 result = subprocess.run(
     ["/usr/sbin/lsof", "-nP", "-Fpfan", executable, disk, layer, baseline],
@@ -79,12 +80,21 @@ for pid, files in processes.items():
         if not required:
             sys.exit("DEV disk holder does not match the signed FX worker and read-only layer")
         command = subprocess.check_output(["/bin/ps", "-ww", "-p", pid, "-o", "command="], text=True)
-        for flag in ("--no-net", "--no-ssh", "--no-share", "--no-share-library"):
-            if flag not in command.split():
-                sys.exit("DEV FX worker lacks the offline isolation arguments")
+        argv = command.split()
+        for flag in ("--no-ssh", "--no-share", "--no-share-library", "--no-lan-remote-play"):
+            if flag not in argv:
+                sys.exit("DEV FX worker lacks the isolation arguments")
+        online = "--no-net" not in argv
+        if online != (network_mode == "--online"):
+            sys.exit("DEV network mode differs from the requested binding")
+        if online:
+            # ps prints unquoted paths with spaces. Verify the entire explicit helper argument.
+            helper = executable[:-len("MacOS/steamac-vm")] + "Resources/gvproxy"
+            if f" --gvproxy {helper} " not in command:
+                sys.exit("DEV worker lacks the dedicated network helper or LAN isolation")
 if len(owners) != 1:
     sys.exit("Expected a single bound DEV FX worker")
-print(f"Verified offline DEV FX worker PID {owners[0]}. Check the authenticated Guest before writing.")
+print(f"Verified {'networked' if online else 'offline'} DEV FX worker PID {owners[0]}. Check the authenticated Guest before writing.")
 PY
     exit 0
 fi
@@ -113,10 +123,16 @@ export HOME="$fx_home" CFFIXED_USER_HOME="$fx_home" TMPDIR="$tmp"
 unset STEAMAC_VM_CHILD STEAMAC_RUN_DIR STEAMAC_NET_SOCK STEAMAC_BOOT STEAMAC_PROFILE_DRIVER
 /usr/bin/defaults write "$STEAMAC_DEFAULTS_DOMAIN" shareGameStats -bool false
 mkdir -p "$(dirname "$STEAMAC_GAME_STATS_FILE")"
+network=(--no-net)
+cpus=4
+if [[ ${1:-} == --online ]]; then
+    network=(--gvproxy "$app/Contents/Resources/gvproxy" --perf-stats)
+    cpus=8
+fi
 exec "$executable" \
     --disk "$disk" --disk "$layer:ro" \
-    --no-share --no-share-library --no-net --no-ssh --no-lan-remote-play \
-    --no-crash-reports --cpus 4 --mem "${PROTON_FX_DEV_MEM_MIB:-6144}" --display 1920x1080 --refresh 120 \
+    --no-share --no-share-library "${network[@]}" --no-ssh --no-lan-remote-play \
+    --no-crash-reports --cpus "$cpus" --mem "${PROTON_FX_DEV_MEM_MIB:-6144}" --display 1920x1080 --refresh 120 \
     --cmdline 'console=hvc0 loglevel=4 rootwait protonfx.dev_native=1' \
     --wmtr-lib "$wmtr" \
     --frame-dump "$logs/dev-native-frame.png" \

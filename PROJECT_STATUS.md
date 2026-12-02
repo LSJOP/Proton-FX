@@ -4,6 +4,29 @@ The internal [project version](VERSION) starts from the verified Wine thread rec
 
 ## Internal milestone and FEX · 2026-12-02
 
+### Paired FEX game launches on DEV
+
+Both ARMv8-A artifacts from run 46813534849 launched through signed-in Steam on the bound DEV image with global and title Cloud disabled. Steam logged sync disabled on both launches. Separate emulator directories used the same rebuilt FEXServer and the same historical wrapper. Both launches used Compatible's game-tested Wine module, DX11 options and the same starting Prefix contents. The VM used eight CPUs and 12 GiB. The game process executable resolved to the selected FEX binary each time.
+
+| FEX | Official EAC | Game result |
+| --- | --- | --- |
+| L1 patched, `426e14ff7063…` | 301 | Black screen before the bridge. At one sample RSS was 549,192 KiB and PSS was 518,739 KiB. One thread consumed about one core. 993 of the final 1,000 sampled Wine log lines repeated the same SIGSYS register/instruction pair. |
+| Rebuilt control, `38b06c877a07…` | 301 | Same pre-bridge SIGSYS site in 996 of 1,000 sampled log lines. |
+
+Neither launch produced a stationary bridge sample, movement, menu, gameplay audio or a normal exit. DEV Steam was stopped to end the stalled processes. Startup and Steam UI frame statistics have been excluded. No paired gameplay FPS, CPU, RSS/PSS, FX footprint, Metal, swap or long-session result is available. The historical RF binary, Steam mapping and launch options were checked on restoration, the pre-test Compatible Prefix snapshot was put back and the VM shut down. The paired stall blocks v0.2.0 promotion. The L1 patch's independent effect on gameplay remains unresolved.
+
+The playable RF build receipt names the same base, local PRs 6, 7 and 20 from StonkGuy/FEX, a synthetic cache identity, Clang 19.1.7 and Steam integration enabled. The public-family CI build omits those local patches and uses the default disabled Steam integration. The original RF build tree was absent from this DEV Guest. These are candidate differences. The failing pair does not establish which difference matters. The newer JE pre-game crash remains a separate issue.
+
+### Allocator evidence
+
+The pinned RF source already descends from the [upstream on-demand commit](https://github.com/FEX-Emu/FEX/commit/679d6c7be602ce93d3ec8533f7e7f606cca384b4) and uses its rpmalloc submodule revision `ed227446afce6ff505b312bae1e10a3daaeeea39`. DEV's shell and Steam had unlimited soft and hard data limits. Under an explicitly imposed 16 GiB soft data limit, the existing ARMv8-A control completed a shortened x86-64 syscall workload with status zero. A Guest syscall trace recorded successful 64 KiB write-enable operations and same-address discard followed by protection removal, including 60 KiB and 4,092 KiB regions. This exercises the behavior of the existing control. The short trace does not isolate allocator CPU cost, fragmentation, long-run RSS or JIT cache growth. No additional rpmalloc patch or gain is claimed.
+
+### Diagnostic exposure check
+
+At baseline `62c2dc5`, the scan covered 356 Git objects reachable from local refs, including the two remote branch tips, logs from 58 GitHub Actions runs and 16 retained artifact archives. It checked the current DEV authentication value and its Base64 representation, values matching selected credential fields in private diagnostics, and common key/token signatures. Three initial log downloads required retries. No match was found in the scanned content. This is a scoped check of accessible history and artifacts. No credential rotation was triggered.
+
+### Prior version and syscall probe
+
 - Internal tag `v0.1.0` is `e1f42b25d65c585904b0a1de11f9b197506aad70`. Steam in the offline DEV Guest registered both versioned names using their existing IDs. Compatible's installed module matched the game-tested build. Disabling and enabling it preserved the Prefix directory and the stock JE mapping. The versioned overlay package retained its Wine license, source and artifact identity. No GitHub Release was created.
 - Backported [FEX's generic syscall-return L1 lookup](https://github.com/FEX-Emu/FEX/commit/9eb5d92c0dc1b5893d9cdf838f6e7c86acb9cc35) to the pinned public RF source-family revision, with matched control and patched builds. The initial CI-native compiler target used SVE instructions unavailable in the FX Guest. Building both modules for ARMv8-A with generic CPU tuning resolved the Guest `SIGILL`. The [portable ARM64 build](https://github.com/LSJOP/Proton-FX/actions/runs/46813534849) and artifact checksum checks passed.
 - In a 2,000,000-syscall static x86-64 probe, six interleaved samples gave 565.79 to 517.03 ms median wall time on the ARM64 CI runner. The same artifact pair ran in offline DEV-NATIVE with cache disabled and seccomp enabled. DEV medians changed from 366.42 to 290.63 ms wall time and 326.37 to 264.81 ms child CPU time. The patched DEV wall samples clustered around 265 and 316 ms. These measurements include process startup and cover this workload only. The game kept its deployed RF FEX binary and the patched dispatcher remains a lab result.
