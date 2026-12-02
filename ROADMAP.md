@@ -16,4 +16,5 @@ Work can proceed in parallel. Levels and phases track evidence for the relevant 
 | 07 | Physical duplex audio, two-way voice and completed multiplayer matches |
 | 08 | GE thread reclamation retained EAC and bridge gameplay on the playable Wine base. A patched relaunch closed normally and released Metal allocations. Short matched control and patched samples show flatter Guest virtual-size growth. Direct reclaim traces and a longer resident-memory comparison remain open. The newer JE syscall-dispatch regression is a separate experiment. |
 | 09 | Progressively migrate independent components or ABI-coupled groups from the playable route. The host Metal stack, Guest and RF FEX host code are already ARM64. Keep Wine architecture changes separate from the reclamation patch. |
+| FEX | The upstream L1 syscall-return backport passed a synthetic comparison on ARM64 CI and offline FX Guest with matched portable builds. Profile applicable game workloads before adopting it. RF game acceptance and the newer JE native-syscall retry are separate checks. |
 | 10 | Audited install, update, rollback, uninstall and release |

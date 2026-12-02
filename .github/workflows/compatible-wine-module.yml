@@ -23,7 +23,7 @@ jobs:
           set -euo pipefail
           wine=d360cd46d58bf6d2601dba414e0f84ad3ec0bd98
           probe=120e4c442c3d87d4aa178586fadf58c30c7fb281
-          sdk=registry.gitlab.steamos.cloud/proton/steamrt4/sdk/x86_64:4.0.20260714.251823-0
+          sdk=registry.gitlab.steamos.cloud/proton/steamrt4/sdk/x86_64@sha256:6c1789cad862fd8ed9d46d71bbf8752bb7cb2336ab5e9680c0f0e3e7c88d77f1
           mkdir -p .local/build/compatible-wine/source .local/artifacts/compatible-wine/{control,patched}
           git -C .local/build/compatible-wine/source init -q
           git -C .local/build/compatible-wine/source fetch --depth 1 https://github.com/jegglest/wine.git "$wine"

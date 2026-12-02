@@ -5,6 +5,11 @@
 - Established the bridge-verified Wine reclamation build as the Compatible candidate, with the original Proton-JE tool available for stable rollback. Kept Native experimental.
 - Added shared SemVer, stable Steam tool identities, versioned build records and a DEV installer that reuses the verified Wine module.
 
+## Unreleased · Stage two
+
+- Reused the upstream FEX syscall-return lookup in an isolated source-family experiment. Matched ARMv8-A builds ran the same synthetic workload on ARM64 CI and offline FX DEV, with lower median wall time and DEV child CPU time. The playable translator remains on the proven RF build.
+- Added versioned Native build receipts and confirmed the existing Compatible renderer and translator fingerprints.
+
 ## 2026-12-02 · Incremental ARM and Compatible Wine validation
 
 - Audited the actual host and guest architectures and the Wine, DXMT and WineMetal ABI boundaries. Made the playable route the starting point for incremental upstream migrations.

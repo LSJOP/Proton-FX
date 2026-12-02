@@ -28,11 +28,13 @@
   "dxmt": {
     "description": "FX x86-64 overlay; exact Compatible source revision unverified",
     "d3d11_sha256": "139a2752b29240ee549cb124f26cc0dd26f7e8e5db79b75df01025b8c89d528b",
+    "dxgi_sha256": "d7d4e31b5eda71c6f2ab33d678b291178af27bd1211f37aa81fd75bc7270fe90",
     "license": "Review exact FX overlay source and dependency terms"
   },
   "winemetal": {
-    "description": "FX x86-64 Unix client in the Compatible overlay",
-    "observed_sha256_prefix": "187eb37633f1",
+    "description": "FX x86-64 Unix client and PE shim in the Compatible overlay",
+    "unix_sha256": "187eb37633f1f56b18959636975579fb0584bba30e4bd3c23d49f9bf8b691a37",
+    "pe_sha256": "6d6c5bea44c3350566c01e49cc744e47b7a303396bbc5d8c144600078b63ae28",
     "license": "Review exact FX overlay source and dependency terms"
   },
   "steam_runtime": {

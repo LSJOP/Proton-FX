@@ -2,6 +2,13 @@
 
 The internal [project version](VERSION) starts from the verified Wine thread reclamation build. Reclamation is implemented and passed official HELLDIVERS 2 validation. Compatible is the candidate for continued research. Original Proton-JE 11.0-20261014-3 remains the stable rollback. Native graphics are verified separately and Native gameplay remains experimental.
 
+## Internal milestone and FEX · 2026-12-02
+
+- Internal tag `v0.1.0` is `e1f42b25d65c585904b0a1de11f9b197506aad70`. Steam in the offline DEV Guest registered both versioned names using their existing IDs. Compatible's installed module matched the game-tested build. Disabling and enabling it preserved the Prefix directory and the stock JE mapping. The versioned overlay package retained its Wine license, source and artifact identity. No GitHub Release was created.
+- Backported [FEX's generic syscall-return L1 lookup](https://github.com/FEX-Emu/FEX/commit/9eb5d92c0dc1b5893d9cdf838f6e7c86acb9cc35) to the pinned public RF source-family revision, with matched control and patched builds. The initial CI-native compiler target used SVE instructions unavailable in the FX Guest. Building both modules for ARMv8-A with generic CPU tuning resolved the Guest `SIGILL`. The [portable ARM64 build](https://github.com/LSJOP/Proton-FX/actions/runs/46813534849) and artifact checksum checks passed.
+- In a 2,000,000-syscall static x86-64 probe, six interleaved samples gave 565.79 to 517.03 ms median wall time on the ARM64 CI runner. The same artifact pair ran in offline DEV-NATIVE with cache disabled and seccomp enabled. DEV medians changed from 366.42 to 290.63 ms wall time and 326.37 to 264.81 ms child CPU time. The patched DEV wall samples clustered around 265 and 316 ms. These measurements include process startup and cover this workload only. The game kept its deployed RF FEX binary and the patched dispatcher remains a lab result.
+- Post-probe readback confirmed the original RF FEX hash, Compatible DXMT/WineMetal hashes, stock Steam mapping, and the immutable BASELINE. No new ARM graphics components were installed. The newer JE native syscall retry issue remains distinct from the tested L1 fast path.
+
 On 2026-12-02 the dedicated Proton-FX 1.9.17 and HD2 FX 1.9.17 each booted offline on their bound disks with authenticated serial readback. DEV targets and the immutable BASELINE were checked. Native research resumed by validating the installed DXMT and WineMetal files against existing hybrid PE and ELF receipts. The last official game test on the Native route still stopped at EAC 206. See the [FX runtime isolation audit](docs/environment/isolation.md).
 
 ## Incremental ARM and Wine · 2026-12-02
