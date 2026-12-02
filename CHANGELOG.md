@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 · Internal Compatible milestone
+
+- Integrated Wine thread-stack reclamation and lazy page-protection tables with the existing RF FEX and renderer. Reused the verified dual-patch Unix module.
+- Updated the internal Compatible and Native display versions with stable Steam IDs and Prefix paths. Retained the v0.1.0 and original Proton-JE rollback options.
+
 ## 0.1.0 · Internal Compatible development baseline
 
 - Established the bridge-verified Wine reclamation build as the Compatible candidate, with the original Proton-JE tool available for stable rollback. Kept Native experimental.
@@ -7,7 +12,7 @@
 
 ## Unreleased · Core experiments
 
-- Backported WineHQ on-demand page-protection table allocation into an experimental Compatible Unix module. The candidate reached and rendered the bridge under official Steam and EAC. The v0.1.0 module remains the default.
+- Backported WineHQ on-demand page-protection table allocation into an experimental Compatible Unix module. The candidate reached and rendered the bridge under official Steam and EAC. This was the experimental module promoted in v0.2.0.
 
 - Added paired ARM64 CI builds for the pinned upstream Steam-enabled FEX control and a disposable-thread Linux/AArch64 TSO probe. Both builds matched by SHA-256. DEV confirmed native TSO on historical RF, both previous lab builds and the new upstream control. The upstream control returned EAC 210 during the official Steam launch.
 

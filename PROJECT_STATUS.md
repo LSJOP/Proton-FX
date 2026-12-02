@@ -2,6 +2,25 @@
 
 The internal [project version](VERSION) starts from the verified Wine thread reclamation build. Reclamation is implemented and passed official HELLDIVERS 2 validation. Compatible is the candidate for continued research. Original Proton-JE 11.0-20261014-3 remains the stable rollback. Native graphics are verified separately and Native gameplay remains experimental.
 
+## v0.2.0 dual-Wine internal milestone · 2026-12-02
+
+The existing CI artifact from run 46868331330 includes the thread reclamation patch followed by the lazy page-protection patch. DEV verified the mapped module fingerprint `d3fe6e87…`. Both groups used the same private VM, initial Prefix, RF translator and DX11 graphics components. The control ran first. Screens matched the bridge spawn facing the globe, with a small camera pitch and lighting difference. The candidate reran after a title-side anti-cheat connection error despite official bootstrapper EAC 301. The control had a transient post-bootstrap server communication error 35 and recovered on the title's own retries. The cause of the connection errors remains unverified. On the successful launches, both groups reached the bridge and the ordinary X11 window-close request returned to Steam. The candidate also moved, opened the Acquisitions menu and produced non-silent stereo Guest audio. The same binary passed the two earlier bridge launches and a normal close after relaunch. Cloud was disabled at launch and exit.
+
+| 60 seconds at idle bridge spawn | Reclamation only | Both Wine patches |
+| --- | ---: | ---: |
+| Average FPS | 60.94 | 64.37 |
+| 1% low FPS | 34.26 | 34.12 |
+| P95 / P99 frame time, ms | 22.43 / 27.62 | 23.29 / 26.80 |
+| Intervals over 50 ms | 0 | 0 |
+| Mean Guest game CPU, % of one core | 374.6 | 363.7 |
+| Guest game RSS, start → end, MiB | 4581.8 → 4588.4 | 4617.3 → 4622.8 |
+| Guest game PSS, start → end, MiB | 4474.4 → 4480.9 | 4510.1 → 4515.2 |
+| Host FX footprint during sample, MiB | 26233–26240 | 30179–30196 |
+| Metal allocation during sample, MiB | 6059–6076 | 5952–5967 |
+| macOS used swap during sample, MiB | 32168–32185 | 32542–32550 |
+
+Short game samples showed similar frame tails and no large game-process regression. The single fixed-order pair does not establish a sustained benefit or the source of the higher second-run VM footprint. The module uses anonymous unlabelled VProt mappings, so this read-only sample cannot isolate their count or RSS. The earlier 79 MiB difference remains unattributed. The intermittent close stall was not reproduced on the same-scene comparison, and no exit-path patch was added. Long-session memory and swap remain open.
+
 ## Stage three Wine experiment · 2026-12-02
 
 Backported the [WineHQ lazy page-protection metadata series](https://github.com/wine-mirror/wine/commit/571d2d4de775300a052a1a0b411aee90ec11fa4a) with the [missing-table scan follow-up](https://github.com/wine-mirror/wine/commit/a50195ea52d7) to the existing Compatible Wine and thread reclamation patch. The backport keeps JE's stack-guard update sequence and checks the allocation before updating the newly covered stack range. The experimental Unix module has hash `d3fe6e87c505b6c01024d0046d3a9806a6027cd17e09844e8637bcfe965129bb`. The independent rebuild produced the same bytes. The Wine ABI, server protocol, historical RF FEX, DXMT and WineMetal were held fixed. [Build and checksum record](https://github.com/LSJOP/Proton-FX/actions/runs/46868331330).

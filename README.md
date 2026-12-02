@@ -2,7 +2,7 @@
 
 An independent Steam compatibility tool for Apple Silicon Macs running FX Steam Launcher. [VERSION](VERSION) is the shared project version for Compatible and Native.
 
-**Compatible** is the development candidate based on Proton-JE, RF FEX, x86-64 DXMT and the Wine thread-stack reclamation backport. It passed the official HELLDIVERS 2 anti-cheat check, reached the bridge and closed normally on DEV. The original Proton-JE tool remains the stable rollback. Long-duration physical memory and swap effects remain open. Both rebuilt FEX candidates passed EAC and stalled before the bridge. Compatible v0.1.0 retains the gameplay-tested RF binary.
+**Compatible v0.2.0** combines Wine thread-stack reclamation and lazy page-protection metadata allocation on Proton-JE with the gameplay-tested historical RF FEX and x86-64 DXMT. On DEV it passed official HELLDIVERS 2 EAC, reached the bridge, and supported movement, menus, audio, normal close and relaunch. The v0.1.0 Compatible overlay and original Proton-JE remain available for rollback. Long-session memory and swap effects are open.
 
 **Native Experimental** preserves Valve Proton ARM64, Wine ARM64EC, FEX, ARM64X DXMT and AArch64 WineMetal. GPU readback and Metal window presentation passed. HELLDIVERS 2 currently stops at EAC 206 on this route.
 
