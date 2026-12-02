@@ -12,6 +12,6 @@ Work can proceed in parallel. Levels and phases track evidence for the relevant 
 | 05 | Use the verified x86_64 DX11 gameplay route as the starting point. Check official Steam and EAC, bridge interaction and audio, exit and relevant resource metrics after component changes. |
 | 06 | Prioritize gameplay compatibility. Proton-JE reached the bridge. The Native launch returned EAC 206 and remains a graphics research route for this title. |
 | 07 | Physical duplex audio, two-way voice and completed multiplayer matches |
-| 08 | GE thread reclamation retained EAC and bridge gameplay on the playable Wine base. Short matched control and patched samples show flatter Guest virtual-size growth. Collect repeatable clean exit, direct reclaim evidence, and a longer resident-memory comparison before changing the default. The newer JE syscall-dispatch regression remains a separate experiment. |
+| 08 | GE thread reclamation retained EAC and bridge gameplay on the playable Wine base. A patched relaunch closed normally and released Metal allocations. Short matched control and patched samples show flatter Guest virtual-size growth. Direct reclaim traces and a longer resident-memory comparison remain open. The newer JE syscall-dispatch regression is a separate experiment. |
 | 09 | Progressively migrate independent components or ABI-coupled groups from the playable route. The host Metal stack, Guest and RF FEX host code are already ARM64. Keep Wine architecture changes separate from the reclamation patch. |
 | 10 | Audited install, update, rollback, uninstall and release |

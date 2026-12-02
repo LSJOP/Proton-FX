@@ -10,7 +10,7 @@
 | 05 | Matched frame-time, CPU, FEX and Host/Guest memory measurements after bridge success |
 | 06 | Release-scope compatibility, stability, installation, update, rollback and redistribution |
 
-Use these levels to track work in any order. Run checks relevant to the change and reuse evidence for unchanged inputs. An authenticated serial console is sufficient for a bound offline Guest. Check account authorization, Steam Cloud protection and recovery before online Steam use. Multiplayer and voice are outside the current bridge milestone.
+Use these levels to track work in any order. Run checks relevant to the change and reuse evidence for unchanged inputs. An authenticated serial console is sufficient for a bound offline Guest. Check account authorization, Steam Cloud protection and recovery before online Steam use. Confirm the Cloud setting in the signed-in DEV client before starting the game. DEV Steam displayed Cloud off offline and re-enabled it after login on 2026-12-02. Multiplayer and voice are outside the current bridge milestone.
 
 ## Native smoke test
 

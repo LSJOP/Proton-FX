@@ -24,6 +24,8 @@ The table uses the signed FX 1.9.17 host files, an authenticated offline DEV inv
 
 Retain the verified x86-64 execution route and prototype changes with one component or necessary ABI set at a time. Prioritize independent translator or runtime improvements at the existing ABI. For graphics and Wine, reuse the preserved upstream Native combination when its game security boundary can be validated. Record measured bridge frame time, RSS, CPU and Metal allocation before choosing a default.
 
+ARM64EC executes ARM instructions with x64 calling conventions and requires a host process that supports that ABI. An ARM64X PE can carry classic ARM64 and ARM64EC views selected by that process's loader. The hybrid format leaves ELF loading to Wine Unix. [Microsoft ARM64EC ABI](https://learn.microsoft.com/en-us/windows/arm/arm64ec) · [Microsoft ARM64X PE format](https://learn.microsoft.com/en-us/windows/arm/arm64x-pe)
+
 ## HELLDIVERS 2 compatibility boundary
 
 The first target is official EAC verification and playable bridge interaction. Choose the execution architecture per game and optimize after validating compatibility.
