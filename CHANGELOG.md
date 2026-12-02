@@ -7,6 +7,8 @@
 
 ## Unreleased · Stage two
 
+- Added paired ARM64 CI builds for the pinned upstream Steam-enabled FEX control and a disposable-thread Linux/AArch64 TSO probe. Both builds matched by SHA-256. DEV confirmed native TSO on historical RF, both previous lab builds and the new upstream control. The upstream control returned EAC 210 during the official Steam launch.
+
 - Both portable FEX builds passed EAC and stalled before the bridge at the same SIGSYS site. Restored the stock mapping and kept v0.1.0. Verified on-demand allocator behavior in the existing control under a bounded data limit.
 
 - Reused the upstream FEX syscall-return lookup in an isolated source-family experiment. Matched ARMv8-A builds ran the same synthetic workload on ARM64 CI and offline FX DEV, with lower median wall time and DEV child CPU time. The playable translator remains on the proven RF build.
