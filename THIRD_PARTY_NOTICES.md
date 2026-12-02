@@ -18,3 +18,7 @@ The Phase 03 runner delegates to FX’s pinned build instructions. Build output 
 - Private build artifacts support development verification. Distribution review still requires file-level source correspondence, dependency notices and applicable relinking terms.
 
 The window probe uses the Zlib-licensed [DXVK test sample](https://github.com/doitsujin/dxvk-tests/tree/257d9e47c1e6092df1f5da4ab36367769cb13f35). The build artifact includes its license and source revision. The project patch adds bounded execution and result reporting for acceptance.
+
+The internal Compatible overlay reuses the tested Wine Unix module under LGPL-2.1-or-later. Its local package includes Wine's license, the exact source identity and the backport. It depends on the separately installed JE tool and its FX DXMT overlay.
+
+The FEX lab uses [MIT-licensed FEX source](https://github.com/StonkGuy/FEX/blob/87c57f0a5f2a0e87c6b994e9d91f72ac6d512ab8/LICENSE) and the verbatim upstream dispatcher change. The lab receipt lists dependency submodules. An artifact intended for redistribution needs the applicable dependency notices.

@@ -51,18 +51,22 @@ jobs:
             find .local/build/native-dxmt-runs -name build.log -exec tail -100 {} \; || true
             exit 1
           fi
+      - name: Stage the versioned PE artifact
+        id: version
+        shell: bash
+        run: |
+          out=.local/artifacts/native-dxmt-pe
+          mkdir -p "$out"
+          cp .local/build/native-dxmt-runs/*/receipt.json .local/build/native-dxmt-runs/*/*.dll.txt \
+            .local/build/native-dxmt-runs/*/build.log "$out/"
+          cp .local/build/fx-*/work/out/dxmt-arm64ec/aarch64-windows/{d3d11,d3d10core,dxgi,winemetal}.dll "$out/"
+          python3 scripts/protonfx_version.py --route native --stamp "$out"
+          printf 'value=%s\n' "$(python3 scripts/protonfx_version.py --version)" >> "$GITHUB_OUTPUT"
       - name: Store private build evidence and payload
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
-          name: native-dxmt-pe
-          path: |
-            .local/build/native-dxmt-runs/*/receipt.json
-            .local/build/native-dxmt-runs/*/*.dll.txt
-            .local/build/native-dxmt-runs/*/build.log
-            .local/build/fx-*/work/out/dxmt-arm64ec/aarch64-windows/d3d11.dll
-            .local/build/fx-*/work/out/dxmt-arm64ec/aarch64-windows/d3d10core.dll
-            .local/build/fx-*/work/out/dxmt-arm64ec/aarch64-windows/dxgi.dll
-            .local/build/fx-*/work/out/dxmt-arm64ec/aarch64-windows/winemetal.dll
+          name: proton-fx-${{ steps.version.outputs.value }}-native-dxmt-pe
+          path: .local/artifacts/native-dxmt-pe/
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 5

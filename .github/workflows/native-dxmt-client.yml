@@ -21,9 +21,14 @@ jobs:
           persist-credentials: false
       - name: Build and exercise the pinned Linux ARM64 client
         run: bash scripts/build_native_client.sh
+      - name: Record the Native client project version
+        id: version
+        run: |
+          python3 scripts/protonfx_version.py --route native --stamp .local/artifacts/native-winemetal-client
+          printf 'value=%s\n' "$(python3 scripts/protonfx_version.py --version)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: native-winemetal-client
+          name: proton-fx-${{ steps.version.outputs.value }}-native-winemetal-client
           path: .local/artifacts/native-winemetal-client/
           include-hidden-files: true
           if-no-files-found: error

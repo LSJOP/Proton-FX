@@ -41,12 +41,15 @@ jobs:
             git -C "$lab/source" submodule status --recursive
             clang --version
             uname -a
+            lscpu
+            printf '%s\n' 'Compiler target: ARMv8-A, TUNE_CPU=none'
             sha256sum patches/fex-syscall-l1.patch
           } > "$out/source.txt"
           cmake -S "$lab/source" -B "$lab/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DUSE_LINKER=lld \
             -DBUILD_TESTING=OFF -DBUILD_THUNKS=OFF -DBUILD_FEXCONFIG=OFF \
-            -DENABLE_LTO=OFF -DENABLE_ASSERTIONS=OFF -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
+            -DENABLE_LTO=OFF -DENABLE_ASSERTIONS=OFF -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
+            -DTUNE_ARCH=armv8-a -DTUNE_CPU=none
           for build in control patched; do
             if [ "$build" = patched ]; then
               git -C "$lab/source" apply "$PWD/patches/fex-syscall-l1.patch"
@@ -80,7 +83,7 @@ jobs:
           ASM
           clang --target=x86_64-linux-gnu -fuse-ld=lld -static -nostdlib \
             "$out/round-trip.S" -o "$out/round-trip"
-          FEX_DISKCACHE=0 FEX_PORTABLE=1 python3 - "$out" <<'PY' | tee "$out/benchmark.json"
+          FEX_DISKCACHE=0 FEX_NEEDSSECCOMP=1 python3 - "$out" <<'PY' | tee "$out/benchmark.json"
           import json
           import os
           from pathlib import Path
@@ -100,7 +103,7 @@ jobs:
                       env = dict(os.environ, HOME=home, XDG_RUNTIME_DIR=home)
                       start = time.perf_counter()
                       subprocess.run([out / flavor / "FEX", out / "round-trip"], env=env,
-                                     check=True, timeout=45)
+                                     stdout=subprocess.DEVNULL, check=True, timeout=45)
                       if repeat:
                           samples[flavor].append(time.perf_counter() - start)
           print(json.dumps({"wall_seconds": samples,
