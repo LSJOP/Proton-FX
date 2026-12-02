@@ -1,0 +1,60 @@
+name: Wine runtime probes
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [dev/core]
+    paths:
+      - .github/workflows/wine-runtime-probes.yml
+      - tests/wine_view_mappings.c
+      - tests/wine_xinput_poll.c
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  compare:
+    if: github.event.repository.private
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Reuse the pinned Proton-JE runtime and paired CI artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          lab="$PWD/.local/build/wine-probes"
+          out="$PWD/.local/artifacts/wine-probes"
+          mkdir -p "$lab" "$out"
+          printf 'WINE_PROBE_BUILD=%s\nWINE_PROBE_OUTPUT=%s\n' "$lab" "$out" >> "$GITHUB_ENV"
+          tag=proton-je-11.0-20261014-3
+          gh release download "$tag" -R jegglest/proton-je -p "$tag.tar.xz" -D "$lab"
+          printf '%s  %s\n' aa5430696ca39451299e2f007ef652bc030e6419242776343d48947e21827485 "$lab/$tag.tar.xz" | sha256sum -c
+          tar -xJf "$lab/$tag.tar.xz" -C "$lab"
+          test -x "$lab/$tag/files/bin/wine"
+          gh run download 46872594184 -n wine-server-view-lab -D "$lab/server"
+          gh run download 46931529944 -n wine-vprot-vma-names -D "$lab/vprot"
+          gh run download 46932028151 -n wine-xinput-rescan -D "$lab/xinput"
+          for source in server vprot xinput; do
+            (cd "$lab/$source" && sha256sum -c SHA256SUMS)
+          done
+      - name: Measure mapped-view churn, attribution and disconnected XInput polling
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 xvfb xauth libfreetype6 libxext6 libxrender1 libxrandr2 libxcursor1 libxinerama1 libxi6 libvulkan1
+          x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -Werror tests/wine_view_mappings.c -lntdll -o "$WINE_PROBE_BUILD/views.exe"
+          x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -Werror tests/wine_xinput_poll.c -lxinput -o "$WINE_PROBE_BUILD/xinput.exe"
+          xvfb-run -a bash scripts/run-wine-runtime-probes.sh
+          python3 scripts/protonfx_version.py --route compatible --stamp "$WINE_PROBE_OUTPUT"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: wine-runtime-probes
+          path: .local/artifacts/wine-probes/
+          include-hidden-files: true
+          retention-days: 7
