@@ -1,0 +1,19 @@
+DXMT: Reuse the first command-buffer status when it is already terminal.
+Base: FX-pinned DXMT e94c312f5c054263acf261cfa109edf13e757587.
+A status query is synchronous over WMTR. Recheck after waiting for an in-flight buffer.
+
+--- a/src/dxmt/dxmt_command_queue.cpp
++++ b/src/dxmt/dxmt_command_queue.cpp
+@@ -195,8 +195,10 @@
+       break;
+     auto &chunk = chunks[internal_seq % kCommandChunkCount];
+-    if (chunk.attached_cmdbuf.status() <= WMTCommandBufferStatusScheduled) {
++    auto status = chunk.attached_cmdbuf.status();
++    if (status <= WMTCommandBufferStatusScheduled) {
+       chunk.attached_cmdbuf.waitUntilCompleted();
++      status = chunk.attached_cmdbuf.status();
+     }
+-    if (chunk.attached_cmdbuf.status() == WMTCommandBufferStatusError) {
++    if (status == WMTCommandBufferStatusError) {
+       ERR("Device error at frame ", chunk.frame_, ": ", chunk.attached_cmdbuf.error().description().getUTF8String());
+     }

@@ -2,8 +2,9 @@
 
 ## v0.3.2 development
 
-- Continue from the [current Project Status](../../PROJECT_STATUS.md#v032-development--2026-12-04). The Wine delay module and exact control passed the hosted Windows probe through x86-64 Wine. Reuse the checksummed candidate and source in the local evidence from run 47185824435. RF and official game verification remain open.
-- Use the bound DEV exit observer for futex and memory attribution. The independent ColorSync backport has a macOS component result and belongs to the FX Host Executor build. Preserve the signed FX app and the existing Native graphics evidence until a scoped runtime validation is available.
+- Continue from the [current Project Status](../../PROJECT_STATUS.md#v032-development--2026-12-04). The RF Steam pair passed on [run 47199017648](https://github.com/LSJOP/Proton-FX/actions/runs/47199017648). It still needs a deployable RF build and official validation. Use the existing `rf-steam` workflow option and preserve the playable RF binary.
+- Reuse the checksummed Wine timed-wait candidate and corresponding source from run 47185824435. The candidate passed EAC, bridge and normal exit in DEV. The existing Compatible control stalled in the ship sequence. Use a playable control at the same VM configuration before attributing the bridge numbers to Wine. Standalone data are under `.local/evidence/v032-render-pair` and game evidence is under `.local/evidence/v032-game`.
+- Build the experimental DXMT terminal-status patch against the pinned FX recipe and validate it in a real rendering run before integration. A profiled game bridge run remains open for Wine Server IPC.
 
 ## v0.3.1 Stable
 

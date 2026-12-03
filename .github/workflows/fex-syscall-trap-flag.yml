@@ -17,6 +17,9 @@ on:
       - patches/fex-shufps-single-source.patch
       - tests/fex_shufps.*
       - scripts/run-fex-shufps-probe.sh
+      - patches/fex-vshufps-identity.patch
+      - tests/fex_vshufps_identity.S
+      - scripts/build-fex-rf-steam.sh
 
 permissions:
   contents: read
@@ -53,6 +56,9 @@ jobs:
             fi
             if ! git diff --quiet "$BASE" HEAD -- patches/fex-shufps-single-source.patch 'tests/fex_shufps.*' scripts/run-fex-shufps-probe.sh; then
               printf 'shufps=true\n' >> "$GITHUB_OUTPUT"
+            fi
+            if ! git diff --quiet "$BASE" HEAD -- patches/fex-vshufps-identity.patch tests/fex_vshufps_identity.S scripts/build-fex-rf-steam.sh; then
+              printf 'rf-steam=true\n' >> "$GITHUB_OUTPUT"
             fi
           fi
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
