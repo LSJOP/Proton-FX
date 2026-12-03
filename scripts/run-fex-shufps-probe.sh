@@ -19,7 +19,7 @@ count_block() {
     local home="$runtime/$variant"
     mkdir -p "$home"
     if ! HOME="$home" XDG_RUNTIME_DIR="$home" FEX_APP_DATA_LOCATION="$home" \
-        FEX_DISKCACHE=0 FEX_NEEDSSECCOMP=1 FEX_DISASSEMBLE=stats FEX_OUTPUTLOG=stderr \
+        FEX_DISKCACHE=0 FEX_NEEDSSECCOMP=1 FEX_SILENTLOG=0 FEX_DISASSEMBLE=stats FEX_OUTPUTLOG=stderr \
         timeout 30 "$exe" "$work/probe" > "$state/result.txt" 2> "$state/jit.txt"; then
         cat "$state/result.txt" >&2
         tail -30 "$state/jit.txt" >&2

@@ -181,7 +181,8 @@ jobs:
             timeout 90 wine wineboot.exe -u > "$lab/init.log" 2>&1
             timeout 30 "$WINESERVER" -w
             for profile in 0 1; do
-              PROTON_FX_WINE_IPC=$profile timeout 45 wine "$lab/events.exe" > "$lab/profile-$profile.log" 2>&1
+              PROTON_FX_WINE_IPC=$profile "$WINESERVER" > "$lab/profile-$profile.log" 2>&1
+              timeout 45 wine "$lab/events.exe" > "$lab/events-$profile.log" 2>&1
               timeout 30 "$WINESERVER" -w
             done
           ' bash "$lab" || { tail -30 "$lab"/*.log; exit 1; }
@@ -194,7 +195,7 @@ jobs:
           snapshots = [dict(token.split("=", 1) for token in line.split()[1:])
                        for line in (lab / "profile-1.log").read_text().splitlines()
                        if line.startswith("wine-ipc ")]
-          assert len(snapshots) >= 2
+          assert len(snapshots) >= 2, f"Expected interval and shutdown samples, got {snapshots}"
           assert int(snapshots[-1]["create_event"]) >= int(snapshots[0]["create_event"]) + 32
           metadata = {"ms", "pid", "total", "user_us", "system_us"}
           for row in snapshots:

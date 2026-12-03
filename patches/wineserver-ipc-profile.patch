@@ -76,7 +76,7 @@ diff --git a/server/request.c b/server/request.c
      else
          set_error( STATUS_NOT_IMPLEMENTED );
 
-@@ -927,6 +975,12 @@
+@@ -927,6 +975,13 @@
 
      /* init the process tracing mechanism */
      init_tracing_mechanism();
@@ -84,6 +84,7 @@ diff --git a/server/request.c b/server/request.c
 +    {
 +        profile_requests = 1;
 +        atexit( dump_request_profile );
++        set_current_time();
 +        add_timeout_user( -5 * TICKS_PER_SEC, request_profile_tick, NULL );
 +    }
      close( fd );
