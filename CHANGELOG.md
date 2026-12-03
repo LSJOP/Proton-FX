@@ -24,6 +24,7 @@
 ## Unreleased · Core experiments
 
 - Stage an independent Wine timed-wait backport and compare it with the released Compatible module. Recognize translated wineserver in DEV exit captures and group optional Guest memory snapshots by available mapping labels.
+- Validate a host-side WineMetal ColorSync reference-lifetime backport against the FX-pinned DXMT source in an isolated macOS probe.
 
 - Reused the paired Wine Server builds for four official Steam launches. The indexed server reached the bridge twice and exited normally. The observed bridge CPU and frame results leave the index experimental.
 - Validated 20,000 mapped views in native Linux and offline DEV. Recorded the indexed server's lookup and maintenance gains under the targeted workload.

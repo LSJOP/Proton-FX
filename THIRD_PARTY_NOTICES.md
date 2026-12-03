@@ -11,6 +11,8 @@ See [locked upstream references](manifests/upstreams.json).
 
 The Phase 03 runner delegates to FX’s pinned build instructions. Build output stays local and includes no cleared redistribution grant. Review the precise FX, DXMT, Wine crt, LLVM and ELF artifacts before any distribution.
 
+The public timed-wait CI artifact contains the LGPL Wine module, corresponding patched Wine source including its license and build recipe, and SHA-256 provenance. The WineMetal ColorSync backport follows the license of the locked DXMT revision. The repository carries the source patch for that host experiment.
+
 ## Native DXMT investigation
 
 - [FX 1.9.17](https://github.com/fxgl/steamac/blob/v1.9.17/LICENSE) provides the WMTR source, tests and overlay under the upstream repository terms. Keep the matching FX source and DXMT patch set in the provenance record.

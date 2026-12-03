@@ -1,5 +1,10 @@
 # Handoff
 
+## v0.3.2 development
+
+- Continue from the [current Project Status](../../PROJECT_STATUS.md#v032-development--2026-12-04). The Wine delay module and exact control passed the hosted Windows probe through x86-64 Wine. Reuse the checksummed candidate and source in the local evidence from run 47185824435. RF and official game verification remain open.
+- Use the bound DEV exit observer for futex and memory attribution. The independent ColorSync backport has a macOS component result and belongs to the FX Host Executor build. Preserve the signed FX app and the existing Native graphics evidence until a scoped runtime validation is available.
+
 ## v0.3.1 Stable
 
 - Released from `5beab8e`. Continue on the existing `dev/core` worktree. The standalone Compatible tool and the HD2 launcher share the signed installer contract and keep their FX runtimes isolated.
