@@ -13,7 +13,9 @@
 ## Unreleased · Core experiments
 
 - Reused the paired Wine Server builds for four official Steam launches. The indexed server reached the bridge twice and exited normally. The observed bridge CPU and frame results leave the index experimental.
-- Added independent Wine XInput rescan and Linux VMA attribution builds. Backported FEX's trap-flag guard for the experimental L1 syscall-return path and validated the five expected traps in ARM64 CI.
+- Validated 20,000 mapped views in native Linux and offline DEV. Recorded the indexed server's lookup and maintenance gains under the targeted workload.
+- Backported Wine XInput rescans on device changes and checked Guest hotplug. Added opt-in page-protection RSS attribution. Backported FEX's trap-flag guard and verified the single-step sequence in ARM64 CI and offline DEV.
+- Routed CI by changed component, reused artifacts for internal tag packaging, and adopted quick, game and focused validation scopes.
 
 - Backported WineHQ on-demand page-protection table allocation into an experimental Compatible Unix module. The candidate reached and rendered the bridge under official Steam and EAC. This was the experimental module promoted in v0.2.0.
 
