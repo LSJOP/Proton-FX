@@ -12,13 +12,17 @@ Before Guest writes, use `--verify-running` and check the authenticated Guest bo
 
 Start with the current section of [Project Status](PROJECT_STATUS.md), then use [Handoff](docs/handoff/README.md) for evidence and open work. Check Git status, the relevant source and latest Stable. Use existing branches and worktrees, and preserve published tags and releases.
 
-Use the [acceptance guide](docs/testing/acceptance.md) for scoped probes and live checks, and the [build guide](docs/development/build.md#public-ci-and-release-inputs) for Stable packaging. Keep independent experiment evidence archived. Treat the historical JE route, latest Stable, current candidate and game-capable Native as separate performance baselines. Reuse matched captures, measure only affected metrics and keep probe results separate from game gains.
+Use the [acceptance guide](docs/testing/acceptance.md) for scoped probes and live checks, and the [build guide](docs/development/build.md#public-ci-and-release-inputs) for Stable packaging. Keep independent experiment evidence archived. Treat the historical JE route, latest Stable, current candidate and standalone Native as separate performance baselines. Use Native game comparisons after official game acceptance. Reuse matched captures, measure only affected metrics and keep probe results separate from game gains.
 
 Protect production FX, its sessions, preferences, disks and game state, the historical source image and the immutable BASELINE. Before writing to DEV-NATIVE, establish that the authenticated Guest is running on the bound DEV disk and that the affected paths are isolated. Recheck the affected binding when the process, disk, boot or access changes. A disconnected Guest with confirmed isolation can receive components and run experiments.
 
 Use the existing historical CoW clone. Keep writable Steam tools, runtimes, prefixes and game caches isolated. Normal shared system compiler caches are fine. Before going online, verify account authorization, Steam Cloud protection and a viable recovery path. Use the controlled launcher’s `--online` mode for an authorized networked run and match it with `--verify-running --online`. Use official Steam authorization and the game's security checks. Preserve game settings. Judge workload size from live host conditions and avoid VM experiments that could interfere with an active user session.
 
 At version close, update the current summary in Project Status and its existing handoff where needed. Update ROADMAP or CHANGELOG only for changes to milestones or release notes.
+
+## Current execution-efficiency work
+
+Prioritize FEX translated code, Wine and Wine Server CPU, DX11/DXMT submission, WineMetal/WMTR and independently compatible ARM migrations. Use actual Wine request types and affected frame or command metrics to choose changes. Pause swap, host-memory, leak and exit-stall investigations while keeping their evidence. Keep normal game exit in acceptance. Combine independently verified and ABI-compatible changes for one focused game run when practical. The mapped-view index and XInput experiments remain available if new workload evidence warrants revisiting them.
 
 ## Upstream-first development
 
