@@ -11,10 +11,10 @@ python3 -m unittest discover -s tests
 work=.local/build/public-release
 output=.local/artifacts/public-release
 mkdir -p "$work" "$output"
-run="${PROTONFX_STABLE_WINE_RUN:?}"
-[[ "$run" =~ ^[0-9]+$ ]]
 revision=$(jq -er .wine.commit manifests/compatible.json)
-gh run download "$run" --repo "$GITHUB_REPOSITORY" --name compatible-stable-wine-input --dir "$work/artifact"
+mkdir "$work/artifact"
+gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern stable-wine-build-input.tar.gz --dir "$work"
+tar -xzf "$work/stable-wine-build-input.tar.gz" -C "$work/artifact"
 (cd "$work/artifact" && sha256sum --strict -c SHA256SUMS)
 git init -q "$work/wine"
 git -C "$work/wine" fetch --depth=1 https://github.com/jegglest/wine.git "$revision"

@@ -34,9 +34,11 @@ def main():
                         "-I", "proton-fx", "-n", "proton-fx-release", "-s", signature],
                        stdin=checksums, check=True)
     assets = (*signed, sums, signature)
-    subprocess.run(["gh", "release", "create", tag, *assets, "--verify-tag", "--latest",
-                    "--title", f"Proton-FX Compatible {tag}", "--notes-file", ROOT / f"docs/releases/{tag}.md",
-                    "--generate-notes"], check=True)
+    subprocess.run(["gh", "release", "upload", tag, *assets], check=True)
+    subprocess.run(["gh", "release", "delete-asset", tag, "stable-wine-build-input.tar.gz", "--yes"], check=True)
+    subprocess.run(["gh", "release", "edit", tag, "--draft=false", "--latest",
+                    "--title", f"Proton-FX Compatible {tag}", "--notes-file", ROOT / f"docs/releases/{tag}.md"],
+                   check=True)
     with tempfile.TemporaryDirectory() as temporary:
         for asset in assets:
             destination = Path(temporary) / asset.name

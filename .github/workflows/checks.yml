@@ -75,22 +75,3 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 90
-      - name: Stage the independently verified Stable module
-        run: |
-          set -euo pipefail
-          input=.local/build/internal-package/artifact
-          path=$(jq -er .wine.build_artifact_path manifests/compatible.json)
-          expected=$(jq -er .wine.tested_ntdll_sha256 manifests/compatible.json)
-          printf '%s  %s\n' "$expected" "$input/$path" | sha256sum --strict -c
-          staging=.local/artifacts/stable-wine-input
-          mkdir -p "$staging/$(dirname "$path")"
-          cp "$input/$path" "$staging/$path"
-          cp "$input/source.txt" "$staging/source.txt"
-          (cd "$staging" && sha256sum -- "$path" source.txt > SHA256SUMS)
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: compatible-stable-wine-input
-          path: .local/artifacts/stable-wine-input/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 90
