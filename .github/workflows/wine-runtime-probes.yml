@@ -3,6 +3,10 @@ name: Wine runtime probes
 on:
   workflow_dispatch:
     inputs:
+      ipc:
+        description: Build and validate the experimental request counter
+        type: boolean
+        default: false
       server_run:
         description: Retained paired Wine Server build run
         type: string
@@ -21,6 +25,8 @@ on:
       - tests/wine_view_mappings.c
       - tests/wine_xinput_poll.c
       - scripts/run-wine-runtime-probes.sh
+      - patches/wineserver-ipc-profile.patch
+      - tests/wine_ipc_event.c
 
 permissions:
   actions: read
@@ -32,7 +38,7 @@ concurrency:
 
 jobs:
   compare:
-    if: github.event.repository.private
+    if: github.event.repository.private && !inputs.ipc
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     env:
@@ -91,4 +97,120 @@ jobs:
           name: wine-runtime-probes
           path: .local/artifacts/wine-probes/
           include-hidden-files: true
+          retention-days: 14
+
+  ipc:
+    if: inputs.ipc || (github.event_name == 'push' && !github.event.repository.private)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      JE_TAG: proton-je-11.0-20261014-3
+      JE_SHA256: aa5430696ca39451299e2f007ef652bc030e6419242776343d48947e21827485
+      SDK: registry.gitlab.steamos.cloud/proton/steamrt4/sdk/x86_64@sha256:6c1789cad862fd8ed9d46d71bbf8752bb7cb2336ab5e9680c0f0e3e7c88d77f1
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check whether IPC inputs changed
+        id: scope
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] ||
+            ! git diff --quiet "$BASE" HEAD -- patches/wineserver-ipc-profile.patch tests/wine_ipc_event.c; then
+            printf 'build=true\n' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: steps.scope.outputs.build == 'true'
+        with:
+          path: .local/cache/proton-je
+          key: proton-je-archive-${{ env.JE_SHA256 }}
+      - name: Build the experimental server with Wine's locked protocol
+        if: steps.scope.outputs.build == 'true'
+        run: |
+          set -euo pipefail
+          lab="$PWD/.local/build/wine-ipc"
+          out="$PWD/.local/artifacts/wine-ipc"
+          mkdir -p "$lab"/{source,obj} "$out"
+          revision=$(jq -er .wine.commit manifests/compatible.json)
+          git -C "$lab/source" init -q
+          git -C "$lab/source" fetch --depth 1 https://github.com/jegglest/wine.git "$revision"
+          git -C "$lab/source" checkout --detach "$revision"
+          git -C "$lab/source" apply "$PWD/patches/wineserver-ipc-profile.patch"
+          cp .github/workflows/wine-runtime-probes.yml "$lab/source/Proton-FX-build.yml"
+          {
+            printf 'Wine %s\nSDK %s\n' "$revision" "$SDK"
+            sha256sum patches/wineserver-ipc-profile.patch
+          } > "$out/source.txt"
+          tar -czf "$out/wine-source.tar.gz" --exclude=.git -C "$lab/source" .
+          docker run --rm -v "$lab:/work" --entrypoint /bin/bash "$SDK" -euo pipefail -c '
+            cd /work/source
+            ./autogen.sh
+            cd /work/obj
+            CFLAGS="-O2 -g -fwrapv -fno-strict-aliasing -mcmodel=small -march=nocona -mtune=core-avx2" \
+              /work/source/configure --enable-win64 --enable-archs=x86_64,i386 --with-mingw=gcc --disable-tests \
+              > /work/configure.log 2>&1 || { tail -80 /work/configure.log; exit 1; }
+            make -j"$(nproc)" server/wineserver > /work/build.log 2>&1 || { tail -80 /work/build.log; exit 1; }
+            install -s server/wineserver /work/wineserver
+          '
+          install -m755 "$lab/wineserver" "$out/wineserver"
+      - name: Measure request mix for a fixed event workload
+        if: steps.scope.outputs.build == 'true'
+        run: |
+          set -euo pipefail
+          lab="$PWD/.local/build/wine-ipc"
+          cache="$PWD/.local/cache/proton-je"
+          mkdir -p "$cache"
+          archive="$cache/$JE_TAG.tar.xz"
+          if [ ! -f "$archive" ]; then
+            curl --fail --location --retry 3 "https://github.com/jegglest/proton-je/releases/download/$JE_TAG/$JE_TAG.tar.xz" -o "$archive"
+          fi
+          printf '%s  %s\n' "$JE_SHA256" "$archive" | sha256sum --strict -c
+          tar -xJf "$archive" -C "$lab"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-mingw-w64-x86-64 xvfb xauth libfreetype6 libxext6 libxrender1 libxrandr2 libxcursor1 libxinerama1 libxi6 libvulkan1
+          x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -Werror tests/wine_ipc_event.c -o "$lab/events.exe"
+          files="$lab/$JE_TAG/files"
+          export PATH="$files/bin:$PATH" LD_LIBRARY_PATH="$files/lib64:$files/lib"
+          export WINEPREFIX="$lab/prefix" WINESERVER="$lab/wineserver" WINEDEBUG=-all
+          export WINEDLLOVERRIDES=winemenubuilder.exe=d
+          xvfb-run -a bash -euo pipefail -c '
+            lab=$1
+            timeout 90 wine wineboot.exe -u > "$lab/init.log" 2>&1
+            timeout 30 "$WINESERVER" -w
+            for profile in 0 1; do
+              PROTON_FX_WINE_IPC=$profile timeout 45 wine "$lab/events.exe" > "$lab/profile-$profile.log" 2>&1
+              timeout 30 "$WINESERVER" -w
+            done
+          ' bash "$lab" || { tail -30 "$lab"/*.log; exit 1; }
+          python3 - "$lab" <<'PY'
+          from pathlib import Path
+          import sys
+
+          lab = Path(sys.argv[1])
+          assert not any(line.startswith("wine-ipc ") for line in (lab / "profile-0.log").read_text().splitlines())
+          snapshots = [dict(token.split("=", 1) for token in line.split()[1:])
+                       for line in (lab / "profile-1.log").read_text().splitlines()
+                       if line.startswith("wine-ipc ")]
+          assert snapshots
+          metadata = {"ms", "pid", "total", "user_us", "system_us"}
+          for row in snapshots:
+              assert sum(int(value) for key, value in row.items() if key not in metadata) == int(row["total"])
+              assert int(row["user_us"]) >= 0 and int(row["system_us"]) >= 0
+          final = snapshots[-1]
+          assert int(final["create_event"]) >= 64
+          assert int(final["close_handle"]) >= 64
+          print("Opt-in event workload request counts:", {key: final[key] for key in
+                 ("total", "create_event", "close_handle", "user_us", "system_us")})
+          PY
+          (cd .local/artifacts/wine-ipc && sha256sum wineserver source.txt wine-source.tar.gz > SHA256SUMS)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: steps.scope.outputs.build == 'true'
+        with:
+          name: wine-ipc-profile
+          path: .local/artifacts/wine-ipc/
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 14

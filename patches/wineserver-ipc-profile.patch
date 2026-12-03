@@ -1,0 +1,117 @@
+Wine Server lab: sample cumulative IPC request counts without tracing arguments.
+Base: https://github.com/jegglest/wine/tree/d360cd46d58bf6d2601dba414e0f84ad3ec0bd98
+The experimental server writes request names, totals and process CPU times
+when PROTON_FX_WINE_IPC=1. Client/server protocol and dispatch stay the same.
+
+diff --git a/server/request.c b/server/request.c
+--- a/server/request.c
++++ b/server/request.c
+@@ -31,6 +31,7 @@
+ #include <stdlib.h>
+ #include <stdarg.h>
+ #include <string.h>
++#include <sys/resource.h>
+ #include <sys/stat.h>
+ #include <sys/time.h>
+ #include <sys/types.h>
+@@ -288,6 +289,50 @@
+         fatal_protocol_error( current, "reply write: %s\n", strerror( errno ));
+ }
+
++/* Increment one counter at the dispatch point. Time and output are sampled
++ * outside the request handlers by the existing Wine Server timeout loop. */
++static int profile_requests;
++static unsigned long long request_counts[REQ_NB_REQUESTS];
++static unsigned long long last_profile_total;
++
++static void dump_request_profile(void)
++{
++    unsigned long long total = 0;
++    char line[REQ_NB_REQUESTS * 96];
++    unsigned int i;
++    size_t length;
++    int written;
++    struct rusage usage;
++    long long user_us = -1, system_us = -1;
++
++    for (i = 0; i < REQ_NB_REQUESTS; ++i) total += request_counts[i];
++    if (total == last_profile_total) return;
++    last_profile_total = total;
++    if (!getrusage( RUSAGE_SELF, &usage ))
++    {
++        user_us = (long long)usage.ru_utime.tv_sec * 1000000 + usage.ru_utime.tv_usec;
++        system_us = (long long)usage.ru_stime.tv_sec * 1000000 + usage.ru_stime.tv_usec;
++    }
++    length = snprintf( line, sizeof(line), "wine-ipc ms=%lld pid=%ld total=%llu user_us=%lld system_us=%lld",
++                       (long long)(monotonic_counter() / 10000), (long)getpid(), total, user_us, system_us );
++    for (i = 0; i < REQ_NB_REQUESTS; ++i)
++    {
++        if (!request_counts[i]) continue;
++        written = snprintf( line + length, sizeof(line) - length, " %s=%llu",
++                            get_request_name( i ), request_counts[i] );
++        if (written < 0 || written >= sizeof(line) - length - 1) return;
++        length += written;
++    }
++    line[length] = '\n';
++    fwrite( line, 1, length + 1, stderr );
++}
++
++static void request_profile_tick( void *arg )
++{
++    dump_request_profile();
++    add_timeout_user( -(monotonic_counter() + 5 * TICKS_PER_SEC), request_profile_tick, NULL );
++}
++
+ /* call a request handler */
+ static void call_req_handler( struct thread *thread )
+ {
+@@ -302,7 +347,10 @@
+     if (debug_level) trace_request();
+
+     if (req < REQ_NB_REQUESTS)
++    {
++        if (profile_requests) ++request_counts[req];
+         req_handlers[req]( &current->req, &reply );
++    }
+     else
+         set_error( STATUS_NOT_IMPLEMENTED );
+
+@@ -927,6 +975,12 @@
+
+     /* init the process tracing mechanism */
+     init_tracing_mechanism();
++    if (getenv( "PROTON_FX_WINE_IPC" ) && !strcmp( getenv( "PROTON_FX_WINE_IPC" ), "1" ))
++    {
++        profile_requests = 1;
++        atexit( dump_request_profile );
++        add_timeout_user( -(monotonic_counter() + 5 * TICKS_PER_SEC), request_profile_tick, NULL );
++    }
+     close( fd );
+ }
+
+diff --git a/server/request.h b/server/request.h
+--- a/server/request.h
++++ b/server/request.h
+@@ -63,6 +63,7 @@
+ extern char *server_dir;
+ extern int server_dir_fd, config_dir_fd;
+
++extern const char *get_request_name( enum request req );
+ extern void trace_request(void);
+ extern void trace_reply( enum request req, const union generic_reply *reply );
+
+diff --git a/server/trace.c b/server/trace.c
+--- a/server/trace.c
++++ b/server/trace.c
+@@ -1611,6 +1611,11 @@
+     remove_data( size );
+ }
+
++const char *get_request_name( enum request req )
++{
++    return req_names[req];
++}
++
+ void trace_request(void)
+ {
+     enum request req = current->req.request_header.req;
