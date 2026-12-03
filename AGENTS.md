@@ -12,7 +12,7 @@ Before Guest writes, use `--verify-running` and check the authenticated Guest bo
 
 Start with the current section of [Project Status](PROJECT_STATUS.md), then use [Handoff](docs/handoff/README.md) for evidence and open work. Check Git status, the relevant source and latest Stable. Use existing branches and worktrees, and preserve published tags and releases.
 
-Use the [acceptance guide](docs/testing/acceptance.md) for scoped probes and live checks, and the [build guide](docs/development/build.md#public-ci-and-release-inputs) for Stable packaging. Keep independent experiment evidence archived.
+Use the [acceptance guide](docs/testing/acceptance.md) for scoped probes and live checks, and the [build guide](docs/development/build.md#public-ci-and-release-inputs) for Stable packaging. Keep independent experiment evidence archived. Treat the historical JE route, latest Stable, current candidate and game-capable Native as separate performance baselines. Reuse matched captures, measure only affected metrics and keep probe results separate from game gains.
 
 Protect production FX, its sessions, preferences, disks and game state, the historical source image and the immutable BASELINE. Before writing to DEV-NATIVE, establish that the authenticated Guest is running on the bound DEV disk and that the affected paths are isolated. Recheck the affected binding when the process, disk, boot or access changes. A disconnected Guest with confirmed isolation can receive components and run experiments.
 
@@ -24,7 +24,7 @@ At version close, update the current summary in Project Status and its existing 
 
 Proton-FX is an ARM64 Windows game compatibility tool for Apple Silicon and FX. Follow the GE-Proton integration model and reuse Valve Proton ARM64, Wine/ARM64EC, FEX, FX Steam Launcher and its official ARM64EC Overlay, DXMT, WineMetal, WMTR, FX Host Executor and Steam Runtime through established interfaces. Use the historical HELLDIVERS 2 FX Launcher configuration as compatibility evidence.
 
-Start from the Steam and EAC verified gameplay route. Migrate one independently replaceable component, or one ABI-coupled set, using upstream-supported ARM64, ARM64EC, ARM64X and x86_64 combinations. Favor measured performance and stability over the proportion of native code. Keep architecture and Wine memory experiments separate. Restore DEV’s proven Steam tool after each experiment. Keep the stock tool intact.
+Start from the Steam and EAC verified gameplay route. Migrate one independently replaceable component, or one ABI-coupled set, using upstream-supported ARM64, ARM64EC, ARM64X and x86_64 combinations. Record source, build, standalone execution, Metal presentation, game and release status for each changed ARM component. Use the loaded architecture and exclude existing FX, Linux, translator host and Metal capabilities from new migration results. Favor measured performance and stability over the proportion of native code. Keep architecture and Wine memory experiments separate. Restore DEV’s proven Steam tool after each experiment. Keep the stock tool intact.
 
 Proton-FX Compatible tracks Proton-JE, RF FEX and x86_64 DXMT. Proton-FX Native tracks Valve Proton ARM64, the FX ARM64EC Overlay and the native DXMT payload. Preserve the existing Native build, Steam registration, separate prefix and graphics evidence. Compatible development and release validation can proceed independently of Native gameplay. Keep work focused on compatibility, performance and memory in the runtime and its components.
 

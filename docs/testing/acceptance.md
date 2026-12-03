@@ -6,6 +6,19 @@ Exercise the affected install, upgrade, relaunch or rollback path when the insta
 
 Confirm the DEV binding and isolation for writes. Use an authenticated serial console or SSH. Before a live Steam run, confirm account authorization, a recovery path and Cloud protection in the signed-in DEV client. Cloud has re-enabled at login in prior runs. Record runtime evidence with the relevant component fingerprints.
 
+## Performance comparisons
+
+| Baseline | Runtime |
+| --- | --- |
+| A | Original FX, historical playable Proton-JE and DX11/DXMT |
+| B | The named Compatible Stable release |
+| C | The candidate and its changed component fingerprints |
+| D | Native Experimental after official game acceptance |
+
+Use a retained run when component hashes, scene, resolution, graphics settings and relevant host conditions match. Otherwise collect the minimum matched pair. Prefer a stationary bridge window of roughly 30–60 seconds for frame-time or CPU changes. Use the observed growth or stall to choose a memory or exit window. Record average FPS, the reciprocal of mean slowest 1% frame times, P95 and P99 when the change affects rendering. Record CPU per core, Guest RSS/PSS and SwapPss, FX footprint, Metal allocation and host swap only when relevant. Align Guest and host samples by the observed event and time range. FX's compressed-memory counter belongs to the VM process and overlaps its footprint. Metal and shared-memory allocation counters can also overlap.
+
+Attribute candidate gains against B and cumulative gains against A only when the respective comparisons are valid. Report ARM gains from an independent architecture comparison in the same game scenario. Keep historical DX12-to-DX11 gains and probe-only results out of core release gains. If a comparison is missing, record the metric as unconfirmed.
+
 ## Standalone Compatible · 2026-12-03
 
 DEV assembled the v0.3.0 tool from the pristine JE archive and validated 53 critical files. The FX layer's five graphics inputs matched their source hashes. After repackaging around the RF FEX socket-length limit, a separate Prefix initialized D3D11 feature level 11_0 and connected to the WineMetal ring. The Steam compatibility service loaded the versioned registration.
@@ -113,4 +126,6 @@ The tested FX release already contains the project's current WMTR and Metal code
 
 The retained phase-five CI control run recorded a game main thread waiting on futex and processes still present 31 seconds after ordinary close. No exit Cloud event was recorded in that observation window. The capture cannot relate the futex to a Wine request, a specific Wine Server object or a FEX waiter. The normal v0.3.0 standalone exit remains evidence for that separate run. Keep the view index outside the default build.
 
-When the symptom next reproduces on the bound DEV Guest, use [the wait-state snapshot](../../scripts/observe_compatible_exit.py) immediately before the normal close and during the stall. Keep snapshots in private evidence. Compare surviving thread start times and wait channels to distinguish a persistent wait from PID reuse. Use the actual game mappings to identify which Wine build ran. If runtime policy restricts syscall reads, record the missing data as unavailable. Linux wait channels identify the blocked threads. They do not establish who owns the relevant lock.
+On the bound DEV Guest, use [the wait-state snapshot](../../scripts/observe_compatible_exit.py) before normal close and, if the stall recurs, during the stall. Keep output in private evidence. Compare process and thread start times, wait channels and the backing mapping of any visible native futex address. The sampler uses tool mappings to recognize wineserver under FEX even when the kernel reports the executable as `exe`. The backing mapping narrows the wait to a memory region. The owner remains unknown unless additional evidence identifies it. Kernel restrictions can make syscall and other fields unavailable.
+
+Add `--memory` for targeted snapshots of RSS, PSS and SwapPss around the same events. FEX JIT and opt-in Wine VProt labels identify those mappings only. Leave unnamed mappings unattributed. Align samples with the existing FX worker memory log and record missing measurements.

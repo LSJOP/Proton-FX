@@ -26,4 +26,4 @@ Work can proceed in parallel. Levels and phases track evidence for the relevant 
 | 10 | Audit long-term runtime upgrades and component redistribution before public release. |
 
 
-After Compatible Stable, investigate the intermittent Wine Server exit stall and futex ownership first. Follow with physical DS5 and XInput validation, then attribute Guest, FX, Metal and host Swap growth. Keep the view index experimental pending measured gameplay benefit. Native Experimental continues on its own schedule.
+For v0.3.2, prioritize the isolated Wine timed-wait comparison, exit-stall ownership, Guest and FX memory attribution, and the ARM64 Wine ABI boundary. Continue FEX and DXMT/WineMetal on independently applicable upstream changes. Use the existing Native graphics evidence and revisit official game acceptance when that boundary changes. Keep the Wine Server view index experimental pending gameplay benefit and preserve the existing XInput candidate for physical DS5 validation.

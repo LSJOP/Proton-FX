@@ -21,9 +21,24 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          fetch-depth: 0
           persist-credentials: false
       - run: python3 scripts/check_project.py
-      - run: python3 -m unittest discover -s tests
+      - name: Run unit tests for changed inputs
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" != tag && -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            if git diff --quiet "$BASE" HEAD -- . ':(exclude,glob)**/*.md'; then
+              exit 0
+            fi
+            if git diff --quiet "$BASE" HEAD -- . ':(exclude,glob)**/*.md' ':(exclude)VERSION'; then
+              python3 -m unittest discover -s tests -p test_version.py
+              exit 0
+            fi
+          fi
+          python3 -m unittest discover -s tests
   package:
     if: github.event.repository.private && inputs.package
     needs: check
