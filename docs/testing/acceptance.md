@@ -35,6 +35,8 @@ The official Steam launcher supplied the protected executable and its existing g
 
 The actual Steam menu showed the independent Compatible entry, original Proton-JE DXMT and Native Experimental. A manual Steam switch to Proton-JE persisted in the actual AppID 553850 mapping. The launcher's Guest worker read that mapping in authenticated DEV, selected Compatible, confirmed v0.3.0, and returned to Proton-JE. The stable JE launch options were restored. The official rollback run mapped the original JE Wine and WineMetal files, returned EAC 301, reached the title screen and closed normally with Cloud disabled. DEV finished with the original JE mapping.
 
+In an offline DEV fixture, the launcher worker deployed the staged private installer and verified all 53 critical files. Disable, enable and uninstall operated on that fixture. Cleanup confirmed the original JE mapping and the installed v0.3.0 tool in the real DEV Steam directory.
+
 The launcher screenshots are isolated real App windows for the two planned states. The worker testing used serial with the bound DEV Guest. The App-to-Guest SSH flow, automatic package delivery to a fresh Guest, multiplayer and performance changes require separate evidence.
 
 ## Native smoke test
