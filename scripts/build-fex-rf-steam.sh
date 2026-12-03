@@ -18,6 +18,7 @@ patches=(
     "$root/patches/fex-syscall-l1.patch"
     "$root/patches/fex-syscall-l1-trap-flag.patch"
     "$root/patches/fex-shufps-single-source.patch"
+    "$root/patches/fex-vshufps-identity.patch"
 )
 git -C "$source_dir" init -q
 git -C "$source_dir" fetch --depth 1 https://github.com/StonkGuy/FEX.git "$revision"
@@ -40,6 +41,8 @@ _start:
     syscall
 ASM
 clang-19 --target=x86_64-linux-gnu -fuse-ld=lld-19 -static -nostdlib "$lab/smoke.S" -o "$lab/smoke"
+clang-19 --target=x86_64-linux-gnu -fuse-ld=lld-19 -static -nostdlib \
+    "$root/tests/fex_vshufps_identity.S" -o "$lab/vshufps-identity"
 state=$(mktemp -d)
 trap 'rm -rf "$state"' EXIT
 
@@ -47,7 +50,7 @@ for flavor in control candidate; do
     source_hash="$revision"
     if [[ "$flavor" == candidate ]]; then
         for patch in "${patches[@]}"; do
-            git -C "$source_dir" apply "$patch"
+            git -C "$source_dir" apply --unidiff-zero "$patch"
         done
         # Keep the translator cache identity tied to the actual source tree.
         git -C "$source_dir" add -u
@@ -83,5 +86,8 @@ for flavor in control candidate; do
     )
     env XDG_RUNTIME_DIR="$state/$flavor" FEX_APP_DATA_LOCATION="$state/$flavor" \
         FEX_DISKCACHE=0 timeout 30 "$dest/usr/bin/FEX" "$lab/smoke"
+    env XDG_RUNTIME_DIR="$state/$flavor" FEX_APP_DATA_LOCATION="$state/$flavor" \
+        FEX_DISKCACHE=0 timeout 30 "$dest/usr/bin/FEX" "$lab/vshufps-identity"
+    printf 'VSHUFPS identity and upper-lane checks passed (%s)\n' "$flavor"
 done
 ! cmp -s "$out/control/usr/bin/FEX" "$out/candidate/usr/bin/FEX"

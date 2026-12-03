@@ -1,0 +1,15 @@
+FEX: skip lane shuffles for same-source VSHUFPS identities while preserving VEX.128 upper-lane zeroing.
+
+--- a/FEXCore/Source/Interface/Core/OpcodeDispatcher/Vector.cpp
++++ b/FEXCore/Source/Interface/Core/OpcodeDispatcher/Vector.cpp
+@@ -2000 +2000,9 @@
+-  Ref Result = SHUFOpImpl(OpSizeFromDst(Op), ElementSize, Src1Node, Src2Node, Shuffle);
++  const auto DstSize = OpSizeFromDst(Op);
++  if (ElementSize == OpSize::i32Bit && Src1Node == Src2Node && Shuffle == 0b11'10'01'00) {
++    // A VEX.128 write clears the upper lane even when the lower lane is unchanged.
++    Ref Result = DstSize == OpSize::i128Bit ? _VMov(DstSize, Src1Node) : Src1Node;
++    StoreResultFPR(Op, Result);
++    return;
++  }
++
++  Ref Result = SHUFOpImpl(DstSize, ElementSize, Src1Node, Src2Node, Shuffle);
