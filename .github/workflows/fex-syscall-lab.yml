@@ -5,26 +5,38 @@ on:
   push:
     branches: [dev/core]
     paths:
-      - .github/workflows/fex-syscall-lab.yml
       - patches/fex-syscall-l1.patch
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   compare:
     if: github.event.repository.private
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 35
+    env:
+      CCACHE_DIR: ${{ github.workspace }}/.local/cache/ccache
+      CCACHE_MAXSIZE: 400M
+      CCACHE_COMPILERCHECK: content
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .local/cache/ccache
+          key: fex-ubuntu24-${{ runner.arch }}-fex-syscall-lab-${{ hashFiles('patches/fex-syscall-l1*.patch', '.github/workflows/fex-syscall-lab.yml') }}
+          restore-keys: fex-ubuntu24-${{ runner.arch }}-
       - name: Build the same RF source family with and without the upstream dispatcher change
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y -qq clang lld ninja-build cmake nasm autoconf pkg-config
+          sudo apt-get install -y -qq clang lld ninja-build cmake nasm autoconf pkg-config ccache
           source_commit=87c57f0a5f2a0e87c6b994e9d91f72ac6d512ab8
           lab="$PWD/.local/build/fex-syscall"
           out="$PWD/.local/artifacts/fex-syscall"
@@ -47,6 +59,7 @@ jobs:
           } > "$out/source.txt"
           cmake -S "$lab/source" -B "$lab/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DUSE_LINKER=lld \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DBUILD_TESTING=OFF -DBUILD_THUNKS=OFF -DBUILD_FEXCONFIG=OFF \
             -DENABLE_LTO=OFF -DENABLE_ASSERTIONS=OFF -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
             -DTUNE_ARCH=armv8-a -DTUNE_CPU=none
@@ -118,4 +131,4 @@ jobs:
           path: .local/artifacts/fex-syscall/
           include-hidden-files: true
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 30

@@ -5,11 +5,14 @@ on:
   push:
     branches: [dev/core]
     paths:
-      - .github/workflows/wine-vprot-vma-names.yml
       - patches/wine-vprot-vma-names.patch
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -59,4 +62,4 @@ jobs:
           name: wine-vprot-vma-names
           path: .local/artifacts/wine-vprot-vma-names/
           include-hidden-files: true
-          retention-days: 7
+          retention-days: 30

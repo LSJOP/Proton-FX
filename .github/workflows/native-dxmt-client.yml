@@ -9,7 +9,8 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: native-dxmt-client
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-24.04-arm
@@ -31,4 +32,4 @@ jobs:
           path: .local/artifacts/native-winemetal-client/
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30

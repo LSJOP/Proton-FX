@@ -7,10 +7,13 @@ on:
     paths:
       - patches/wine-killed-thread-reclaim.patch
       - patches/wine-lazy-vprot.patch
-      - .github/workflows/compatible-wine-module.yml
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -74,4 +77,4 @@ jobs:
           name: proton-fx-${{ steps.version.outputs.value || 'unversioned' }}-compatible-wine
           path: .local/artifacts/compatible-wine/
           include-hidden-files: true
-          retention-days: 7
+          retention-days: 30

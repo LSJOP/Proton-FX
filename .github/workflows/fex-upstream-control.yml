@@ -2,12 +2,18 @@ name: Upstream FEX Steam control
 
 on:
   workflow_dispatch:
-  push:
-    branches: [dev/core]
-    paths: [.github/workflows/fex-upstream-control.yml]
+    inputs:
+      verify_reproducibility:
+        description: Build twice from fresh inputs and compare binary hashes
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -16,7 +22,7 @@ jobs:
     timeout-minutes: 35
     strategy:
       matrix:
-        build: [first, second]
+        build: ${{ fromJSON(inputs.verify_reproducibility && '["first","second"]' || '["first"]') }}
     env:
       FEX_REVISION: 4f9c1f1e36443d22d7655477e34f51b95b685bf1 # FEX-2611.1
       LC_ALL: C
@@ -92,8 +98,9 @@ jobs:
           path: .local/artifacts/fex-upstream-control/
           include-hidden-files: true
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 30
   compare:
+    if: inputs.verify_reproducibility
     needs: build
     runs-on: ubuntu-24.04-arm
     steps:

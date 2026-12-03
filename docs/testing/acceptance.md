@@ -1,16 +1,23 @@
 # Runtime evidence and release acceptance
 
-| Level | Evidence |
-| --- | --- |
-| 00 | DEV image, authenticated access, boot identity, write isolation and recovery |
-| 01 | Component architectures, dependencies and Steam discovery and selection |
-| 02 | Native module loads, WMTR transport and actual Metal window presentation |
-| 03 | General Windows and DX11 compatibility, input, audio and process lifecycle |
-| 04 | Official HELLDIVERS 2 launch and security checks, bridge, movement, menus, audio and exit |
-| 05 | Matched frame-time, CPU, FEX and Host/Guest memory measurements after bridge success |
-| 06 | Release-scope compatibility, stability, installation, update, rollback and redistribution |
+| Scope | Use | Suggested budget |
+| --- | --- | --- |
+| 1 · Quick | Compile the affected component, run the applicable automated checks and exercise the changed function. | 1–5 minutes |
+| 2 · Game | Use official Steam and EAC, reach the bridge, exercise the affected behavior and exit normally. One successful run is the default. Collect about 30–60 seconds of relevant metrics where needed. | 5–15 minutes |
+| 3 · Focused | Investigate suspected long-run memory or Swap growth, major ARM or FEX changes, difficult stalls and inconclusive performance. Match the control when quantifying an effect. | Set by the issue and current host load |
 
-Use these levels to track work in any order. Run checks relevant to the change and reuse evidence for unchanged inputs. An authenticated serial console is sufficient for a bound offline Guest. Check account authorization, Steam Cloud protection and recovery before online Steam use. Confirm the Cloud setting in the signed-in DEV client before starting the game. DEV Steam displayed Cloud off offline and re-enabled it after login on 2026-12-02. Multiplayer and voice are outside the current bridge milestone.
+Budgets exclude compilation time. Prior Levels 00–06 identify historical evidence. Reuse valid builds, install and rollback checks, and runtime results while the relevant conditions match. Check changed inputs or investigate new failures. Preserve the game's settings and evaluate only the metrics needed for the claim.
+
+| Change | Evaluate |
+| --- | --- |
+| Wine Server view index | Lookup and maintenance cost, server CPU, compatibility |
+| Wine memory | Actual allocations, RSS/PSS, resource release |
+| FEX | Translation cost, game CPU, FPS and frame timing as applicable |
+| DXMT and WineMetal | Graphics correctness, frame timing, GPU memory when affected |
+| ARM components | Loaded architecture, ABI, compatibility and translation cost |
+| Long-run memory | Resident growth, host and Guest Swap, exit behavior |
+
+Confirm the DEV binding and isolation for writes. Use an authenticated serial console or SSH. Before a live Steam run, confirm account authorization, a recovery path and Cloud protection in the signed-in DEV client. Cloud has re-enabled at login in prior runs. Record runtime evidence with the relevant component fingerprints.
 
 ## Native smoke test
 

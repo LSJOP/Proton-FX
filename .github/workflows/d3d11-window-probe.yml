@@ -4,10 +4,13 @@ on:
   push:
     branches: [dev/core]
     paths:
-      - .github/workflows/d3d11-window-probe.yml
       - patches/dxvk-tests-bounded-present.patch
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04-arm
@@ -37,4 +40,4 @@ jobs:
         with:
           name: d3d11-window-probe
           path: dist/
-          retention-days: 7
+          retention-days: 30

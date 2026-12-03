@@ -12,13 +12,14 @@ on:
     branches: [dev/core]
     paths:
       - manifests/upstreams.json
+      - scripts/build_native_dxmt.py
 
 permissions:
   contents: read
 
 concurrency:
   group: native-dxmt-pe-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   build-pe:
@@ -31,6 +32,11 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: ~/Library/Caches/Homebrew/downloads
+          key: native-dxmt-deps-${{ runner.arch }}-${{ inputs.runner || 'macos-15' }}-${{ hashFiles('scripts/build_native_dxmt.py', 'manifests/upstreams.json') }}
+          restore-keys: native-dxmt-deps-${{ runner.arch }}-${{ inputs.runner || 'macos-15' }}-
       - name: Prepare official build dependencies
         shell: bash
         run: |
@@ -69,4 +75,4 @@ jobs:
           path: .local/artifacts/native-dxmt-pe/
           if-no-files-found: error
           include-hidden-files: true
-          retention-days: 5
+          retention-days: 30
