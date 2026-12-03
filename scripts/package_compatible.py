@@ -1,4 +1,4 @@
-"""Package the already validated Wine module for an internal Proton-FX version."""
+"""Package the standalone installer and validated Wine module for internal use."""
 import argparse
 import json
 from pathlib import Path
@@ -31,7 +31,7 @@ def package(artifact, license_file, output, expected_tag, repository):
             raise ValueError(f"Patch differs from the component lock: {patch.name}")
 
     output.mkdir(parents=True, exist_ok=True)
-    name = f"proton-fx-{version()}-compatible-overlay"
+    name = f"proton-fx-{version()}-compatible-installer"
     with tempfile.TemporaryDirectory(dir=output) as temporary:
         work = Path(temporary)
         bundle = work / name
@@ -40,9 +40,11 @@ def package(artifact, license_file, output, expected_tag, repository):
             ROOT / "LICENSE",
             lock_path,
             module,
+            ROOT / "scripts/run-proton-fx",
             *patches,
             *(ROOT / f"scripts/{script}.py" for script in
-              ("dev_steam", "manage_compatible", "manage_native_overlay", "protonfx_version")),
+              ("assemble_compatible", "compatible_profile", "dev_steam", "manage_compatible",
+               "manage_native_overlay", "protonfx_version", "select_compatible")),
         ]
         for source in assets:
             shutil.copy2(source, bundle / source.name)

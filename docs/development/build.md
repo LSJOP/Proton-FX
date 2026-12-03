@@ -43,11 +43,23 @@ The root [VERSION](../../VERSION) defines the shared SemVer. Major versions sign
 
 The [Compatible source and component record](../../manifests/compatible.json) identifies the tested JE and Wine, FX, DXMT, WineMetal, Steam Runtime and RF translator. The RF binary and Compatible graphics provenance have limits noted in the record. Keep these external dependencies in DEV. The build artifact pins SDK and source identity and contains the patched x86-64 Unix module and its control. The version tool creates `build-manifest.json` and `SHA256SUMS`. A new internal version tag matching `VERSION` triggers private Compatible packaging in the static-check workflow. The package pulls the locked successful Wine build by run ID, checks its receipt and module SHA-256, includes the patch sources and Wine license, and emits the archive and its checksum. CI retains the package for 90 days. A manual package check uses the selected commit and an artifact name ending in `-check`. Preserve verified packages under ignored local storage for long-term rollback. When a CI build receipt has expired, use a preserved verified build with `scripts/package_compatible.py`.
 
-For a DEV install, copy `scripts/dev_steam.py`, `scripts/protonfx_version.py`, `scripts/manage_compatible.py`, `scripts/manage_native_overlay.py`, `manifests/compatible.json` and `VERSION` into one private tools directory. Use the bound offline Guest and stop its Steam session during app registration.
+### Standalone Compatible installation
 
-- Compatible uses the existing `proton-fx-compatible-reclaim` ID and `-proton-fx-reclaim` Prefix suffix. Run `python3 manage_compatible.py install --boot-id BOOT_ID --module PATCHED_NTDLL`. For an installed byte-identical candidate, omit `--module` to adopt the existing files. `check` verifies the installed module and registration. A later version can supply its separately verified module and updated source lock.
-- Use Steam's Compatibility menu to return to `proton-je-11.0-20261014-3-dxmt-local`. `disable` moves Compatible outside Steam discovery and `enable` restores the same verified tool. The Prefix stays on DEV. Neither operation changes the application mapping automatically.
-- Native retains `proton_fx_native_experimental` and `-proton-fx-native`. Use `python3 manage_native_overlay.py label --boot-id BOOT_ID` to refresh an existing verified installation's label. The existing install and integrity-check operations also use the project label.
+The private `proton-fx-<version>-compatible-installer.tar.gz` contains the installer, the locked Wine module, the title profile, upstream identity and license records, and SHA-256 files. Verify the archive sidecar and its extracted `SHA256SUMS` before use. Keep one cached copy of the original upstream Proton-JE archive from the component lock and an independently supplied, hash-matching RF FEX payload tree. The installer obtains the five DXMT and WineMetal inputs from the read-only signed FX layer and uses Steam Linux Runtime 4 (AppID 4183110) from Steam. Install Runtime 4 through Steam if it is missing. The private package contains no FX layer, Steam Runtime depot or RF binaries.
+
+Authenticate the bound DEV Guest, ensure the game has exited, and stop Steam before installing or exchanging tools. Use the current Guest boot ID and absolute input paths. Outside the bound DEV environment, use the explicit `--fx-guest` option after authenticating the intended FX Guest and confirming its signed read-only layer.
+
+```bash
+python3 manage_compatible.py install --boot-id "$boot" --archive "$je_archive" --rf-fex "$rf_tree"
+python3 manage_compatible.py check --boot-id "$boot"
+```
+
+The installer extracts from the verified upstream archive instead of copying an installed tool. It stages Wine and wineserver, verified RF FEX, FX's native-loader DXMT transforms and WineMetal under its own tool directory. The nested layout keeps the FX graphics watcher out of its renderer files. Start Steam and choose **Proton-FX Compatible v0.3.0** from the game's Compatibility menu. The stable tool ID is `proton-fx-compatible-reclaim`. The game's existing `-proton-fx-reclaim` Prefix remains separate. The shorter private path used by RF FEX resolves to that same Prefix. The tool passes `--use-d3d11` automatically for AppID 553850's game executable, keeps other arguments and skips Steam's prerequisite installers. Steam and the FX host keep ownership of game files and Metal services.
+
+- To update, use the new verified installer and its locked inputs with `install`. The stage must pass integrity checks before switching the registered tool. `rollback` exchanges the active version with its immediate predecessor. Earlier retained tool trees are outside Steam discovery.
+- To revert the game's selection, choose `proton-je-11.0-20261014-3-dxmt-local` in Steam before retiring Compatible. The DEV helper `select_compatible.py --boot-id "$boot" --tool TOOL_ID` exchanges AppID 553850's mapping with Steam stopped and does not change the title's launch options.
+- `disable` moves Compatible outside discovery, `enable` restores it, and `uninstall` removes the managed active or disabled installation. These commands keep the Prefix and original JE. Preserve available predecessor builds and Steam selection before cleanup.
+- Native retains `proton_fx_native_experimental` and `-proton-fx-native`. Use `python3 manage_native_overlay.py label --boot-id "$boot"` to refresh an existing verified installation's label.
 
 ## Upstream FEX Steam control
 

@@ -22,4 +22,5 @@ Work can proceed in parallel. Levels and phases track evidence for the relevant 
 | FEX | The upstream L1 syscall-return backport passed a synthetic comparison on ARM64 CI and offline FX Guest with matched portable builds. The upstream single-step guard passed the targeted ARM64 CI probe. Profile applicable game workloads before adopting the translator. RF game acceptance and the newer JE native-syscall retry are separate checks. |
 | Upstream FEX build | Two upstream Steam-enabled build jobs produced identical binaries. DEV smoke and TSO passed. Official Steam gameplay stopped at EAC 210. Keep the gameplay-tested RF rollback and run the L1 game comparison after a rebuilt control reaches the bridge. |
 | FEX game control | Both portable builds reached EAC 301 and stalled at the same Wine SIGSYS site. Recover a gameplay-equivalent RF control before comparing L1 frame times. The on-demand rpmalloc implementation is already in the tested source family. |
-| 10 | Audited install, update, rollback, uninstall and release |
+| Standalone Compatible | Preserve the two gameplay-tested Wine patches, RF and DXMT while verifying clean installation, Steam menu discovery, isolated runtime loads and rollback. Qualify launcher integration separately. |
+| 10 | Audit long-term runtime upgrades and component redistribution before public release. |

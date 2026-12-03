@@ -35,7 +35,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Download the validated Wine build and package the internal overlay
+      - name: Download the validated Wine build and package the internal installer
         id: package
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,10 +44,10 @@ jobs:
           run=$(jq -er .wine.build_run manifests/compatible.json)
           revision=$(jq -er .wine.commit manifests/compatible.json)
           tag="v$(python3 scripts/protonfx_version.py --version)"
-          name="proton-fx-${tag#v}-compatible-overlay-check"
+          name="proton-fx-${tag#v}-compatible-installer-check"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             test "$tag" = "$GITHUB_REF_NAME"
-            name="proton-fx-${tag#v}-compatible-overlay"
+            name="proton-fx-${tag#v}-compatible-installer"
           fi
           staging=.local/build/internal-package
           output=.local/artifacts/internal-package

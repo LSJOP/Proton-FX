@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0 · Standalone Compatible
+
+- Assemble Wine, wineserver, RF FEX, x86-64 DXMT and WineMetal from locked inputs in a separate Steam tool directory. Keep the working FX layer and Steam Runtime shared.
+- Enable DirectX 11 for AppID 553850 through the Compatible entry point. Keep the stable tool ID, separate Prefix, and the original Proton-JE selection available for rollback.
+- Add versioned private installer packaging, integrity checks, and reversible install and disable operations.
+
 ## 0.2.0 · Internal Compatible milestone
 
 - Integrated Wine thread-stack reclamation and lazy page-protection tables with the existing RF FEX and renderer. Reused the verified dual-patch Unix module.

@@ -19,6 +19,22 @@ Budgets exclude compilation time. Prior Levels 00–06 identify historical evide
 
 Confirm the DEV binding and isolation for writes. Use an authenticated serial console or SSH. Before a live Steam run, confirm account authorization, a recovery path and Cloud protection in the signed-in DEV client. Cloud has re-enabled at login in prior runs. Record runtime evidence with the relevant component fingerprints.
 
+## Standalone Compatible · 2026-12-03
+
+DEV assembled the v0.3.0 tool from the pristine JE archive and validated 53 critical files. The FX layer's five graphics inputs matched their source hashes. After repackaging around the RF FEX socket-length limit, a separate Prefix initialized D3D11 feature level 11_0 and connected to the WineMetal ring. The Steam compatibility service loaded the versioned registration.
+
+The official Steam launcher supplied the protected executable and its existing game arguments. Steam's title options contained only diagnostic logging for the measurement. Proton-FX supplied `--use-d3d11` to the game. EAC returned 301 and the game reached the bridge, accepted the Acquisitions menu input and exited after its X11 close request. Steam logged disabled Cloud sync on both launch and exit.
+
+| Game process mapping | SHA-256 prefix |
+| --- | --- |
+| Proton-FX RF FEX | `ce93cadae7b7` |
+| Proton-FX Wine `ntdll.so` | `d3fe6e87c505` |
+| Proton-FX WineMetal Unix client | `187eb37633f1` |
+| Compatible Prefix `d3d11.dll` | `139a2752b292` |
+| Compatible Prefix `dxgi.dll` | `d7d4e31b5eda` |
+
+This run establishes registration, argument injection, the private runtime and normal close. The launcher screenshots from the controlled capture show UI states. Live launcher-to-Guest control, multiplayer and performance changes require separate evidence.
+
 ## Native smoke test
 
 Stage verified payloads in DEV-NATIVE after confirming the disk, authenticated session and isolated writable paths. Use the pinned FX ARM64EC Overlay with its `STEAMAC_DXMT_DIR` option and the Steam-provided Valve Proton ARM64 depot. Keep the existing JE mapping available for the historical DX11 recheck and restoration.

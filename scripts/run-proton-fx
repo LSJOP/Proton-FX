@@ -1,0 +1,104 @@
+#!/usr/bin/python3
+"""Launch the isolated Compatible tool through the Steam-managed Runtime 4."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+from compatible_profile import HD2, launch_arguments
+
+
+def main():
+    root = Path(__file__).resolve().parent
+    fex = root / "rf-fex"
+    proton = root / "tool/proton"
+    env = dict(os.environ)
+    data = Path(env["STEAM_COMPAT_DATA_PATH"])
+    client = Path(env["STEAM_COMPAT_CLIENT_INSTALL_PATH"])
+    if not data.is_absolute() or not client.is_absolute():
+        raise ValueError("Invalid Steam compatibility path")
+    data = data.with_name(data.name + "-proton-fx-reclaim")
+    if data.resolve() != data:
+        raise ValueError("Unexpected symlink in the Proton-FX Prefix path")
+    runtime = client / "steamapps/common/SteamLinuxRuntime_4/_v2-entry-point"
+    if not os.access(runtime, os.X_OK):
+        raise ValueError("Install Steam Linux Runtime 4 before using Proton-FX")
+    arguments = sys.argv[1:]
+    if not arguments:
+        raise ValueError("Missing Steam compatibility tool verb")
+
+    provider = Path(env.get("STEAM_COMPAT_GRAPHICS_PROVIDER",
+                           "/usr/share/guestos/fex-mesa/graphics_provider.json"))
+    if provider.name != "graphics_provider.json" or not provider.is_file():
+        raise ValueError("FX graphics provider is unavailable")
+    config = data / "fex-emu"
+    if config.resolve() != config:
+        raise ValueError("Unexpected symlink in the Proton-FX FEX cache path")
+    config.mkdir(parents=True, exist_ok=True)
+    template = json.loads((fex / "ConfigTemplate.json").read_text())
+    for key, value in template["Config"].items():
+        template["Config"][key] = value.replace("@FEX_COMPAT_TOOL@", str(fex)).replace(
+            "@FEX_ROOTFS_PATH@", str(provider.parent))
+    with tempfile.NamedTemporaryFile(mode="w", dir=config, delete=False) as handle:
+        json.dump(template, handle)
+    Path(handle.name).replace(config / "Config.json")
+
+    app_config = {"Config": {}, "ThunksDB": {}}
+    for source, key in (("STEAM_FEX_TSOENABLED", "TSOEnabled"),
+                        ("STEAM_FEX_MULTIBLOCK", "Multiblock")):
+        if env.get(source) in {"0", "1"}:
+            app_config["Config"][key] = env[source] == "1"
+    overrides = env.get("STEAM_COMPAT_FEX_CONFIG", "")
+    if overrides:
+        for key in ("TSOEnabled", "Multiblock"):
+            app_config["Config"][key] = "1" if f"{key}:1" in overrides else "0"
+        for key in ("GL", "Vulkan"):
+            app_config["ThunksDB"][key] = "1" if f"ThunksDB_{key}:1" in overrides else "0"
+    app_path = config / "proton-fx-app.json"
+    with tempfile.NamedTemporaryFile(mode="w", dir=config, delete=False) as handle:
+        json.dump(app_config, handle)
+    Path(handle.name).replace(app_path)
+
+    # RF derives its per-title UNIX socket path from this variable. A short
+    # private alias keeps the existing Prefix and avoids the 108-byte limit.
+    aliases = Path.home().resolve() / ".proton-fx-prefixes"
+    if aliases.resolve() != aliases:
+        raise ValueError("Unexpected symlink in Proton-FX Prefix alias directory")
+    aliases.mkdir(mode=0o700, exist_ok=True)
+    if aliases.stat().st_uid != os.getuid() or aliases.stat().st_mode & 0o077:
+        raise ValueError("The Proton-FX Prefix alias directory must be private")
+    alias = aliases / hashlib.sha256(os.fsencode(data)).hexdigest()[:16]
+    try:
+        alias.symlink_to(data, target_is_directory=True)
+    except FileExistsError:
+        if not alias.is_symlink() or alias.resolve() != data:
+            raise ValueError("Unexpected Proton-FX Prefix alias")
+    emulator = str(fex / "emulator.json")
+    env.pop("LD_PRELOAD", None)
+    env.update(
+        STEAM_COMPAT_DATA_PATH=str(alias),
+        STEAM_COMPAT_GRAPHICS_PROVIDER=str(provider),
+        STEAM_COMPAT_MACHINE_ARCHITECTURE="aarch64-linux-gnu",
+        STEAM_COMPAT_EMULATOR=emulator,
+        PRESSURE_VESSEL_EMULATOR=emulator,
+        FEX_PORTABLE="1",
+        FEX_APP_CONFIG=str(app_path),
+    )
+    app_id = env.get("SteamAppId") or env.get("STEAM_COMPAT_APP_ID")
+    if app_id == HD2:
+        env.setdefault("FEX_DISKCACHE", "0")
+        env.setdefault("FEX_NEEDSSECCOMP", "1")
+        env.setdefault("PROTON_USE_XALIA", "0")
+        env.setdefault("VKD3D_CONFIG", "single_queue")
+    env.setdefault("tu_override_uncached_as_cache_coherent", "true")
+    args = launch_arguments(app_id, arguments)
+    os.execve(runtime, [str(runtime), f"--verb={args[0]}", "--", str(proton), *args], env)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, KeyError, ValueError) as error:
+        sys.exit(f"Proton-FX Compatible: {error}")

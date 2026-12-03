@@ -29,6 +29,8 @@ def version():
 
 
 def tool_label(route):
+    if route == "compatible":
+        return f"Proton-FX Compatible v{version()}"
     return f"Proton-FX {version()} ({ROUTES[route][1]})"
 
 
