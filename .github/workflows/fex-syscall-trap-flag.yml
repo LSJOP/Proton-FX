@@ -1,13 +1,22 @@
-name: FEX syscall single-step lab
+name: FEX CPU probes
 
 on:
   workflow_dispatch:
+    inputs:
+      probe:
+        description: FEX CPU probe
+        type: choice
+        options: [single-step, shufps]
+        default: single-step
   push:
     branches: [dev/core]
     paths:
       - patches/fex-syscall-l1.patch
       - patches/fex-syscall-l1-trap-flag.patch
       - tests/fex_syscall_single_step.c
+      - patches/fex-shufps-single-source.patch
+      - tests/fex_shufps.*
+      - scripts/run-fex-shufps-probe.sh
 
 permissions:
   contents: read
@@ -27,13 +36,33 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          fetch-depth: 0
           persist-credentials: false
+      - name: Select affected CPU probe
+        id: scope
+        env:
+          BASE: ${{ github.event.before }}
+          PROBE: ${{ inputs.probe }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$PROBE" ]]; then
+            printf '%s=true\n' "$PROBE" >> "$GITHUB_OUTPUT"
+          else
+            if ! git diff --quiet "$BASE" HEAD -- patches/fex-syscall-l1.patch patches/fex-syscall-l1-trap-flag.patch tests/fex_syscall_single_step.c; then
+              printf 'single-step=true\n' >> "$GITHUB_OUTPUT"
+            fi
+            if ! git diff --quiet "$BASE" HEAD -- patches/fex-shufps-single-source.patch 'tests/fex_shufps.*' scripts/run-fex-shufps-probe.sh; then
+              printf 'shufps=true\n' >> "$GITHUB_OUTPUT"
+            fi
+          fi
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: .local/cache/ccache
-          key: fex-ubuntu24-${{ runner.arch }}-fex-syscall-trap-flag-${{ hashFiles('patches/fex-syscall-l1*.patch', '.github/workflows/fex-syscall-trap-flag.yml') }}
+          key: fex-ubuntu24-${{ runner.arch }}-fex-syscall-trap-flag-${{ hashFiles('patches/fex-*.patch', '.github/workflows/fex-syscall-trap-flag.yml') }}
           restore-keys: fex-ubuntu24-${{ runner.arch }}-
-      - name: Build the indexed dispatcher with the upstream single-step guard
+      - name: Build the RF source-family control with the guarded dispatcher
+        env:
+          SHUFPS: ${{ steps.scope.outputs.shufps }}
         run: |
           set -euo pipefail
           sudo apt-get update -qq
@@ -56,21 +85,31 @@ jobs:
             clang --version
             sha256sum patches/fex-syscall-l1{,-trap-flag}.patch
           } > "$out/source.txt"
+          disassemble=OFF
+          if [[ "$SHUFPS" = true ]]; then disassemble=ON; fi
           cmake -S "$lab/source" -B "$lab/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DUSE_LINKER=lld \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DBUILD_TESTING=OFF -DBUILD_THUNKS=OFF -DBUILD_FEXCONFIG=OFF \
             -DENABLE_LTO=OFF -DENABLE_ASSERTIONS=OFF -DCMAKE_CXX_SCAN_FOR_MODULES=OFF \
-            -DTUNE_ARCH=armv8-a -DTUNE_CPU=none
+            -DTUNE_ARCH=armv8-a -DTUNE_CPU=none -DENABLE_VIXL_DISASSEMBLER="$disassemble"
           cmake --build "$lab/build" --target FEX FEXServer -j"$(nproc)" \
             > "$out/build.log" 2>&1 || { tail -90 "$out/build.log"; exit 1; }
           cp "$lab/build/Bin/"{FEX,FEXServer} "$lab/source/LICENSE" "$out/"
+      - name: Probe the existing single-step path
+        if: steps.scope.outputs.single-step == 'true'
+        run: |
+          set -euo pipefail
+          out="$PWD/.local/artifacts/fex-syscall-trap-flag"
           x86_64-linux-gnu-gcc -static -O2 -Wall -Wextra -Werror \
             tests/fex_syscall_single_step.c -o "$out/single-step"
           FEX_DISKCACHE=0 FEX_NEEDSSECCOMP=1 timeout 20 "$out/FEX" "$out/single-step" | tee "$out/check.txt"
           python3 scripts/protonfx_version.py --route compatible --stamp "$out"
+      - name: Compare matching-source shuffle code generation
+        if: steps.scope.outputs.shufps == 'true'
+        run: bash scripts/run-fex-shufps-probe.sh
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always() && github.event.repository.private
+        if: always() && github.event.repository.private && steps.scope.outputs.single-step == 'true'
         with:
           name: fex-syscall-single-step
           path: .local/artifacts/fex-syscall-trap-flag/
