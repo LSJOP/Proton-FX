@@ -194,7 +194,8 @@ jobs:
           snapshots = [dict(token.split("=", 1) for token in line.split()[1:])
                        for line in (lab / "profile-1.log").read_text().splitlines()
                        if line.startswith("wine-ipc ")]
-          assert snapshots
+          assert len(snapshots) >= 2
+          assert int(snapshots[-1]["create_event"]) >= int(snapshots[0]["create_event"]) + 32
           metadata = {"ms", "pid", "total", "user_us", "system_us"}
           for row in snapshots:
               assert sum(int(value) for key, value in row.items() if key not in metadata) == int(row["total"])

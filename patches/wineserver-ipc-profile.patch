@@ -49,7 +49,7 @@ diff --git a/server/request.c b/server/request.c
 +        if (!request_counts[i]) continue;
 +        written = snprintf( line + length, sizeof(line) - length, " %s=%llu",
 +                            get_request_name( i ), request_counts[i] );
-+        if (written < 0 || written >= sizeof(line) - length - 1) return;
++        if (written < 0 || (size_t)written >= sizeof(line) - length - 1) return;
 +        length += written;
 +    }
 +    line[length] = '\n';
@@ -59,7 +59,7 @@ diff --git a/server/request.c b/server/request.c
 +static void request_profile_tick( void *arg )
 +{
 +    dump_request_profile();
-+    add_timeout_user( -(monotonic_counter() + 5 * TICKS_PER_SEC), request_profile_tick, NULL );
++    add_timeout_user( -5 * TICKS_PER_SEC, request_profile_tick, NULL );
 +}
 +
  /* call a request handler */
@@ -84,7 +84,7 @@ diff --git a/server/request.c b/server/request.c
 +    {
 +        profile_requests = 1;
 +        atexit( dump_request_profile );
-+        add_timeout_user( -(monotonic_counter() + 5 * TICKS_PER_SEC), request_profile_tick, NULL );
++        add_timeout_user( -5 * TICKS_PER_SEC, request_profile_tick, NULL );
 +    }
      close( fd );
  }
