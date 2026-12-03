@@ -27,6 +27,7 @@ on:
       - scripts/run-wine-runtime-probes.sh
       - patches/wineserver-ipc-profile.patch
       - tests/wine_ipc_event.c
+      - .github/workflows/wine-runtime-probes.yml
 
 permissions:
   actions: read
@@ -119,7 +120,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]] ||
-            ! git diff --quiet "$BASE" HEAD -- patches/wineserver-ipc-profile.patch tests/wine_ipc_event.c; then
+            ! git diff --quiet "$BASE" HEAD -- patches/wineserver-ipc-profile.patch tests/wine_ipc_event.c .github/workflows/wine-runtime-probes.yml; then
             printf 'build=true\n' >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
@@ -173,16 +174,17 @@ jobs:
           sudo apt-get install -y -qq gcc-mingw-w64-x86-64 xvfb xauth libfreetype6 libxext6 libxrender1 libxrandr2 libxcursor1 libxinerama1 libxi6 libvulkan1
           x86_64-w64-mingw32-gcc -O2 -Wall -Wextra -Werror tests/wine_ipc_event.c -o "$lab/events.exe"
           files="$lab/$JE_TAG/files"
+          # This Wine loader tries its bundled server before the WINESERVER override.
+          install -m755 "$lab/wineserver" "$files/bin/wineserver"
           export PATH="$files/bin:$PATH" LD_LIBRARY_PATH="$files/lib64:$files/lib"
-          export WINEPREFIX="$lab/prefix" WINESERVER="$lab/wineserver" WINEDEBUG=-all
+          export WINEPREFIX="$lab/prefix" WINESERVER="$files/bin/wineserver" WINEDEBUG=-all
           export WINEDLLOVERRIDES=winemenubuilder.exe=d
           xvfb-run -a bash -euo pipefail -c '
             lab=$1
             timeout 90 wine wineboot.exe -u > "$lab/init.log" 2>&1
             timeout 30 "$WINESERVER" -w
             for profile in 0 1; do
-              PROTON_FX_WINE_IPC=$profile "$WINESERVER" > "$lab/profile-$profile.log" 2>&1
-              timeout 45 wine "$lab/events.exe" > "$lab/events-$profile.log" 2>&1
+              PROTON_FX_WINE_IPC=$profile timeout 45 wine "$lab/events.exe" > "$lab/profile-$profile.log" 2>&1
               timeout 30 "$WINESERVER" -w
             done
           ' bash "$lab" || { tail -30 "$lab"/*.log; exit 1; }
