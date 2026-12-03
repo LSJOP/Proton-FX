@@ -16,7 +16,6 @@ concurrency:
 
 jobs:
   compare:
-    if: github.event.repository.private
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 35
     env:
@@ -125,7 +124,7 @@ jobs:
           PY
           python3 scripts/protonfx_version.py --route compatible --stamp "$out"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always()
+        if: always() && github.event.repository.private
         with:
           name: fex-syscall-dispatch-lab
           path: .local/artifacts/fex-syscall/

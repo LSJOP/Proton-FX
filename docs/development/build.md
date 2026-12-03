@@ -68,3 +68,10 @@ The private [ARM64 workflow](../../.github/workflows/fex-upstream-control.yml) b
 This is a Steam integration control for an authorized compatibility test. The historical game-tested RF build also includes downstream source changes and uses a different build environment. Preserve that binary as the rollback. The public RF source-family lab used Clang 18.1.3 and Steam integration disabled. Its pre-bridge stall leaves the cause among several differing inputs.
 
 For TSO, run [probe_guest_tso.py](../../scripts/probe_guest_tso.py) as native Python in the bound offline AArch64 Guest. It reads the default model, requests TSO in a disposable thread and reads back that thread and its child. Exit status checks that the caller's model was preserved. Inspect the JSON return values and errno for capability. Verify FEX startup separately during an ordinary non-game workload, since kernel capability alone establishes no per-process policy.
+
+
+## Public CI and release inputs
+
+Component workflows build and run in-job probes on standard hosted runners. The experimental binary upload steps require a private repository. Public logs retain the check result. A multi-artifact probe that needs historical experiment binaries uses the SHA-256 archived inputs and requires a separate publication decision before running from public artifacts.
+
+For a new Stable version, stage a checksum-locked Wine input on the unpublished release draft and push the matching immutable tag from main. The tag job reuses the Wine input and assembles the corresponding source, signs the checksums, uploads the five release assets and removes the temporary draft input before publication. The workflow verifies the published files via anonymous URLs. The release signer secret is scoped to the tag-only environment.

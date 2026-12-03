@@ -37,6 +37,7 @@ jobs:
           sha256sum d3d11-triangle.exe > SHA256SUMS
           printf '%s\n' "$pin" > source-commit.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.event.repository.private
         with:
           name: d3d11-window-probe
           path: dist/

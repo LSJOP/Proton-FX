@@ -18,7 +18,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.event.repository.private
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 35
     env:
@@ -71,7 +70,7 @@ jobs:
           FEX_DISKCACHE=0 FEX_NEEDSSECCOMP=1 timeout 20 "$out/FEX" "$out/single-step" | tee "$out/check.txt"
           python3 scripts/protonfx_version.py --route compatible --stamp "$out"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always()
+        if: always() && github.event.repository.private
         with:
           name: fex-syscall-single-step
           path: .local/artifacts/fex-syscall-trap-flag/

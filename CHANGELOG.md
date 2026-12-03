@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.1 · Release candidate
+## 0.3.1 · Stable
 
 - Add an ordinary FX Guest Steam mapping command and a signed Stable download contract. Reuse the v0.3.0 gameplay-tested component lock.
 - Prepare tag-driven packaging of the Compatible installer and corresponding Wine source.

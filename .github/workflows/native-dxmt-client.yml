@@ -27,6 +27,7 @@ jobs:
           python3 scripts/protonfx_version.py --route native --stamp .local/artifacts/native-winemetal-client
           printf 'value=%s\n' "$(python3 scripts/protonfx_version.py --version)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: github.event.repository.private
         with:
           name: proton-fx-${{ steps.version.outputs.value }}-native-winemetal-client
           path: .local/artifacts/native-winemetal-client/

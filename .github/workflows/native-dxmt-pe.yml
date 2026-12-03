@@ -23,7 +23,6 @@ concurrency:
 
 jobs:
   build-pe:
-    if: github.event.repository.private
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 45
     env:
@@ -70,6 +69,7 @@ jobs:
           printf 'value=%s\n' "$(python3 scripts/protonfx_version.py --version)" >> "$GITHUB_OUTPUT"
       - name: Store private build evidence and payload
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.event.repository.private
         with:
           name: proton-fx-${{ steps.version.outputs.value }}-native-dxmt-pe
           path: .local/artifacts/native-dxmt-pe/

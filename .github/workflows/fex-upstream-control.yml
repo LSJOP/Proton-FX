@@ -17,7 +17,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.event.repository.private
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 35
     strategy:
@@ -93,6 +92,7 @@ jobs:
           env XDG_RUNTIME_DIR="$state" FEX_APP_CONFIG_LOCATION="$state" FEX_DISKCACHE=0 \
             timeout 30 "$out/bin/FEX" "$out/smoke"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.event.repository.private
         with:
           name: fex-upstream-control-${{ matrix.build }}
           path: .local/artifacts/fex-upstream-control/

@@ -16,7 +16,6 @@ concurrency:
 
 jobs:
   build:
-    if: github.event.repository.private
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -60,7 +59,7 @@ jobs:
           sha256sum patches/wine-xinput-scan-on-change.patch >> "$out/source.txt"
           python3 scripts/protonfx_version.py --route compatible --stamp "$out"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: always()
+        if: always() && github.event.repository.private
         with:
           name: wine-xinput-rescan
           path: .local/artifacts/wine-xinput-rescan/

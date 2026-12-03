@@ -12,5 +12,5 @@ Project tags and build records are internal. See [build and installation](docs/d
 
 ### Downloads and integration
 
-- [Compatible Stable releases](https://github.com/LSJOP/Proton-FX/releases/latest) publish verified installers once Stable is available.
+- [Compatible Stable releases](https://github.com/LSJOP/Proton-FX/releases/latest) provides the signed v0.3.1 installer and corresponding source.
 - [HELLDIVERS 2 FX Launcher](https://github.com/LSJOP/helldivers2-fx-launcher) integrates the Compatible tool. See the [launcher interface](docs/integration/launcher-integration.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
