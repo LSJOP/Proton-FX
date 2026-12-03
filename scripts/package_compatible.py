@@ -38,13 +38,14 @@ def package(artifact, license_file, output, expected_tag, repository):
         bundle.mkdir()
         assets = [
             ROOT / "LICENSE",
+            ROOT / "THIRD_PARTY_NOTICES.md",
             lock_path,
             module,
             ROOT / "scripts/run-proton-fx",
             *patches,
             *(ROOT / f"scripts/{script}.py" for script in
               ("assemble_compatible", "compatible_profile", "dev_steam", "manage_compatible",
-               "manage_native_overlay", "protonfx_version", "select_compatible")),
+               "manage_native_overlay", "protonfx_version", "select_compatible", "fetch_stable")),
         ]
         for source in assets:
             shutil.copy2(source, bundle / source.name)

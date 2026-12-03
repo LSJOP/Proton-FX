@@ -19,7 +19,7 @@ The Phase 03 runner delegates to FX’s pinned build instructions. Build output 
 
 The window probe uses the Zlib-licensed [DXVK test sample](https://github.com/doitsujin/dxvk-tests/tree/257d9e47c1e6092df1f5da4ab36367769cb13f35). The build artifact includes its license and source revision. The project patch adds bounded execution and result reporting for acceptance.
 
-The internal Compatible overlay reuses the tested Wine Unix module under LGPL-2.1-or-later. Its local package includes Wine's license, the exact source identity and the backport. It depends on the separately installed JE tool and its FX DXMT overlay.
+The internal Compatible overlay reuses the tested Wine Unix module under LGPL-2.1-or-later. Its local package includes Wine's license, the exact source identity and the backport. The standalone installer takes a checksum-locked JE archive as input and provisions graphics from the signed FX layer. A Stable binary release must also offer the complete corresponding patched Wine source and build recipe. The project license applies to original Proton-FX work. Wine and the Wine patches follow Wine’s terms. FEX and DXVK-derived material retain their respective upstream licenses.
 
 The FEX labs use [MIT-licensed FEX source](https://github.com/StonkGuy/FEX/blob/87c57f0a5f2a0e87c6b994e9d91f72ac6d512ab8/LICENSE), upstream dispatcher backports and an adapted single-step test. The lab receipts list dependency submodules. An artifact intended for redistribution needs the applicable dependency notices.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 · Release candidate
+
+- Add an ordinary FX Guest Steam mapping command and a signed Stable download contract. Reuse the v0.3.0 gameplay-tested component lock.
+- Prepare tag-driven packaging of the Compatible installer and corresponding Wine source.
+
 ## 0.3.0 · Standalone Compatible
 
 - Assemble Wine, wineserver, RF FEX, x86-64 DXMT and WineMetal from locked inputs in a separate Steam tool directory. Keep the working FX layer and Steam Runtime shared.

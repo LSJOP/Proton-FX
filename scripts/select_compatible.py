@@ -64,10 +64,11 @@ def select(steam, tool=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--boot-id", required=True)
+    parser.add_argument("--fx-guest", action="store_true", help="allow changes in the authenticated signed-layer FX Guest")
     parser.add_argument("--tool", choices=(JE, TOOL_ID))
     args = parser.parse_args()
     try:
-        print(json.dumps(select(steam_root(args.boot_id, args.tool is not None), args.tool)))
+        print(json.dumps(select(steam_root(args.boot_id, args.tool is not None, require_dev=not args.fx_guest), args.tool)))
     except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
         parser.exit(1, f"Proton-FX Compatible: {error}\n")
 

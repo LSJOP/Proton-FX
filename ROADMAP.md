@@ -24,3 +24,6 @@ Work can proceed in parallel. Levels and phases track evidence for the relevant 
 | FEX game control | Both portable builds reached EAC 301 and stalled at the same Wine SIGSYS site. Recover a gameplay-equivalent RF control before comparing L1 frame times. The on-demand rpmalloc implementation is already in the tested source family. |
 | Standalone Compatible | Preserve the two gameplay-tested Wine patches, RF and DXMT while verifying clean installation, Steam menu discovery, isolated runtime loads and rollback. Offline launcher staging and the mapping worker passed. Complete the live App-to-Guest verification separately. |
 | 10 | Audit long-term runtime upgrades and component redistribution before public release. |
+
+
+After Compatible Stable, investigate the intermittent Wine Server exit stall and futex ownership first. Follow with physical DS5 and XInput validation, then attribute Guest, FX, Metal and host Swap growth. Keep the view index experimental pending measured gameplay benefit. Native Experimental continues on its own schedule.

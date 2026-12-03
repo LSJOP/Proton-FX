@@ -1,4 +1,4 @@
-name: Static checks and internal packaging
+name: Static checks and Compatible packaging
 on:
   push:
     branches: [dev/core, main]
@@ -25,7 +25,7 @@ jobs:
       - run: python3 scripts/check_project.py
       - run: python3 -m unittest discover -s tests
   package:
-    if: github.event.repository.private && (startsWith(github.ref, 'refs/tags/v') || inputs.package)
+    if: github.event.repository.private && inputs.package
     needs: check
     runs-on: ubuntu-24.04
     permissions:

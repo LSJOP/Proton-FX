@@ -9,3 +9,8 @@
 **Native Experimental** 保留 Valve Proton ARM64、Wine ARM64EC、FEX、ARM64X DXMT 和 AArch64 WineMetal。GPU 读回和 Metal 窗口呈现已通过验证。《HELLDIVERS 2》在此路线仍遇到 EAC 206。
 
 项目标签和构建记录供内部研发使用。参见[构建与安装](docs/development/build.md)、[组件架构](docs/architecture/native.md)、[实机证据](docs/testing/acceptance.md)、[项目状态](PROJECT_STATUS.md)和[上游许可](THIRD_PARTY_NOTICES.md)。[English](README.md)
+
+### 下载与集成
+
+- [Compatible Stable 下载](https://github.com/LSJOP/Proton-FX/releases/latest) 在正式发布后提供可校验的安装包。
+- [绝地潜兵2FX启动器](https://github.com/LSJOP/helldivers2-fx-launcher) 接入 Compatible。参见[启动器接口](docs/integration/launcher-integration.md)和[第三方声明](THIRD_PARTY_NOTICES.md)。

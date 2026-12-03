@@ -9,3 +9,8 @@ An independent Steam compatibility tool for Apple Silicon Macs running FX Steam 
 **Native Experimental** preserves Valve Proton ARM64, Wine ARM64EC, FEX, ARM64X DXMT and AArch64 WineMetal. GPU readback and Metal window presentation passed. HELLDIVERS 2 currently stops at EAC 206 on this route.
 
 Project tags and build records are internal. See [build and installation](docs/development/build.md), [architecture](docs/architecture/native.md), [runtime evidence](docs/testing/acceptance.md), [status](PROJECT_STATUS.md) and [third-party notices](THIRD_PARTY_NOTICES.md). [简体中文](README.zh-CN.md)
+
+### Downloads and integration
+
+- [Compatible Stable releases](https://github.com/LSJOP/Proton-FX/releases/latest) publish verified installers once Stable is available.
+- [HELLDIVERS 2 FX Launcher](https://github.com/LSJOP/helldivers2-fx-launcher) integrates the Compatible tool. See the [launcher interface](docs/integration/launcher-integration.md) and [third-party notices](THIRD_PARTY_NOTICES.md).

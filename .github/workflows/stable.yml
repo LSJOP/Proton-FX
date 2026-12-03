@@ -1,0 +1,31 @@
+name: Compatible Stable
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+concurrency:
+  group: compatible-stable-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.repository == 'LSJOP/Proton-FX' && !github.event.repository.private
+    runs-on: ubuntu-24.04
+    environment: compatible-stable
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify and package the Stable tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/package_stable.sh
+      - name: Sign and publish Stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROTONFX_RELEASE_KEY: ${{ secrets.COMPATIBLE_RELEASE_ED25519 }}
+        run: python3 scripts/publish_stable.py
