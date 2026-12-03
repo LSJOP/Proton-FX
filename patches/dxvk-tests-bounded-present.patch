@@ -1,33 +1,171 @@
-diff --git a/d3d11/d3d11_triangle.cpp b/d3d11/d3d11_triangle.cpp
-index d8d9f77..f110542 100644
 --- a/d3d11/d3d11_triangle.cpp
 +++ b/d3d11/d3d11_triangle.cpp
-@@ -11,0 +12 @@
+@@ -1,0 +2 @@
 +#include <cstdio>
-@@ -283 +284,2 @@ public:
+@@ -283 +284,2 @@
 -    m_context->ClearState();
 +    if (m_context.ptr())
 +      m_context->ClearState();
-@@ -465,0 +468,8 @@ public:
+@@ -298,0 +301 @@
++    const auto frameStart = counter();
+@@ -301,0 +305,2 @@
++    const auto drawStart = counter();
++
+@@ -346,0 +352,7 @@
++
++    if (m_presentCount == warmupFrames + sampleFrames) {
++      const HRESULT hr = readBack();
++      writeResult(SUCCEEDED(hr) ? "present-complete" : "readback-error", hr);
++      PostQuitMessage(FAILED(hr) || !writeSamples());
++      return true;
++    }
+@@ -347,0 +360,2 @@
++    const auto presentStart = counter();
++    const auto previousCount = m_presentCount;
+@@ -349,0 +364 @@
++    const auto presentEnd = counter();
+@@ -351 +366,13 @@
+-    updateFps();
++    if (m_presentCount != previousCount) {
++      if (m_presentCount == warmupFrames) {
++        m_cpuStart = processCpuTime();
++      } else if (m_presentCount > warmupFrames) {
++        m_samples[m_presentCount - warmupFrames - 1] = {
++          drawStart - frameStart, presentStart - drawStart,
++          presentEnd - presentStart, presentEnd - m_previousPresent
++        };
++        if (m_presentCount == warmupFrames + sampleFrames)
++          m_cpuEnd = processCpuTime();
++      }
++      m_previousPresent = presentEnd;
++    }
+@@ -465,0 +493,6 @@
 +    if (FAILED(hr)) {
 +      writeResult("present-error", hr);
 +      return false;
 +    }
-+    if (hr == S_OK && ++m_presentCount == 180) {
-+      writeResult("present-complete", hr);
-+      PostQuitMessage(0);
-+    }
-@@ -468,0 +479,8 @@ public:
++    if (hr == S_OK)
++      ++m_presentCount;
+@@ -469,3 +502,7 @@
+-  void updateFps() {
+-    if (!m_qpcFrequency.QuadPart)
+-      QueryPerformanceFrequency(&m_qpcFrequency);
 +  void writeResult(const char* status, HRESULT hr) const {
-+    if (auto file = std::fopen("present-result.txt", "w")) {
++    if (auto* file = std::fopen("present-result.txt", "w")) {
 +      std::fprintf(file, "%s frames=%u hr=%08lx\n", status, m_presentCount,
 +        static_cast<unsigned long>(hr));
 +      std::fclose(file);
 +    }
 +  }
+@@ -473,2 +510,5 @@
+-    if (!m_qpcLastUpdate.QuadPart)
+-      QueryPerformanceCounter(&m_qpcLastUpdate);
++  static int64_t counter() {
++    LARGE_INTEGER value = {};
++    QueryPerformanceCounter(&value);
++    return value.QuadPart;
++  }
+@@ -476,2 +516,9 @@
+-    LARGE_INTEGER now;
+-    QueryPerformanceCounter(&now);
++  static uint64_t processCpuTime() {
++    FILETIME create, exit, kernel, user;
++    if (!GetProcessTimes(GetCurrentProcess(), &create, &exit, &kernel, &user))
++      return 0;
++    const auto ticks = [](FILETIME time) {
++      return (uint64_t(time.dwHighDateTime) << 32) | time.dwLowDateTime;
++    };
++    return ticks(kernel) + ticks(user);
++  }
+@@ -479,10 +526,14 @@
+-    m_frameCount++;
+-
+-    if (now.QuadPart - m_qpcLastUpdate.QuadPart < m_qpcFrequency.QuadPart)
+-      return;
+-
+-    double seconds = double(now.QuadPart - m_qpcLastUpdate.QuadPart) / double(m_qpcFrequency.QuadPart);
+-    double fps = double(m_frameCount) / seconds;
+-
+-    std::wstringstream str;
+-    str << L"D3D11 triangle (" << fps << L" FPS) (" << (m_isHdr ? "HDR" : "SDR") << ")";
++  HRESULT readBack() {
++    Com<ID3D11Texture2D> source, staging;
++    HRESULT hr = m_swapChain->GetBuffer(0, IID_PPV_ARGS(&source));
++    if (FAILED(hr))
++      return hr;
++    D3D11_TEXTURE2D_DESC desc;
++    source->GetDesc(&desc);
++    desc.Usage = D3D11_USAGE_STAGING;
++    desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
++    desc.BindFlags = 0;
++    desc.MiscFlags = 0;
++    hr = m_device->CreateTexture2D(&desc, nullptr, &staging);
++    if (FAILED(hr))
++      return hr;
+@@ -490 +541,7 @@
+-    SetWindowTextW(m_window, str.str().c_str());
++    D3D11_MAPPED_SUBRESOURCE map = {};
++    const auto start = counter();
++    m_context->CopyResource(staging.ptr(), source.ptr());
++    hr = m_context->Map(staging.ptr(), 0, D3D11_MAP_READ, 0, &map);
++    m_readbackTicks = counter() - start;
++    if (FAILED(hr))
++      return hr;
+@@ -492,2 +549,18 @@
+-    m_qpcLastUpdate = now;
+-    m_frameCount = 0;
++    // Ignore row padding. Retain the surface checksum and reject a flat image.
++    uint32_t hash = 2166136261u;
++    const auto* data = static_cast<const uint8_t*>(map.pData);
++    uint32_t first;
++    memcpy(&first, data, sizeof(first));
++    bool varied = false;
++    for (uint32_t y = 0; y < desc.Height; ++y) {
++      const auto* row = data + size_t(y) * map.RowPitch;
++      for (uint32_t x = 0; x < desc.Width; ++x) {
++        uint32_t pixel;
++        memcpy(&pixel, row + sizeof(pixel) * x, sizeof(pixel));
++        varied |= pixel != first;
++        hash = (hash ^ pixel) * 16777619u;
++      }
++    }
++    m_context->Unmap(staging.ptr(), 0);
++    m_readbackHash = hash;
++    return varied ? S_OK : E_FAIL;
+@@ -495,0 +569,20 @@
++  bool writeSamples() const {
++    LARGE_INTEGER frequency = {};
++    if (!QueryPerformanceFrequency(&frequency) || !m_cpuEnd || m_cpuEnd < m_cpuStart)
++      return false;
++    auto* file = std::fopen("frame-samples.csv", "w");
++    if (!file)
++      return false;
++    std::fprintf(file, "# frequency=%lld cpu_100ns=%llu readback_ticks=%lld hash=%08x width=%u height=%u\n",
++      static_cast<long long>(frequency.QuadPart),
++      static_cast<unsigned long long>(m_cpuEnd - m_cpuStart),
++      static_cast<long long>(m_readbackTicks), m_readbackHash, m_windowSizeW, m_windowSizeH);
++    std::fprintf(file, "setup_ticks,draw_ticks,present_ticks,interval_ticks\n");
++    for (const auto& sample : m_samples)
++      std::fprintf(file, "%lld,%lld,%lld,%lld\n", static_cast<long long>(sample.setup),
++        static_cast<long long>(sample.draw), static_cast<long long>(sample.present),
++        static_cast<long long>(sample.interval));
++    const bool written = !std::ferror(file);
++    return std::fclose(file) == 0 && written;
++  }
 +
-@@ -526,0 +545 @@ private:
-+  uint32_t                      m_presentCount = 0;
-@@ -568 +587 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
+@@ -521,2 +614,8 @@
+-  LARGE_INTEGER                 m_qpcLastUpdate = { };
+-  LARGE_INTEGER                 m_qpcFrequency  = { };
++  static constexpr uint32_t warmupFrames = 60;
++  static constexpr uint32_t sampleFrames = 300;
++  struct Sample { int64_t setup, draw, present, interval; };
++  std::array<Sample, sampleFrames> m_samples = {};
++  uint64_t m_cpuStart = 0, m_cpuEnd = 0;
++  int64_t m_previousPresent = 0, m_readbackTicks = 0;
++  uint32_t m_readbackHash = 0;
++  uint32_t m_presentCount = 0;
+@@ -526 +624,0 @@
+-  uint32_t                      m_frameCount = 0;
+@@ -568 +666 @@
 -  return msg.wParam;
 +  return 1;
