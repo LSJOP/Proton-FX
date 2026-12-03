@@ -35,7 +35,8 @@ def main():
                        stdin=checksums, check=True)
     assets = (*signed, sums, signature)
     subprocess.run(["gh", "release", "create", tag, *assets, "--verify-tag", "--latest",
-                    "--title", f"Proton-FX Compatible {tag}", "--generate-notes"], check=True)
+                    "--title", f"Proton-FX Compatible {tag}", "--notes-file", ROOT / f"docs/releases/{tag}.md",
+                    "--generate-notes"], check=True)
     with tempfile.TemporaryDirectory() as temporary:
         for asset in assets:
             destination = Path(temporary) / asset.name

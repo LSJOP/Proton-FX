@@ -1,21 +1,8 @@
 # Runtime evidence and release acceptance
 
-| Scope | Use | Suggested budget |
-| --- | --- | --- |
-| 1 · Quick | Compile the affected component, run the applicable automated checks and exercise the changed function. | 1–5 minutes |
-| 2 · Game | Use official Steam and EAC, reach the bridge, exercise the affected behavior and exit normally. One successful run is the default. Collect about 30–60 seconds of relevant metrics where needed. | 5–15 minutes |
-| 3 · Focused | Investigate suspected long-run memory or Swap growth, major ARM or FEX changes, difficult stalls and inconclusive performance. Match the control when quantifying an effect. | Set by the issue and current host load |
+Apply the smallest check that answers the change. Documentation and comments need relevant static checks, version changes need consistency checks, and packaging changes need only the affected pipeline. For component changes, use targeted probes first. A gameplay change normally needs one successful official Steam and EAC run to the bridge. Verify normal exit when studying exit behavior. Use one matched A/B for performance claims. Set memory and stall capture duration by the behavior under study. Additional testing should answer a reproduced anomaly, inconclusive attribution or other material uncertainty.
 
-Budgets exclude compilation time. Prior Levels 00–06 identify historical evidence. Reuse valid builds, install and rollback checks, and runtime results while the relevant conditions match. Check changed inputs or investigate new failures. Preserve the game's settings and evaluate only the metrics needed for the claim.
-
-| Change | Evaluate |
-| --- | --- |
-| Wine Server view index | Lookup and maintenance cost, server CPU, compatibility |
-| Wine memory | Actual allocations, RSS/PSS, resource release |
-| FEX | Translation cost, game CPU, FPS and frame timing as applicable |
-| DXMT and WineMetal | Graphics correctness, frame timing, GPU memory when affected |
-| ARM components | Loaded architecture, ABI, compatibility and translation cost |
-| Long-run memory | Resident growth, host and Guest Swap, exit behavior |
+Reuse valid matching evidence. Historical Levels 00–06 are evidence indexes.
 
 Confirm the DEV binding and isolation for writes. Use an authenticated serial console or SSH. Before a live Steam run, confirm account authorization, a recovery path and Cloud protection in the signed-in DEV client. Cloud has re-enabled at login in prior runs. Record runtime evidence with the relevant component fingerprints.
 

@@ -1,6 +1,6 @@
 # Proton-FX development
 
-Use dev/core for integration and merge independently verified changes into main. Keep source locks and minimal patches in Git and project environments, builds and private evidence under .local. Keep HD2FXNative separate.
+Use dev/core for integration and merge independently verified changes into main. Keep source locks and minimal patches in Git and project environments, builds and private evidence under .local. Keep HELLDIVERS 2 FX Launcher separate.
 
 ## FX runtime binding
 
@@ -10,9 +10,9 @@ Before Guest writes, use `--verify-running` and check the authenticated Guest bo
 
 ## Development and validation
 
-Choose the smallest verification scope that answers the change. Level 1 checks the affected code, build and function. Budget about 1–5 minutes. Level 2 uses one successful official Steam and EAC launch for changes that affect the game. Reach the bridge, exercise the affected behavior, sample 30–60 seconds when useful and exit normally. Budget about 5–15 minutes. Use matched comparisons when a performance claim needs one. Level 3 covers inconclusive performance, long-run memory and Swap, major architecture or translator changes, and difficult runtime failures. Choose its workload and duration from the problem and the host state.
+Check the current source, Git status and latest Stable before development. Use existing branches and worktrees. Preserve published tags and releases. Reuse matching verified images, components, builds, screenshots, logs and measurements. Keep independent experiments separately archived.
 
-These budgets exclude build time. The three scopes have no required order. Levels 00–06 in historical records identify evidence. Reuse builds and evidence while the relevant input and runtime conditions still match. Recheck after a meaningful change or new anomaly. Keep established TSO, rpmalloc, syscall, rollback and ABI evidence. Continue independent work through local or CI failures. Use an authenticated serial console or SSH as appropriate.
+Choose the smallest check that can answer the change. Check documentation and comments statically, version edits for consistency and build changes through the affected pipeline. Test single components with targeted probes. For gameplay changes, normally use one successful official Steam and EAC run to the bridge. Exercise and verify normal exit when the change affects exit. Use one matched A/B for performance claims. Choose memory and stall observation lengths from the reproduced condition. Add verification when results are anomalous, variable, unattributed or leave a material risk unresolved. Historical Levels 00–06 identify evidence records. Continue independent work through local or CI failures.
 
 Protect production FX, its sessions, preferences, disks and game state, the historical source image and the immutable BASELINE. Before writing to DEV-NATIVE, establish that the authenticated Guest is running on the bound DEV disk and that the affected paths are isolated. Recheck the affected binding when the process, disk, boot or access changes. A disconnected Guest with confirmed isolation can receive components and run experiments.
 
@@ -22,7 +22,7 @@ Record milestone results in PROJECT_STATUS.md, ROADMAP.md and CHANGELOG.md. Dist
 
 ## Upstream-first development
 
-Proton-FX is an ARM64 Windows game compatibility tool for Apple Silicon and FX. Follow the GE-Proton integration model and reuse Valve Proton ARM64, Wine/ARM64EC, FEX, FX Steam Launcher and its official ARM64EC Overlay, DXMT, WineMetal, WMTR, FX Host Executor and Steam Runtime through established interfaces. Use the historical HD2FXNative configuration as compatibility evidence.
+Proton-FX is an ARM64 Windows game compatibility tool for Apple Silicon and FX. Follow the GE-Proton integration model and reuse Valve Proton ARM64, Wine/ARM64EC, FEX, FX Steam Launcher and its official ARM64EC Overlay, DXMT, WineMetal, WMTR, FX Host Executor and Steam Runtime through established interfaces. Use the historical HELLDIVERS 2 FX Launcher configuration as compatibility evidence.
 
 Start from the Steam and EAC verified gameplay route. Migrate one independently replaceable component, or one ABI-coupled set, using upstream-supported ARM64, ARM64EC, ARM64X and x86_64 combinations. Favor measured performance and stability over the proportion of native code. Keep architecture and Wine memory experiments separate. Validate changed gameplay paths with the official launch and restore DEV's proven Steam tool after each experiment. Keep the stock tool intact.
 
@@ -33,4 +33,4 @@ Adopt existing upstream implementations and fixes, official build scripts and to
 Use the root `VERSION` for shared Proton-FX SemVer. Keep the Steam tool IDs and Prefix paths stable as display names change. Tag verified milestones, and record upstream identities separately. The patched Compatible route is the research candidate. Keep original Proton-JE as the stable rollback.
 
 
-FX Steam Launcher owns VM and Metal host services. Proton-FX owns the Steam tool and its Wine, wineserver, FEX, DX11, DXMT and WineMetal components, title profiles, component locks and upgrade checks. The 绝地潜兵2FX启动器 owns deployment, tool selection and observable status. Keep the launcher out of Proton-FX title argument and DLL configuration. Confirm runtime results with loaded modules, and preserve the original Steam tool mapping before switching in DEV.
+FX Steam Launcher owns VM and Metal host services. Proton-FX owns the Steam tool and its Wine, wineserver, FEX, DX11, DXMT and WineMetal components, title profiles, component locks and upgrade checks. The 绝地潜兵2 FX启动器 owns deployment, tool selection and observable status. Keep the launcher out of Proton-FX title argument and DLL configuration. Confirm runtime results with loaded modules, and preserve the original Steam tool mapping before switching in DEV.

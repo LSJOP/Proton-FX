@@ -23,6 +23,7 @@ jobs:
       - name: Verify and package the Stable tag
         env:
           GH_TOKEN: ${{ github.token }}
+          PROTONFX_STABLE_WINE_RUN: ${{ vars.COMPATIBLE_STABLE_WINE_RUN }}
         run: bash scripts/package_stable.sh
       - name: Sign and publish Stable
         env:
