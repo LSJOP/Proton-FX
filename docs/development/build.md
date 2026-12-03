@@ -31,11 +31,15 @@ The original [macOS 26 PE run](https://github.com/LSJOP/Proton-FX/actions/runs/4
 
 ## CI and artifact reuse
 
-Static checks run on the maintained branches and pull requests. Component or probe source changes on `dev/core` trigger the corresponding workflow. For CI recipe changes or a new upstream control input, dispatch the affected workflow once. Merges into `main` run static checks. Workflow concurrency cancels superseded work on the same ref.
+Static checks run on the maintained branches and pull requests. Component or probe source changes on `dev/core` trigger the corresponding workflow. For CI recipe changes or a new upstream control input, dispatch the affected workflow once. Merges into `main` run static checks. Workflow concurrency cancels superseded work on the same ref. Reuse the retained build for identical source, component locks and toolchain. Preserve the check on a different proposed merge result.
 
 Wine Unix, Wine Server and x86-64 PE builds use the pinned Steam Runtime SDK on Linux x86-64. FEX and WineMetal use Linux ARM64. The official Native DXMT ARM64EC and ARM64X PE recipe uses Apple Silicon macOS. FEX dispatch experiments share compiler cache entries when the compiler and inputs match. Native PE caches Homebrew downloads. The Wine runtime probes cache the pinned JE archive and accept existing server, VProt and XInput run IDs. Component builds retain artifacts for 30 days and the runtime probe evidence for 14 days.
 
 Use macOS for representative FX, Steam and Metal runtime measurements. Use the [validation scopes](../testing/acceptance.md) to select the required evidence and reuse results for unchanged inputs.
+
+### CI review · 2026-12-04
+
+Checks succeeded on both `dev/core` and `main` for the identical `75c49e4` source. The workflow also runs the same unit-test discovery for docs-only pushes and on `v*` tags, alongside the separate Stable tag job. Review path scoping and exact-SHA reuse while preserving required checks and signed-release verification. A change anywhere in `manifests/upstreams.json` triggers both Native DXMT jobs, and the shared FEX syscall base patch triggers both dependent labs. Review component-input detection before dropping any build. Stable already packages the retained, checksum-locked Wine input.
 
 ## Compatible and project versions
 
@@ -74,4 +78,4 @@ For TSO, run [probe_guest_tso.py](../../scripts/probe_guest_tso.py) as native Py
 
 Component workflows build and run in-job probes on standard hosted runners. The experimental binary upload steps require a private repository. Public logs retain the check result. A multi-artifact probe that needs historical experiment binaries uses the SHA-256 archived inputs and requires a separate publication decision before running from public artifacts.
 
-For a new Stable version, stage a checksum-locked Wine input on the unpublished release draft and push the matching immutable tag from main. The tag job reuses the Wine input and assembles the corresponding source, signs the checksums, uploads the five release assets and removes the temporary draft input before publication. The workflow verifies the published files via anonymous URLs. The release signer secret is scoped to the tag-only environment.
+For a new Stable version, stage a checksum-locked Wine input on the unpublished release draft and push the matching immutable tag from main. The tag job reuses the Wine input and assembles the corresponding source, signs the checksums, uploads the five release assets and removes the temporary draft input before publication. The workflow verifies the published files via anonymous URLs. The release signer secret is scoped to the tag-only environment. Preserve existing publication authorization, signing and anonymous verification. Use the [acceptance guide](../testing/acceptance.md) to decide whether a runtime or upgrade check is needed for the affected release path.

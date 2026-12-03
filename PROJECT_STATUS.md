@@ -1,8 +1,10 @@
 # Project status
 
-## Public release preparation · 2026-12-03
+## v0.3.1 Stable · 2026-12-03
 
-The v0.3.1 candidate retains the v0.3.0 Wine, RF and renderer fingerprints. It adds an ordinary Guest mapping entry point and a tag-driven Stable workflow with a signed asset manifest and corresponding Wine sources. Historical experiment outputs and logs were archived privately with provenance and SHA-256 before clearing the remote copies. The ZIP archive inventory records the originating workflow, commit, Run ID and SHA-256. The repository is public, and [v0.3.1 Stable](https://github.com/LSJOP/Proton-FX/releases/tag/v0.3.1) was published by the [tag workflow](https://github.com/LSJOP/Proton-FX/actions/runs/47126678730). Anonymous downloads and Ed25519/SHA-256 verification passed. Bound offline DEV installed the downloaded public package with the ordinary Guest interface, verified 53 component entries, and rolled back to v0.3.0. The original JE mapping was present before and after.
+Release source `5beab8e`. Start with this entry and the [current handoff](docs/handoff/README.md#v031-stable) when resuming.
+
+Stable v0.3.1 retains the v0.3.0 Wine, RF and renderer fingerprints. It adds an ordinary Guest mapping entry point and a tag-driven Stable workflow with a signed asset manifest and corresponding Wine sources. Historical experiment outputs and logs were archived privately with provenance and SHA-256 before clearing the remote copies. The ZIP archive inventory records the originating workflow, commit, Run ID and SHA-256. The repository is public, and [v0.3.1 Stable](https://github.com/LSJOP/Proton-FX/releases/tag/v0.3.1) was published by the [tag workflow](https://github.com/LSJOP/Proton-FX/actions/runs/47126678730). Anonymous downloads and Ed25519/SHA-256 verification passed. Bound offline DEV installed the downloaded public package with the ordinary Guest interface, verified 53 component entries, and rolled back to v0.3.0. The original JE mapping was present before and after.
 
 
 The internal [project version](VERSION) starts from the verified Wine thread reclamation build. Reclamation is implemented and passed official HELLDIVERS 2 validation. Compatible is the candidate for continued research. Original Proton-JE 11.0-20261014-3 remains the stable rollback. Native graphics are verified separately and Native gameplay remains experimental.
