@@ -1,0 +1,95 @@
+--- a/wmtr/src/wmtr_client.c
++++ b/wmtr/src/wmtr_client.c
+@@ -300,9 +300,14 @@
+ }
+
+ static void
+-b_begin(const void *params, uint32_t size) {
++b_reset(uint32_t size) {
+   B.len = 0; B.n_reloc = 0; B.n_out = 0; B.n_stage = 0; B.force_sync = 0; B.error = 0;
+   B.params_size = size;
++}
++
++static void
++b_begin(const void *params, uint32_t size) {
++  b_reset(size);
+   uint32_t o = b_grow(size ? size : 8);
+   memset(B.buf + o, 0, WMTR_ALIGN8(size ? size : 8));
+   if (size) memcpy(B.buf + o, params, size);
+@@ -402,7 +407,15 @@
+ }
+
+ static NTSTATUS
++send_payload(uint16_t call, uint16_t extra_flags, void *params, uint32_t params_size, int direct);
++
++static NTSTATUS
+ send_built_flags(uint16_t call, uint16_t extra_flags, void *params, uint32_t params_size) {
++  return send_payload(call, extra_flags, params, params_size, 0);
++}
++
++static NTSTATUS
++send_payload(uint16_t call, uint16_t extra_flags, void *params, uint32_t params_size, int direct) {
+   int sync = 0;
+   if (B.error) { LOG(0, "call %u: request too complex\n", call); return STATUS_UNSUCCESSFUL; }
+   sync |= B.force_sync;
+@@ -442,9 +455,15 @@
+   }
+   uint8_t *dst = ring_data + pos;
+   memcpy(dst, &hdr, sizeof hdr);
+-  memcpy(dst + sizeof hdr, B.relocs, 4u * B.n_reloc);
+-  memcpy(dst + sizeof hdr + 4u * B.n_reloc, B.outs, sizeof(struct wmtr_out) * B.n_out);
+-  memcpy(dst + poff, B.buf, B.len);
++  if (direct) {
++    /* Flat calls have no fixups. Publish only after copying and padding the wire image. */
++    if (params_size) memcpy(dst + poff, params, params_size);
++    if (B.len > params_size) memset(dst + poff + params_size, 0, B.len - params_size);
++  } else {
++    if (B.n_reloc) memcpy(dst + sizeof hdr, B.relocs, 4u * B.n_reloc);
++    if (B.n_out) memcpy(dst + sizeof hdr + 4u * B.n_reloc, B.outs, sizeof(struct wmtr_out) * B.n_out);
++    memcpy(dst + poff, B.buf, B.len);
++  }
+   __atomic_store_n(&R->head, head + total, __ATOMIC_RELEASE);
+   __atomic_thread_fence(__ATOMIC_SEQ_CST);
+   if (wmtr_claim_kick(&R->host_idle)) T->kick(T);
+@@ -461,13 +480,21 @@
+   NTSTATUS st = (NTSTATUS)s->status;
+   /* copy back: params, restoring the caller's pointer fields, then outputs in order */
+   if (params && params_size) {
+-    uint8_t saved[1024];
+-    uint32_t n = params_size < sizeof saved ? params_size : sizeof saved;
+-    /* Scalar replies have no caller pointers to preserve. */
+-    if (B.n_reloc) memcpy(saved, params, n);
+-    memcpy(params, (const void *)s->data, params_size);
+-    for (int i = 0; i < B.n_reloc; i++)
+-      if (B.relocs[i] + 8 <= n) memcpy((uint8_t *)params + B.relocs[i], saved + B.relocs[i], 8);
++    if (B.n_reloc == 1 && params_size >= 8 && B.relocs[0] <= params_size - 8) {
++      /* Leave the caller pointer in place, including when it is first or last. */
++      uint32_t off = B.relocs[0], end = off + 8;
++      if (off) memcpy(params, (const void *)s->data, off);
++      if (end < params_size)
++        memcpy((uint8_t *)params + end, (const void *)(s->data + end), params_size - end);
++    } else {
++      uint8_t saved[1024];
++      uint32_t n = params_size < sizeof saved ? params_size : sizeof saved;
++      /* Scalar replies have no caller pointers to preserve. */
++      if (B.n_reloc) memcpy(saved, params, n);
++      memcpy(params, (const void *)s->data, params_size);
++      for (int i = 0; i < B.n_reloc; i++)
++        if (B.relocs[i] + 8 <= n) memcpy((uint8_t *)params + B.relocs[i], saved + B.relocs[i], 8);
++    }
+   }
+   uint32_t o = WMTR_ALIGN8(params_size);
+   for (int i = 0; i < B.n_out; i++) {
+@@ -923,7 +950,11 @@
+   case 144: { struct unixcall_mtldevice_newlibrarywithsource *p = params; b_begin(p, size); b_in(OFF(struct unixcall_mtldevice_newlibrarywithsource, source), p->source.ptr, p->length); break; }
+   case 109: return listener_run(((struct unixcall_generic_obj_noret *)params)->handle);
+   case 121: case 122: case 123: case 124: return STATUS_NOT_SUPPORTED; /* mach ports do not cross the VM */
+-  default: b_begin(params, size); break;
++  default:
++    b_reset(size);
++    B.len = WMTR_ALIGN8(size ? size : 8);
++    B.force_sync = sync;
++    return send_payload(call, 0, params, size, 1);
+   }
+   return send_built(call, sync, params, size);
+ }

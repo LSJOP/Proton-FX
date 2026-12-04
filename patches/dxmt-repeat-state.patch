@@ -1,0 +1,34 @@
+--- a/src/d3d11/d3d11_context_impl.cpp
++++ b/src/d3d11/d3d11_context_impl.cpp
+@@ -1968,11 +1968,10 @@
+   IASetInputLayout(ID3D11InputLayout *pInputLayout) override {
+     std::lock_guard<mutex_t> lock(mutex);
+
+-    if (auto expected = com_cast<IMTLD3D11InputLayout>(pInputLayout)) {
+-      state_.InputAssembler.InputLayout = std::move(expected);
+-    } else {
+-      state_.InputAssembler.InputLayout = nullptr;
+-    }
++    auto expected = com_cast<IMTLD3D11InputLayout>(pInputLayout);
++    if (state_.InputAssembler.InputLayout == expected.ptr())
++      return;
++    state_.InputAssembler.InputLayout = std::move(expected);
+     InvalidateRenderPipeline();
+   }
+   void
+@@ -3075,11 +3074,10 @@
+   OMSetDepthStencilState(ID3D11DepthStencilState *pDepthStencilState, UINT StencilRef) override {
+     std::lock_guard<mutex_t> lock(mutex);
+
+-    if (auto expected = com_cast<IMTLD3D11DepthStencilState>(pDepthStencilState)) {
+-      state_.OutputMerger.DepthStencilState = expected.ptr();
+-    } else {
+-      state_.OutputMerger.DepthStencilState = nullptr;
+-    }
++    auto expected = com_cast<IMTLD3D11DepthStencilState>(pDepthStencilState);
++    if (state_.OutputMerger.DepthStencilState == expected.ptr() && state_.OutputMerger.StencilRef == StencilRef)
++      return;
++    state_.OutputMerger.DepthStencilState = expected.ptr();
+     state_.OutputMerger.StencilRef = StencilRef;
+     dirty_state.set(DirtyState::DepthStencilState);
+   }
