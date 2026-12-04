@@ -1,5 +1,9 @@
 # Project status
 
+## FXFG host development · 2026-12-05
+
+`dev/fxfg` adds a private FX 1.9.17 WMTR executor build, a MetalFX frame interpolator and a runtime status interface. The M4 Pro produced a verified intermediate image in a 1920×1080 GPU fixture. Bound offline DEV verified the executor and runtime switch across a D3D11 probe with 360 successful Presents. The normal DEV branch and Stable remain independent. Game swapchain input binding and dual presentation are pending. See the [FXFG handoff](docs/handoff/fxfg.md).
+
 ## v0.3.3 integration · 2026-12-04
 
 The DEV candidate combines the DXMT terminal-status payload, the WMTR scalar-reply Unix client, and the corrected RF build from `3f72021`. It retains Stable v0.3.2's Wine ELF `bfa778ffa5ff…`. The private assembly under `.local/artifacts/v033-renderer-candidate/combined` passed all 53 component checks. The candidate RF is `25cadf08…` (source tree `e60c8150…`), and the x86-64 WMTR Unix library is `958e4609…`. The WMTR CI job validated the same patch. The local Clang cross-build was checked separately for its required exports and glibc ABI. [RF regression CI](https://github.com/LSJOP/Proton-FX/actions/runs/47296426115) · [WMTR CI](https://github.com/LSJOP/Proton-FX/actions/runs/47236294261)

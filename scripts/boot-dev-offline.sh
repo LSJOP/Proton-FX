@@ -108,6 +108,20 @@ if pgrep -x steamac-vm >/dev/null || pgrep -x gvproxy >/dev/null; then
     exit 1
 fi
 umask 077
+unset PROTON_FX_FXFG_CONTROL PROTON_FX_FXFG_VENDOR
+if [[ ${PROTON_FX_DEV_FXFG:-0} == 1 ]]; then
+    fxfg="$root/.local/artifacts/fxfg"
+    test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = 1.9.17
+    codesign --verify --strict "$wmtr"
+    test "$(shasum -a 256 < "$wmtr" | awk '{print $1}')" = "$(cat "$fxfg/vendor.sha256")"
+    (cd "$fxfg" && shasum -a 256 -c SHA256SUMS)
+    codesign --verify --strict "$fxfg/libwmtr_host.dylib"
+    export PROTON_FX_FXFG_VENDOR="$wmtr"
+    export PROTON_FX_FXFG_CONTROL="$root/.local/config/fxfg"
+    mkdir -p -m 700 "$PROTON_FX_FXFG_CONTROL"
+    test "$PROTON_FX_FXFG_CONTROL" = "$(cd "$PROTON_FX_FXFG_CONTROL" && pwd -P)"
+    wmtr="$fxfg/libwmtr_host.dylib"
+fi
 fx_home="$root/.local/config/fx-home"
 logs="$root/.local/logs"
 tmp="$root/.local/cache/tmp"

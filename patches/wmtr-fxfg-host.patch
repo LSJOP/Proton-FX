@@ -1,0 +1,74 @@
+diff --git a/wmtr/src/wmtr_host.m b/wmtr/src/wmtr_host.m
+--- a/wmtr/src/wmtr_host.m
++++ b/wmtr/src/wmtr_host.m
+@@ -28,7 +28,13 @@
+
+ typedef int NTSTATUS;
+ typedef NTSTATUS (*impl_fn)(void *);
++#ifdef FXFG_HOST
++#include "FXFGControl.h"
++extern const void *const *fxfg_vendor_table(void);
++_Static_assert(WMTR_NCALLS == 147, "FXFG vendor table size");
++#else
+ extern const void *wmtr_impl_funcs[];
++#endif
+
+ #define STATUS_SUCCESS 0
+ #define STATUS_UNSUCCESSFUL ((NTSTATUS)0xC0000001)
+@@ -127,6 +133,9 @@
+ /* open_encoder: an encoder (calls 30/31/32/129) whose endEncoding (33) has not run yet */
+ struct object_entry { uint64_t value; uint32_t refs, pool_refs; uint8_t plain, open_encoder; };
+ struct wmtr_host {
++#ifdef FXFG_HOST
++  const void *const *fxfg_impl;
++#endif
+   struct wmtr_ring *ring;
+   uint8_t *data;
+   struct wmtr_slot *slots;
+@@ -954,6 +963,9 @@
+   default:
+     break;
+   }
++#ifdef FXFG_HOST
++  const void *const *wmtr_impl_funcs = h->fxfg_impl;
++#endif
+   impl_fn f = (impl_fn)wmtr_impl_funcs[call];
+   if (!f) return STATUS_UNSUCCESSFUL;
+   if (__builtin_expect(cs_state == 1, 0)) { /* render-pass profile (rows 220-239) */
+@@ -970,8 +982,14 @@
+     stream_capture_present(cb, (id)((struct unixcall_generic_obj_obj_noret *)params)->arg);
+     double duration = call == 48 ? ((struct unixcall_generic_obj_obj_double_noret *)params)->arg1 : 0;
+     trace_drawable_present((id)((struct unixcall_generic_obj_obj_noret *)params)->arg, duration);
++#ifdef FXFG_HOST
++    fxfg_observe_present((id)((struct unixcall_generic_obj_obj_noret *)params)->arg);
++#endif
+   }
+   NTSTATUS st = f(params);
++#ifdef FXFG_HOST
++  if (st == STATUS_SUCCESS && call == 58) fxfg_observe_temporal_scale();
++#endif
+   if (st == STATUS_SUCCESS && call == 67 && !((struct unixcall_generic_obj_obj_ret *)params)->ret &&
+       atomic_load_explicit(&h->missing_drawable_logs, memory_order_relaxed) < 4 &&
+       atomic_fetch_add_explicit(&h->missing_drawable_logs, 1, memory_order_relaxed) < 4) {
+@@ -1309,6 +1327,11 @@
+     LOG(0, "ring magic/version mismatch (%x/%u)\n", R->magic, R->version);
+     return NULL;
+   }
++#ifdef FXFG_HOST
++  const void *const *fxfg_impl = fxfg_vendor_table();
++  if (!fxfg_impl) return NULL;
++  fxfg_control_start();
++#endif
+   static pthread_once_t fault_once = PTHREAD_ONCE_INIT;
+   pthread_once(&fault_once, fault_install);
+   struct wmtr_host *h = calloc(1, sizeof *h);
+@@ -1316,6 +1339,9 @@
+   h->data = (uint8_t *)ring + WMTR_RING_DATA_OFFSET;
+   h->slots = (struct wmtr_slot *)((uint8_t *)ring + WMTR_SLOTS_OFFSET);
+   h->ops = ops; h->ctx = ctx;
++#ifdef FXFG_HOST
++  h->fxfg_impl = fxfg_impl;
++#endif
+   h->handles = calloc(WMTR_HANDLE_SLOTS, sizeof *h->handles);
+   h->object_capacity = WMTR_HANDLE_SLOTS;
+   h->objects = calloc(h->object_capacity, sizeof *h->objects);

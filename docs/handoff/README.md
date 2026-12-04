@@ -1,5 +1,7 @@
 # Handoff
 
+- [FXFG host development](fxfg.md) covers the separate `dev/fxfg` MetalFX branch, evidence and launcher contract.
+
 ## v0.3.3 integration
 
 - Start from the [current integration record](../../PROJECT_STATUS.md#v033-integration--2026-12-04). The checked private DEV assembly is `.local/artifacts/v033-renderer-candidate/combined`. It uses the corrected RF from `.local/artifacts/rf-vex-fixed-payload`. The [candidate stager](../../scripts/stage_compatible_candidate.py) verifies the base tool, renderer checksums and RF patch provenance before promoting a private staged copy.

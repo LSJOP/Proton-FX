@@ -1,7 +1,7 @@
 name: Static checks and Compatible packaging
 on:
   push:
-    branches: [dev/core, main]
+    branches: [dev/core, dev/fxfg, main]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -39,6 +39,24 @@ jobs:
             fi
           fi
           python3 -m unittest discover -s tests
+  fxfg-host:
+    if: github.ref == 'refs/heads/dev/fxfg'
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .local/build/fxfg-source-*/work/cache/dxmt
+          key: fxfg-fx1917-dxmt-source-v1
+      - name: Build the development host and link the MetalFX GPU fixture
+        run: |
+          bash scripts/build_fxfg_host.sh --check
+          xcrun clang -fobjc-arc -Wall -Wextra -Werror -mmacosx-version-min=26.0 \
+            -framework Foundation -framework Metal -framework MetalFX \
+            fxfg/FXFGInterpolator.m tests/fxfg_gpu.m -o "${RUNNER_TEMP}/fxfg_gpu"
   package:
     if: github.event.repository.private && inputs.package
     needs: check

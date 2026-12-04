@@ -1,0 +1,115 @@
+#import "FXFGControl.h"
+#import <Foundation/Foundation.h>
+#import <MetalFX/MetalFX.h>
+#include <fcntl.h>
+#include <stdatomic.h>
+#include <sys/stat.h>
+#include <unistd.h>
+
+// Odd epochs are enabled. A late drawable callback cannot count in a subsequent enabled session.
+static atomic_uint_fast64_t requestEpoch;
+static atomic_uint_fast64_t sourceSubmissions, realPresented, temporalCalls;
+
+void fxfg_observe_temporal_scale(void) {
+    if (atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1)
+        atomic_fetch_add_explicit(&temporalCalls, 1, memory_order_relaxed);
+}
+
+void fxfg_observe_present(id<CAMetalDrawable> drawable) {
+    uint64_t epoch = atomic_load_explicit(&requestEpoch, memory_order_relaxed);
+    if (!(epoch & 1)) return;
+    atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
+    [drawable addPresentedHandler:^(id<MTLDrawable> presented) {
+        if (presented.presentedTime > 0 && atomic_load_explicit(&requestEpoch, memory_order_relaxed) == epoch)
+            atomic_fetch_add_explicit(&realPresented, 1, memory_order_relaxed);
+    }];
+}
+
+static BOOL enabled(NSString *path) {
+    // Requests are published by atomic rename in the private control directory.
+    int fd = open(path.fileSystemRepresentation, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return NO;
+    struct stat info;
+    char mode[3];
+    BOOL want = fstat(fd, &info) == 0 && S_ISREG(info.st_mode) && info.st_uid == getuid() &&
+                read(fd, mode, sizeof mode) == 2 && mode[0] == '1' && mode[1] == '\n';
+    close(fd);
+    return want;
+}
+
+void fxfg_control_start(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        const char *path = getenv("PROTON_FX_FXFG_CONTROL");
+        struct stat info;
+        if (!path || path[0] != '/' || lstat(path, &info) || !S_ISDIR(info.st_mode) ||
+            info.st_uid != getuid() || (info.st_mode & 077)) return;
+
+        NSString *root = [[NSFileManager defaultManager] stringWithFileSystemRepresentation:path length:strlen(path)];
+        NSString *requestPath = [root stringByAppendingPathComponent:@"enabled"];
+        NSString *statusPath = [root stringByAppendingPathComponent:@"status.json"];
+        BOOL supported = NO;
+        if (@available(macOS 26.0, *)) {
+            id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+            supported = device && [MTLFXFrameInterpolatorDescriptor supportsDevice:device];
+        }
+
+        static dispatch_source_t timer;
+        timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
+                                       dispatch_queue_create("Proton-FX.FXFG.control", DISPATCH_QUEUE_SERIAL));
+        dispatch_source_set_timer(timer, DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC, 20 * NSEC_PER_MSEC);
+        __block CFTimeInterval start = CACurrentMediaTime();
+        __block uint64_t lastSource = 0, lastReal = 0, lastTemporal = 0;
+        __block uint64_t recentSource = 0, recentReal = 0, recentTemporal = 0;
+        __block double elapsed = 0;
+        dispatch_source_set_event_handler(timer, ^{
+            @autoreleasepool {
+                BOOL want = enabled(requestPath);
+                uint64_t epoch = atomic_load_explicit(&requestEpoch, memory_order_relaxed);
+                BOOL wasEnabled = epoch & 1;
+                if (wasEnabled != (want && supported))
+                    atomic_store_explicit(&requestEpoch, epoch + 1, memory_order_relaxed);
+                CFTimeInterval now = CACurrentMediaTime();
+                uint64_t source = atomic_load_explicit(&sourceSubmissions, memory_order_relaxed);
+                uint64_t real = atomic_load_explicit(&realPresented, memory_order_relaxed);
+                uint64_t temporal = atomic_load_explicit(&temporalCalls, memory_order_relaxed);
+                if (!want || !wasEnabled) {
+                    start = now;
+                    lastSource = source;
+                    lastReal = real;
+                    lastTemporal = temporal;
+                    elapsed = 0;
+                    recentSource = recentReal = recentTemporal = 0;
+                } else if (now - start >= 1) {
+                    elapsed = now - start;
+                    recentSource = source - lastSource;
+                    recentReal = real - lastReal;
+                    recentTemporal = temporal - lastTemporal;
+                    start = now;
+                    lastSource = source;
+                    lastReal = real;
+                    lastTemporal = temporal;
+                }
+
+                NSString *state = @"disabled";
+                if (want) {
+                    if (!supported) state = @"unsupported";
+                    else if (!recentSource) state = @"waiting_for_present";
+                    else if (!recentTemporal) state = @"missing_temporal_inputs";
+                    else state = @"missing_frame_binding";
+                }
+                NSDictionary *status = @{
+                    @"schema": @1, @"worker_pid": @(getpid()), @"updated_at": @([NSDate date].timeIntervalSince1970),
+                    @"requested": @(want), @"supported": @(supported), @"active": @NO, @"state": state,
+                    @"wmtr_present_requests_per_second": elapsed > 0 ? @(recentSource / elapsed) : NSNull.null,
+                    @"real_presented_fps": elapsed > 0 ? @(recentReal / elapsed) : NSNull.null,
+                    @"final_presented_fps": elapsed > 0 ? @(recentReal / elapsed) : NSNull.null,
+                    @"generated_presentations": @0, @"temporal_scale_calls_in_sample": @(recentTemporal)
+                };
+                NSData *json = [NSJSONSerialization dataWithJSONObject:status options:NSJSONWritingSortedKeys error:nil];
+                [json writeToFile:statusPath options:NSDataWritingAtomic error:nil];
+            }
+        });
+        dispatch_activate(timer);
+    });
+}
