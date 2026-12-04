@@ -1,0 +1,104 @@
+--- a/wmtr/src/wmtr_client.c
++++ b/wmtr/src/wmtr_client.c
+@@ -405,17 +405,19 @@
+   if (sync) B.force_sync = 1;
+   return send_built_flags(call, 0, params, params_size);
+ }
++
++enum payload_kind { BUILT, FLAT, SMALL_UPLOAD };
+
+ static NTSTATUS
+-send_payload(uint16_t call, uint16_t extra_flags, void *params, uint32_t params_size, int direct);
++send_payload(uint16_t call, uint16_t extra_flags, void *params, uint32_t params_size, enum payload_kind kind);
+
+ static NTSTATUS
+ send_built_flags(uint16_t call, uint16_t extra_flags, void *params, uint32_t params_size) {
+-  return send_payload(call, extra_flags, params, params_size, 0);
++  return send_payload(call, extra_flags, params, params_size, BUILT);
+ }
+
+ static NTSTATUS
+-send_payload(uint16_t call, uint16_t extra_flags, void *params, uint32_t params_size, int direct) {
++send_payload(uint16_t call, uint16_t extra_flags, void *params, uint32_t params_size, enum payload_kind kind) {
+   int sync = 0;
+   if (B.error) { LOG(0, "call %u: request too complex\n", call); return STATUS_UNSUCCESSFUL; }
+   sync |= B.force_sync;
+@@ -425,7 +427,7 @@
+   hdr.h.flags = (sync ? WMTR_F_SYNC : 0) | extra_flags;
+   hdr.h.slot = slot;
+   hdr.h.params_size = params_size;
+-  hdr.n_reloc = (uint16_t)B.n_reloc;
++  hdr.n_reloc = kind == SMALL_UPLOAD ? 1 : (uint16_t)B.n_reloc;
+   hdr.n_out = (uint16_t)B.n_out;
+   hdr.payload_size = B.len;
+   uint32_t poff = wmtr_req_payload_offset(&hdr);
+@@ -455,7 +457,22 @@
+   }
+   uint8_t *dst = ring_data + pos;
+   memcpy(dst, &hdr, sizeof hdr);
+-  if (direct) {
++  if (kind == SMALL_UPLOAD) {
++    /* Exactly the b_in wire layout, with no intermediate payload copy.
++     * Never publish a caller pointer or leave stale bytes in alignment gaps. */
++    const struct unixcall_mtlbuffer_updatecontents *p = params;
++    const uint32_t field = offsetof(struct unixcall_mtlbuffer_updatecontents, data);
++    const uint32_t extra = WMTR_ALIGN8(params_size);
++    const uint64_t ref = WMTR_REF_EXTRA | extra;
++    memcpy(dst + sizeof hdr, &field, sizeof field);
++    memset(dst + sizeof hdr + sizeof field, 0, poff - sizeof hdr - sizeof field);
++    memcpy(dst + poff, p, field);
++    memcpy(dst + poff + field, &ref, sizeof ref);
++    memcpy(dst + poff + field + sizeof ref, (const uint8_t *)p + field + sizeof ref,
++           params_size - field - sizeof ref);
++    memcpy(dst + poff + extra, p->data.ptr, p->length);
++    memset(dst + poff + extra + p->length, 0, B.len - extra - p->length);
++  } else if (kind == FLAT) {
+     /* Flat calls have no fixups. Publish only after copying and padding the wire image. */
+     if (params_size) memcpy(dst + poff, params, params_size);
+     if (B.len > params_size) memset(dst + poff + params_size, 0, B.len - params_size);
+@@ -651,7 +668,6 @@
+     memcpy(B.buf + o, c, sz);
+     b_reloc(link, WMTR_REF_EXTRA | o);
+     link = o + OFF(struct wmtcmd_base, next);
+-    uint64_t z = 0; memcpy(B.buf + link, &z, 8);
+     if (kind == 1 && c->type == WMTComputeCommandSetBytes) {
+       const struct wmtcmd_compute_setbytes *b = (const void *)c;
+       b_in(o + OFF(struct wmtcmd_compute_setbytes, bytes), b->bytes.ptr, b->length);
+@@ -668,6 +684,8 @@
+            (uint64_t)b->rect_count * sizeof(struct WMTScissorRect));
+     }
+   }
++  /* Each non-tail link is overwritten by the following relocation. */
++  memset(B.buf + link, 0, 8);
+ }
+
+ /* SM50 compile-argument linked list (airconv_public.h) */
+@@ -918,7 +936,18 @@
+   case 99: b_begin(params, size); b_out(OFF(struct unixcall_query_display_setting, hdr_metadata), ((struct unixcall_query_display_setting *)params)->hdr_metadata.ptr, sizeof(struct WMTHDRMetadata), 0); break;
+   case 100: b_begin(params, size); b_in(OFF(struct unixcall_update_display_setting, hdr_metadata), ((struct unixcall_update_display_setting *)params)->hdr_metadata.ptr, sizeof(struct WMTHDRMetadata)); break;
+   case 101: b_begin(params, size); b_out(OFF(struct unixcall_query_display_setting_for_layer, hdr_metadata), ((struct unixcall_query_display_setting_for_layer *)params)->hdr_metadata.ptr, sizeof(struct WMTHDRMetadata), 0); break;
+-  case 107: { struct unixcall_mtlbuffer_updatecontents *p = params; b_begin(p, size); b_in(OFF(struct unixcall_mtlbuffer_updatecontents, data), p->data.ptr, p->length); break; }
++  case 107: {
++    struct unixcall_mtlbuffer_updatecontents *p = params;
++    /* Bound work under ring_lock. Keep synchronous, empty and arena transfers on b_in. */
++    if (!sync && p->data.ptr && p->length && p->length <= 4096 && size == sizeof *p) {
++      b_reset(size);
++      B.len = WMTR_ALIGN8(size) + WMTR_ALIGN8((uint32_t)p->length);
++      return send_payload(call, 0, params, size, SMALL_UPLOAD);
++    }
++    b_begin(p, size);
++    b_in(OFF(struct unixcall_mtlbuffer_updatecontents, data), p->data.ptr, p->length);
++    break;
++  }
+   case 112: { struct unixcall_mtldevice_newbinaryarchive *p = params; b_begin(p, size); b_cstr(OFF(struct unixcall_mtldevice_newbinaryarchive, url), p->url.ptr); break; }
+   case 113: { struct unixcall_mtlbinaryarchive_serialize *p = params; b_begin(p, size); b_cstr(OFF(struct unixcall_mtlbinaryarchive_serialize, url), p->url.ptr); break; }
+   case 114: { /* DispatchData_alloc_init(native_ptr, length): copy guest bytes unless it is host bitcode */
+@@ -954,7 +983,7 @@
+     b_reset(size);
+     B.len = WMTR_ALIGN8(size ? size : 8);
+     B.force_sync = sync;
+-    return send_payload(call, 0, params, size, 1);
++    return send_payload(call, 0, params, size, FLAT);
+   }
+   return send_built(call, sync, params, size);
+ }

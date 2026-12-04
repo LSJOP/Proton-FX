@@ -6,7 +6,7 @@ on:
         description: WineMetal client build
         type: choice
         default: native
-        options: [native, compatible-scalar-reply]
+        options: [native, compatible-scalar-reply, inline-upload]
   push:
     branches: [dev/core]
     paths:
@@ -77,3 +77,36 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
+  inline-upload:
+    if: github.event_name == 'workflow_dispatch' && inputs.variant == 'inline-upload'
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check both Linux loaders with the FX TLS dialect
+        run: |
+          set -euo pipefail
+          pin=$(jq -er '.components[] | select(.name == "FX Steam Launcher").commit' manifests/upstreams.json)
+          src=.local/build/upload-client
+          git init -q "$src"
+          git -C "$src" fetch --no-tags --depth=1 https://github.com/fxgl/steamac.git "$pin"
+          git -C "$src" checkout --detach "$pin"
+          test "$(git -C "$src" rev-parse HEAD)" = "$pin"
+          for patch in scalar-reply-copy flat-ring inline-upload; do
+            git -C "$src" apply "$PWD/patches/wmtr-$patch.patch"
+          done
+          bash "$src/host/dxmt/build.sh" fetch
+          make -C "$src/wmtr" test-linux
+          lib="$src/wmtr/build/$(uname -m)-linux/winemetal.so"
+          readelf -Wr "$lib" > relocations
+          if grep TLSDESC relocations; then exit 1; fi
+          nm -D --defined-only "$lib" > exports
+          grep -w __wine_unix_call_funcs exports
+          grep -w wmtr_debug_ping exports
+          sha256sum "$lib" "$src/wmtr/src/wmtr_client.c"
