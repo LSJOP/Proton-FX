@@ -5,6 +5,17 @@ _start:
     lea right(%rip), %rsi
     lea result(%rip), %rdx
 
+    # Legacy SSE must preserve both upper qwords even on an identity.
+    vmovups (%rdi), %ymm0
+    shufps $0xe4, %xmm0, %xmm0
+    vmovups %ymm0, (%rdx)
+    mov 16(%rdx), %rax
+    cmp 16(%rdi), %rax
+    jne fail
+    mov 24(%rdx), %rax
+    cmp 24(%rdi), %rax
+    jne fail
+
     call identity_256
     mov 0(%rdx), %rax
     cmp 0(%rdi), %rax
