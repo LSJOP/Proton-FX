@@ -90,12 +90,19 @@ def write_receipt(directory, receipt):
 
 def build(key, versions):
     source = prepare_source(key["fx"])
-    archive = subprocess.check_output(["git", "archive", key["fx"]["commit"], "host/dxmt"], cwd=source)
+    revision = key["fx"]["commit"]
+    project_patch = Path("host/dxmt/patches/9999-proton-fx-terminal-status.patch")
+    fx_patches = set(output("git", "ls-tree", "-r", "--name-only", revision,
+                            "host/dxmt/patches", cwd=source).splitlines())
+    existing = {path.relative_to(WORK).as_posix() for path in (WORK / project_patch.parent).glob("*.patch")}
+    if existing - fx_patches - {project_patch.as_posix()}:
+        raise ValueError("DXMT build directory contains patches outside the FX recipe and the candidate")
+    archive = subprocess.check_output(["git", "archive", revision, "host/dxmt"], cwd=source)
     subprocess.run(["tar", "-xf", "-"], cwd=WORK, input=archive, check=True)
     fx_pin = (WORK / "host/dxmt/pin.env").read_text()
     if f'DXMT_COMMIT={key["dxmt"]["commit"]}' not in fx_pin.splitlines():
         raise ValueError("FX recipe DXMT revision does not match the project lock")
-    (WORK / "host/dxmt/patches/9999-proton-fx-terminal-status.patch").write_bytes(PATCH.read_bytes())
+    (WORK / project_patch).write_bytes(PATCH.read_bytes())
     with (WORK / "pe-terminal.log").open("wb") as logfile:
         subprocess.run(["bash", "host/dxmt/build.sh", "fetch", "pe"], cwd=WORK,
                        stdout=logfile, stderr=subprocess.STDOUT, check=True)

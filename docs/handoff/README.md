@@ -3,8 +3,8 @@
 ## v0.3.2 Stable and graphics development
 
 - Continue from the [current Project Status](../../PROJECT_STATUS.md#v032-stable-and-graphics-development--2026-12-04). v0.3.2 shipped from `477a90f` with the exact Wine timed-wait module that passed official EAC, bridge and normal exit in DEV. The signed public installer and corresponding source passed anonymous verification. The control stalled in the ship sequence. Obtain a paired control at the same VM configuration before attributing the bridge results to Wine.
-- The RF Steam pair passed on [run 47199017648](https://github.com/LSJOP/Proton-FX/actions/runs/47199017648). Continue deployment and official compatibility testing separately, preserving the playable RF binary. Standalone data are under `.local/evidence/v032-render-pair` and game evidence is under `.local/evidence/v032-game`.
-- Reuse the checksummed experimental DXMT compatible payload under `.local/artifacts/dxmt-compatible-terminal`. Deploy to a cloned tool with a fresh probe prefix, verify loaded DLLs and capture paired rendering and diagnostics. Keep the scalar-reply WineMetal patch independent until its Linux client has DEV evidence.
+- Reuse the checksummed private RF pair at `.local/artifacts/fex-rf-cross-payload.tar.gz`. Both passed the offline Steam Runtime and Pressure Vessel rendering path. Official Steam and EAC launch remain pending when host resources permit. Preserve the playable RF binary.
+- Reuse the checksummed DXMT payload under `.local/artifacts/dxmt-compatible-terminal`. Loaded DLL, rendered pixels and status call results are recorded under `.local/evidence/v032-core-candidates`. Game acceptance remains pending. Keep scalar-reply WineMetal independent until the Linux client has DEV evidence.
 
 ## v0.3.1 Stable
 
