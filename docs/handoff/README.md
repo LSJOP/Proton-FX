@@ -1,10 +1,10 @@
 # Handoff
 
-## v0.3.2 development
+## v0.3.2 Stable and graphics development
 
-- Continue from the [current Project Status](../../PROJECT_STATUS.md#v032-development--2026-12-04). The RF Steam pair passed on [run 47199017648](https://github.com/LSJOP/Proton-FX/actions/runs/47199017648). It still needs a deployable RF build and official validation. Use the existing `rf-steam` workflow option and preserve the playable RF binary.
-- Reuse the checksummed Wine timed-wait candidate and corresponding source from run 47185824435. The candidate passed EAC, bridge and normal exit in DEV. The existing Compatible control stalled in the ship sequence. Use a playable control at the same VM configuration before attributing the bridge numbers to Wine. Standalone data are under `.local/evidence/v032-render-pair` and game evidence is under `.local/evidence/v032-game`.
-- Build the experimental DXMT terminal-status patch against the pinned FX recipe and validate it in a real rendering run before integration. A profiled game bridge run remains open for Wine Server IPC.
+- Continue from the [current Project Status](../../PROJECT_STATUS.md#v032-stable-and-graphics-development--2026-12-04). v0.3.2 shipped from `477a90f` with the exact Wine timed-wait module that passed official EAC, bridge and normal exit in DEV. The signed public installer and corresponding source passed anonymous verification. The control stalled in the ship sequence. Obtain a paired control at the same VM configuration before attributing the bridge results to Wine.
+- The RF Steam pair passed on [run 47199017648](https://github.com/LSJOP/Proton-FX/actions/runs/47199017648). Continue deployment and official compatibility testing separately, preserving the playable RF binary. Standalone data are under `.local/evidence/v032-render-pair` and game evidence is under `.local/evidence/v032-game`.
+- Reuse the checksummed experimental DXMT compatible payload under `.local/artifacts/dxmt-compatible-terminal`. Deploy to a cloned tool with a fresh probe prefix, verify loaded DLLs and capture paired rendering and diagnostics. Keep the scalar-reply WineMetal patch independent until its Linux client has DEV evidence.
 
 ## v0.3.1 Stable
 

@@ -8,6 +8,11 @@ on:
         type: choice
         default: macos-15
         options: [macos-15, macos-26]
+      variant:
+        description: DXMT PE build target
+        type: choice
+        default: native
+        options: [native, compatible-terminal]
   push:
     branches: [dev/core]
     paths:
@@ -18,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: native-dxmt-pe-${{ github.ref }}
+  group: native-dxmt-pe-${{ github.ref }}-${{ inputs.variant || 'native' }}
   cancel-in-progress: true
 
 jobs:
@@ -43,13 +48,14 @@ jobs:
           if ! arch -x86_64 /usr/bin/true; then
             sudo softwareupdate --install-rosetta --agree-to-license
           fi
-          if ! xcrun -sdk macosx -f metal; then
+          if ! xcrun -sdk macosx metal --version; then
             xcodebuild -downloadComponent MetalToolchain
           fi
           for formula in meson ninja cmake pkgconf zstd; do
             brew list --versions "$formula" || brew install "$formula"
           done
       - name: Build and inspect official PE components
+        if: inputs.variant != 'compatible-terminal'
         shell: bash
         run: |
           if ! python3 scripts/build_native_dxmt.py --pe-only; then
@@ -57,6 +63,7 @@ jobs:
             exit 1
           fi
       - name: Stage the versioned PE artifact
+        if: inputs.variant != 'compatible-terminal'
         id: version
         shell: bash
         run: |
@@ -69,10 +76,28 @@ jobs:
           printf 'value=%s\n' "$(python3 scripts/protonfx_version.py --version)" >> "$GITHUB_OUTPUT"
       - name: Store private build evidence and payload
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: github.event.repository.private
+        if: github.event.repository.private && inputs.variant != 'compatible-terminal'
         with:
           name: proton-fx-${{ steps.version.outputs.value }}-native-dxmt-pe
           path: .local/artifacts/native-dxmt-pe/
           if-no-files-found: error
           include-hidden-files: true
+          retention-days: 30
+      - name: Build and inspect Compatible DXMT terminal-status candidate
+        if: inputs.variant == 'compatible-terminal'
+        env:
+          JOBS: '3'
+        run: |
+          if ! python3 scripts/build_compatible_dxmt.py; then
+            test ! -f .local/build/dxmt-compatible-terminal/pe-terminal.log ||
+              tail -100 .local/build/dxmt-compatible-terminal/pe-terminal.log
+            exit 1
+          fi
+      - name: Store private Compatible DXMT candidate
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.event.repository.private && inputs.variant == 'compatible-terminal'
+        with:
+          name: proton-fx-dxmt-compatible-terminal-pe
+          path: .local/artifacts/dxmt-compatible-terminal/pe/
+          if-no-files-found: error
           retention-days: 30

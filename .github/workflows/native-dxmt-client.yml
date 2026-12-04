@@ -1,6 +1,12 @@
-name: Native DXMT WineMetal client
+name: DXMT WineMetal clients
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: WineMetal client build
+        type: choice
+        default: native
+        options: [native, compatible-scalar-reply]
   push:
     branches: [dev/core]
     paths:
@@ -13,6 +19,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || inputs.variant == 'native'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
     steps:
@@ -31,6 +38,42 @@ jobs:
         with:
           name: proton-fx-${{ steps.version.outputs.value }}-native-winemetal-client
           path: .local/artifacts/native-winemetal-client/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+  compatible-scalar-reply:
+    if: github.event_name == 'workflow_dispatch' && inputs.variant == 'compatible-scalar-reply'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build and check the experimental x86-64 WineMetal Unix library
+        run: |
+          set -euo pipefail
+          pin=$(jq -er '.components[] | select(.name == "FX Steam Launcher").commit' manifests/upstreams.json)
+          source=.local/build/client-fx-"$pin"
+          out=.local/artifacts/compatible-scalar-reply
+          patch=patches/wmtr-scalar-reply-copy.patch
+          mkdir -p "$source" "$out"
+          git -C "$source" init -q
+          git -C "$source" fetch --no-tags --depth=1 https://github.com/fxgl/steamac.git "$pin"
+          git -C "$source" checkout --detach "$pin"
+          test "$(git -C "$source" rev-parse HEAD)" = "$pin"
+          git -C "$source" apply "$PWD/$patch"
+          JOBS=2 bash "$source/host/dxmt/build.sh" fetch client | tee "$out/build.log"
+          cp "$source/wmtr/build/x86_64-linux/winemetal.so" "$out/"
+          {
+            printf 'FX %s\n' "$pin"
+            sha256sum "$patch"
+          } > "$out/source.txt"
+          (cd "$out" && sha256sum winemetal.so source.txt > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.event.repository.private
+        with:
+          name: compatible-winemetal-scalar-reply
+          path: .local/artifacts/compatible-scalar-reply/
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30

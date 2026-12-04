@@ -1,0 +1,13 @@
+WMTR: skip the caller parameter snapshot when a reply has no pointer relocations.
+Base: FX 30db882e366ec0eb0b8ca16524ff43fb26c7eb03.
+
+--- a/wmtr/src/wmtr_client.c
++++ b/wmtr/src/wmtr_client.c
+@@ -464,5 +464,6 @@
+     uint8_t saved[1024];
+     uint32_t n = params_size < sizeof saved ? params_size : sizeof saved;
+-    memcpy(saved, params, n);
++    /* Scalar replies have no caller pointers to preserve. */
++    if (B.n_reloc) memcpy(saved, params, n);
+     memcpy(params, (const void *)s->data, params_size);
+     for (int i = 0; i < B.n_reloc; i++)
