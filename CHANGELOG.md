@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2 · Stable
+
+- Integrate the verified Wine timed-wait backport for non-alertable waits. The exact Unix module passed official Steam and Easy Anti-Cheat, reached the bridge and exited normally in DEV.
+
 ## 0.3.1 · Stable
 
 - Add an ordinary FX Guest Steam mapping command and a signed Stable download contract. Reuse the v0.3.0 gameplay-tested component lock.
@@ -23,7 +27,7 @@
 
 ## Unreleased · Core experiments
 
-- Stage an independent Wine timed-wait backport and compare it with the released Compatible module. Recognize translated wineserver in DEV exit captures and group optional Guest memory snapshots by available mapping labels.
+- Recognize translated wineserver in DEV exit captures and group optional Guest memory snapshots by available mapping labels.
 - Validate a host-side WineMetal ColorSync reference-lifetime backport against the FX-pinned DXMT source in an isolated macOS probe.
 
 - Reused the paired Wine Server builds for four official Steam launches. The indexed server reached the bridge twice and exited normally. The observed bridge CPU and frame results leave the index experimental.

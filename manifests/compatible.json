@@ -13,13 +13,15 @@
     "ge_patch_source": "50e528a245e02a3d32b5635b06b4558f2be4729d",
     "wineserver_sha256": "14336020f0643dafb8dfde811a30271d7f0cbe6cb105d4cd41c231f6c86466a1",
     "stock_ntdll_sha256": "3317c09e593006f5f0cd0a13a652813d475829ab0016a44a30ed9fa5579b053b",
-    "tested_ntdll_sha256": "d3fe6e87c505b6c01024d0046d3a9806a6027cd17e09844e8637bcfe965129bb",
-    "control_ntdll_sha256": "25aa1105b41eda6cf0b53099d851bbcc85f5c85172571f20fb9ae632d7f23d36",
-    "build_run": 46868331330,
+    "tested_ntdll_sha256": "bfa778ffa5ff328a1c2e57aaffdea23e0f60c1f7c7e53b5ca0378a95377679c4",
+    "control_ntdll_sha256": "d3fe6e87c505b6c01024d0046d3a9806a6027cd17e09844e8637bcfe965129bb",
+    "build_run": 47185824435,
+    "build_artifact_name": "wine-delay-candidate",
+    "build_source_sha256": "2724f7b300ac779c8c663f992ddfc04a5a7c63b74261389e7674db32e2b03a95",
     "license": "LGPL-2.1-or-later",
     "rollback_v0_1_0_ntdll_sha256": "0241d18bc91ef900cc44db904325e3a7d85fbfe9bbdfb92f099ab96ba340fe57",
     "rollback_v0_1_0_build_run": 46602587499,
-    "build_artifact_path": "lazy-vprot/ntdll.so",
+    "build_artifact_path": "ntdll.so",
     "patches": [
       {
         "file": "patches/wine-killed-thread-reclaim.patch",
@@ -28,6 +30,10 @@
       {
         "file": "patches/wine-lazy-vprot.patch",
         "sha256": "9fb01976a963c461d8b0f0d79dac9a5aaaba994a708783824102f9cb10a836c3"
+      },
+      {
+        "file": "patches/wine-delay-execution.patch",
+        "sha256": "82c33a05fe76074ac71b80a7f2002c9bba103d6affed0a620660f623ea26312f"
       }
     ]
   },

@@ -12,5 +12,5 @@
 
 ### 下载与集成
 
-- [Compatible Stable 下载](https://github.com/LSJOP/Proton-FX/releases/latest) 提供 v0.3.1 签名安装包及对应源码。
+- [Compatible Stable 下载](https://github.com/LSJOP/Proton-FX/releases/latest) 提供 v0.3.2 签名安装包及对应源码。
 - [绝地潜兵2 FX启动器](https://github.com/LSJOP/helldivers2-fx-launcher) 接入 Compatible。参见[启动器接口](docs/integration/launcher-integration.md)和[第三方声明](THIRD_PARTY_NOTICES.md)。

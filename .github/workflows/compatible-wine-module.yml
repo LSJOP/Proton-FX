@@ -10,7 +10,6 @@ on:
       - patches/wine-delay-execution.patch
       - scripts/run-wine-delay-probe.sh
       - tests/wine_delay_execution.c
-      - .github/workflows/compatible-wine-module.yml
 
 permissions:
   contents: read
@@ -111,7 +110,7 @@ jobs:
           git -C "$lab/source" fetch --depth 1 https://github.com/jegglest/wine.git "$revision"
           git -C "$lab/source" checkout -q --detach FETCH_HEAD
           test "$(git -C "$lab/source" rev-parse HEAD)" = "$revision"
-          mapfile -t patches < <(jq -er '.wine.patches[].file' manifests/compatible.json)
+          mapfile -t patches < <(jq -er '.wine.patches[].file | select(. != "patches/wine-delay-execution.patch")' manifests/compatible.json)
           patches+=(patches/wine-delay-execution.patch)
           for patch in "${patches[@]}"; do
             git -C "$lab/source" apply "$PWD/$patch"

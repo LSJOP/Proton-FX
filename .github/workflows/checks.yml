@@ -67,8 +67,11 @@ jobs:
           staging=.local/build/internal-package
           output=.local/artifacts/internal-package
           mkdir -p "$staging"
-          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
-            --jq '.artifacts[] | select(.expired == false and (.name | test("^proton-fx-.*-compatible-wine$"))) | .name')
+          artifact=$(jq -r '.wine.build_artifact_name // empty' manifests/compatible.json)
+          if [ -z "$artifact" ]; then
+            artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts" \
+              --jq '.artifacts[] | select(.expired == false and (.name | test("^proton-fx-.*-compatible-wine$"))) | .name')
+          fi
           if [ -z "$artifact" ] || [[ "$artifact" = *$'\n'* ]]; then
             echo "Expected one retained Compatible Wine artifact from run $run."
             exit 1
