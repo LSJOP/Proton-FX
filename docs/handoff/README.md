@@ -1,9 +1,14 @@
 # Handoff
 
+## v0.3.3 integration
+
+- Start from the [current integration record](../../PROJECT_STATUS.md#v033-integration--2026-12-04). The checked private DEV assembly is `.local/artifacts/v033-renderer-candidate/combined`. It uses the corrected RF from `.local/artifacts/rf-vex-fixed-payload`. The [candidate stager](../../scripts/stage_compatible_candidate.py) verifies the base tool, renderer checksums and RF patch provenance before promoting a private staged copy.
+- Once the host is available, verify loaded modules and run the official game on the combined candidate. Use the same VM configuration and bridge scene for the JE, v0.3.2 and candidate captures. Take the performance samples with diagnostic collection off.
+
 ## v0.3.2 Stable and graphics development
 
 - Continue from the [current Project Status](../../PROJECT_STATUS.md#v032-stable-and-graphics-development--2026-12-04). v0.3.2 shipped from `477a90f` with the exact Wine timed-wait module that passed official EAC, bridge and normal exit in DEV. The signed public installer and corresponding source passed anonymous verification. The control stalled in the ship sequence. Obtain a paired control at the same VM configuration before attributing the bridge results to Wine.
-- Reuse the checksummed private RF pair at `.local/artifacts/fex-rf-cross-payload.tar.gz`. Both passed the offline Steam Runtime and Pressure Vessel rendering path. Official Steam and EAC launch remain pending when host resources permit. Preserve the playable RF binary.
+- The earlier RF pair passed the offline Steam Runtime and Pressure Vessel rendering path. The v0.3.3 section identifies the corrected replacement for its optimized build.
 - Reuse the checksummed DXMT payload under `.local/artifacts/dxmt-compatible-terminal`. Loaded DLL, rendered pixels and status call results are recorded under `.local/evidence/v032-core-candidates`. Game acceptance remains pending. Keep scalar-reply WineMetal independent until the Linux client has DEV evidence.
 
 ## v0.3.1 Stable

@@ -51,6 +51,15 @@ def copy_component(source, destination, mode):
     destination.chmod(mode)
 
 
+def stage_native_dxmt(data, destination):
+    check_machine(data, 0x8664, destination.name)
+    if destination.parent.resolve() != destination.parent:
+        raise ValueError("Unexpected DXVK directory")
+    # Match FX's legacy overlay: Proton loads these as native DXVK DLLs.
+    destination.unlink(missing_ok=True)
+    destination.write_bytes(data[:64] + bytes(16) + data[80:])
+
+
 def assemble(stage, archive, rf, fx_payload, module):
     components = manifest()
     je = components["proton_je"]
@@ -73,14 +82,7 @@ def assemble(stage, archive, rf, fx_payload, module):
         source = verified(fx_payload / relative, expected)
         dll = Path(relative).name
         if dll in {"d3d11.dll", "dxgi.dll", "d3d10core.dll"}:
-            data = source.read_bytes()
-            check_machine(data, 0x8664, dll)
-            # Match FX's legacy overlay: Proton loads these as native DXVK DLLs.
-            destination = tool / DXVK / dll
-            if destination.parent.resolve() != destination.parent:
-                raise ValueError("Unexpected DXVK directory")
-            destination.unlink()
-            destination.write_bytes(data[:64] + bytes(16) + data[80:])
+            stage_native_dxmt(source.read_bytes(), tool / DXVK / dll)
         else:
             check_machine(source.read_bytes(), 62 if dll.endswith(".so") else 0x8664, dll)
             copy_component(source, tool / WINE / relative, 0o755 if dll.endswith(".so") else 0o644)

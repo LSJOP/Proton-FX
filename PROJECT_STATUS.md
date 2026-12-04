@@ -1,5 +1,15 @@
 # Project status
 
+## v0.3.3 integration · 2026-12-04
+
+The DEV candidate combines the DXMT terminal-status payload, the WMTR scalar-reply Unix client, and the corrected RF build from `3f72021`. It retains Stable v0.3.2's Wine ELF `bfa778ffa5ff…`. The private assembly under `.local/artifacts/v033-renderer-candidate/combined` passed all 53 component checks. The candidate RF is `25cadf08…` (source tree `e60c8150…`), and the x86-64 WMTR Unix library is `958e4609…`. The WMTR CI job validated the same patch. The local Clang cross-build was checked separately for its required exports and glibc ABI. [RF regression CI](https://github.com/LSJOP/Proton-FX/actions/runs/47296426115) · [WMTR CI](https://github.com/LSJOP/Proton-FX/actions/runs/47236294261)
+
+Supersede RF `a82f1590…` and its deployed probe receipts. Its zero-context VSHUFPS patch landed in the legacy handler, where it could zero live YMM upper bits. The corrected build verifies legacy preservation and VEX upper-lane behavior. Candidate staging rejects an RF receipt tied to the old patch. The earlier offline render results below describe the earlier binary.
+
+Reviewed GE-Proton 11-16, Proton-JE 20261027b-2, Valve Proton 11.0-3, Wine 11.23, FEX 2611.1, DXMT v0.80, Gamescope and FX 1.9.17 and their current repositories. JE directs ongoing maintenance to GE-Proton. The latest DXMT main changes around budget notification and D3D12 do not correspond to the sampled D3D11 completion path. FX's newer shader teardown and listener-stop fixes are separate lifetime and teardown candidates. This assembly retains the proven release bases. [GE-Proton](https://github.com/GloriousEggroll/proton-ge-custom/releases/tag/GE-Proton11-16) · [JE](https://github.com/jegglest/proton-je/commit/61bd9aa0c6) · [Valve Proton](https://github.com/ValveSoftware/Proton/releases/tag/proton-11.0-3) · [Wine](https://github.com/wine-mirror/wine/tree/wine-11.23) · [FEX](https://github.com/FEX-Emu/FEX/releases/tag/FEX-2611.1) · [DXMT](https://github.com/3Shain/dxmt/releases/tag/v0.80) · [Gamescope](https://github.com/ValveSoftware/gamescope/commit/1058731efb) · [FX](https://github.com/fxgl/steamac/commit/e20def66ca)
+
+The HD2 test VM is active and macOS reported warning-level memory pressure with over 24 GiB of swap in use. The combined candidate has host-side integrity and ABI evidence. DEV game/EAC acceptance, matched JE/Stable/candidate measurements and Stable promotion remain open.
+
 ## v0.3.2 Stable and graphics development · 2026-12-04
 
 Compatible v0.3.2 shipped from `477a90f`. The release workflow reused the exact game-verified Wine timed-wait ELF and corresponding source from run 47185824435. Anonymous download, the Ed25519 signature, signed SHA-256 manifest, and exact ELF and source fingerprints passed verification. The public installer assembled a 53-entry verified tool with locked JE, RF and signed layer graphics in a host-side offline fixture. FEX and DXMT/WMTR have separate candidate tracks. [Stable / Latest](https://github.com/LSJOP/Proton-FX/releases/tag/v0.3.2) · [Release workflow](https://github.com/LSJOP/Proton-FX/actions/runs/47235423307)
