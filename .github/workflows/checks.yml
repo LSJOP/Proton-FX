@@ -79,7 +79,7 @@ jobs:
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/fxfg-fixture"
           bash scripts/build_fxfg_host.sh --check "${RUNNER_TEMP}/fxfg-fixture/libwmtr_host.dylib"
-          xcrun lipo -verify_arch arm64 "${RUNNER_TEMP}/fxfg-fixture/libwmtr_host.dylib"
+          xcrun lipo "${RUNNER_TEMP}/fxfg-fixture/libwmtr_host.dylib" -verify_arch arm64
           codesign --verify --strict "${RUNNER_TEMP}/fxfg-fixture/libwmtr_host.dylib"
       - name: Compile and link the arm64 MetalFX fixture (no GPU execution)
         run: |
@@ -88,7 +88,7 @@ jobs:
           xcrun clang -arch arm64 -fobjc-arc -Wall -Wextra -Werror -mmacosx-version-min=26.0 \
             -framework Foundation -framework Metal -framework MetalFX \
             fxfg/FXFGInterpolator.m fxfg/FXFGFrameGate.c tests/fxfg_gpu.m -o "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu"
-          xcrun lipo -verify_arch arm64 "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu"
+          xcrun lipo "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu" -verify_arch arm64
           cd "${RUNNER_TEMP}/fxfg-fixture"
           shasum -a 256 fxfg_gpu libwmtr_host.dylib > SHA256SUMS
           shasum -a 256 -c SHA256SUMS
