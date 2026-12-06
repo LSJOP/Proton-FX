@@ -1,6 +1,6 @@
 # Proton-FX development
 
-Use dev/core for integration and merge independently verified changes into main. Keep source locks and minimal patches in Git and project environments, builds and private evidence under .local. Keep HELLDIVERS 2 FX Launcher separate.
+Use four long-running branches: `main` for Stable, `dev/core` for Proton integration, `dev/fxfg` for FXFG integration and Mac GPU validation, and `dev/dot` for cloud research and independently reviewable candidates. Dot opens a PR into the relevant integration branch after comparing the exact branch diff. Dot does not merge or publish releases. Keep source locks and minimal patches in Git and project environments, builds and private evidence under .local. Keep HELLDIVERS 2 FX Launcher separate.
 
 ## FX runtime binding
 

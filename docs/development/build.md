@@ -17,6 +17,11 @@ Each run keeps a private build log and LLVM inspection output. A successful rece
 
 Use the tested upstream targets and sources before considering changes. Verify Steam tool selection, actual loaded modules, WMTR protocol behavior and Metal presentation separately. See the [runtime acceptance criteria](../testing/acceptance.md).
 
+
+## Cloud FXFG contributions
+
+Use `dev/dot` for source-level investigation and portable fixtures; deliver FXFG changes into `dev/fxfg` by PR. Reserve `dev/core` for core integration and `main` for Stable. A hosted macOS compile is not a GPU witness. The public compile fixture does not supply or redistribute the signed FX vendor payload; use the matching private DEV build recipe for the loadable WMTR executor. Keep the title files and Steam/EAC path intact.
+
 ## WineMetal client evidence
 
 The [Linux ARM64 build](https://github.com/LSJOP/Proton-FX/actions/runs/46471247469) built and ran the upstream `wmtr_ntdll_test`. The downloaded ELF shared object is AArch64. It exports `__wine_unix_call_funcs` and `wmtr_debug_ping`, needs `libc.so.6` and `ld-linux-aarch64.so.1`, and requires GLIBC_2.17. Its SHA-256 is `748315e78f4ea0249a219af7b5557504cdf4524c3f61d0906fe6444e91019cc3`.
