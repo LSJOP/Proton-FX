@@ -1,5 +1,6 @@
 #import <Metal/Metal.h>
 #import <simd/simd.h>
+#include "FXFGFrameGate.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -29,6 +30,18 @@ API_AVAILABLE(macos(26.0))
                             camera:(FXFGCamera)camera
                          deltaTime:(float)deltaTime
                       resetHistory:(BOOL)resetHistory;
+
+
+// An opt-in producer must submit actual texture stamps and an ordered presentation
+// clock. A nil return always leaves the caller on ordinary presentation.
+- (nullable id<MTLTexture>)encodeBoundOn:(id<MTLCommandBuffer>)commandBuffer
+                         previousColor:(id<MTLTexture>)previousColor
+                          currentColor:(id<MTLTexture>)currentColor
+                                 depth:(id<MTLTexture>)depth
+                                motion:(id<MTLTexture>)motion
+                              interval:(const FXFGSceneInterval *)interval
+                              decision:(FXFGFrameDecision *)decision;
+- (void)invalidateBoundHistory;
 
 @end
 

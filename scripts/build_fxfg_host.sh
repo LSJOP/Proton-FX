@@ -39,6 +39,7 @@ done
 for input in FXFGControl FXFGInterpolator FXFGVendor; do
     xcrun clang "${flags[@]}" -Wextra -Werror -fobjc-arc -c "$root/fxfg/$input.m" -o "$staging/$input.o"
 done
+xcrun clang "${flags[@]}" -std=c11 -Wextra -Werror -c "$root/fxfg/FXFGFrameGate.c" -o "$staging/FXFGFrameGate.o"
 xcrun clang "${flags[@]}" -dynamiclib -install_name @rpath/libwmtr_fxfg_host.dylib \
     "$staging"/*.o -framework Metal -framework MetalFX -framework Foundation \
     -framework QuartzCore -framework Cocoa -framework IOSurface -o "$staging/libwmtr_host.dylib"
@@ -47,6 +48,11 @@ codesign --verify --strict "$staging/libwmtr_host.dylib"
 
 if [[ ${1:-} == --check ]]; then
     xcrun nm -gU "$staging/libwmtr_host.dylib" | grep -w _wmtr_host_abi_version
+    if [[ -n ${2:-} ]]; then
+        # Compile-only delivery. No vendor digest or local deployment receipt.
+        [[ "$2" == /* && ! -e "$2" ]]
+        cp "$staging/libwmtr_host.dylib" "$2"
+    fi
     exit
 fi
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = 1.9.17

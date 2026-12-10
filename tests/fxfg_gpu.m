@@ -2,6 +2,7 @@
 #import <MetalFX/MetalFX.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 #define CHECK(condition) do { if (!(condition)) { \
     fprintf(stderr, "Failed at line %d: %s\n", __LINE__, #condition); return 1; \
@@ -35,7 +36,8 @@ static id<MTLTexture> texture(id<MTLDevice> device, MTLPixelFormat format, MTLSt
     return [device newTextureWithDescriptor:desc];
 }
 
-int main(void) {
+int main(int argc, char **argv) {
+    const BOOL bound = argc == 2 && strcmp(argv[1], "--bound") == 0;
     @autoreleasepool {
         id<MTLDevice> device = MTLCreateSystemDefaultDevice();
         CHECK(device && [MTLFXFrameInterpolatorDescriptor supportsDevice:device]);
@@ -73,7 +75,7 @@ int main(void) {
             [compute setBytes:&index length:sizeof(index) atIndex:0];
             [compute dispatchThreads:MTLSizeMake(width, height, 1) threadsPerThreadgroup:MTLSizeMake(16, 8, 1)];
             [compute endEncoding];
-            if (index == 11) {
+            if (index == 11 && !bound) {
                 // Rejected metadata must leave the next eligible submission in history-seeding mode.
                 FXFGCamera invalid = camera;
                 invalid.verticalFOV = NAN;
@@ -83,9 +85,36 @@ int main(void) {
             }
             // The first image establishes an actual previous texture for the next buffer.
             if (index != 0) {
-                id<MTLTexture> generated = [interpolator encodeOn:buffer previousColor:previous
-                                                    currentColor:current depth:depth motion:motion
-                                                          camera:camera deltaTime:frameTime resetHistory:NO];
+                id<MTLTexture> generated;
+                if (bound) {
+                    // Synthetic source identities are confined to this standalone fixture.
+                    const FXFGStream stream = {1, 2, 3, 1};
+                    const uint64_t previousAllocation = previous == first ? 1 : 2;
+                    const uint64_t currentAllocation = current == first ? 1 : 2;
+                    const double previousAt = 1 + index * (double)frameTime;
+                    const FXFGSceneInterval interval = {
+                        .previousColor = {stream, index, previousAllocation, width, height},
+                        .currentColor = {stream, index + 1, currentAllocation, width, height},
+                        .depth = {stream, index + 1, 3, width, height},
+                        .motion = {stream, index + 1, 4, width, height},
+                        .orderedQueue = 1, .previousPresentation = previousAt,
+                        .currentPresentation = previousAt + frameTime, .readyAt = previousAt,
+                        .nearPlane = camera.nearPlane, .farPlane = camera.farPlane,
+                        .verticalFOV = index == 11 ? NAN : camera.verticalFOV, .aspectRatio = camera.aspectRatio,
+                        .motionScaleX = 1, .motionScaleY = 1, .engineInputs = true,
+                        .orderedTextureAccess = true, .normalizedDepth = true, .motionCurrentToPrevious = true,
+                    };
+                    FXFGFrameDecision decision;
+                    generated = [interpolator encodeBoundOn:buffer previousColor:previous currentColor:current
+                                                      depth:depth motion:motion interval:&interval decision:&decision];
+                    CHECK(decision.disposition == (index == 1 ? FXFGSeedHistory :
+                                                    index == 11 ? FXFGStockInvalidMetadata : FXFGInterpolate));
+                    if (generated) CHECK(decision.generatedAt > previousAt && decision.generatedAt < decision.realAt);
+                } else {
+                    generated = [interpolator encodeOn:buffer previousColor:previous
+                                          currentColor:current depth:depth motion:motion
+                                                camera:camera deltaTime:frameTime resetHistory:NO];
+                }
                 CHECK((generated != nil) == (index >= 2 && index < 11));
                 if (generated) {
                     CHECK(generated.storageMode == MTLStorageModePrivate);

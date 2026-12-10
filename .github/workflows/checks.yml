@@ -1,7 +1,7 @@
 name: Static checks and Compatible packaging
 on:
   push:
-    branches: [dev/core, dev/fxfg, main]
+    branches: [dev/core, dev/fxfg, dev/dot, main]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -18,12 +18,34 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
+    outputs:
+      dot-fxfg: ${{ steps.scope.outputs.dot-fxfg }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Select the Dot FXFG compile fixture
+        id: scope
+        if: github.ref == 'refs/heads/dev/dot'
+        env:
+          BASE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null &&
+             git diff --quiet "$BASE" HEAD -- fxfg tests/fxfg_gpu.m tests/fxfg_frame_gate.c scripts/build_fxfg_host.sh \
+               patches/wmtr-fxfg-host.patch .github/workflows/checks.yml; then
+            echo 'dot-fxfg=false' >> "$GITHUB_OUTPUT"
+          else
+            echo 'dot-fxfg=true' >> "$GITHUB_OUTPUT"
+          fi
       - run: python3 scripts/check_project.py
+      - name: Run the portable FXFG frame-gate fixture
+        if: github.ref == 'refs/heads/dev/fxfg' || steps.scope.outputs.dot-fxfg == 'true'
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -I fxfg \
+            fxfg/FXFGFrameGate.c tests/fxfg_frame_gate.c -lm -o "${RUNNER_TEMP}/fxfg_frame_gate"
+          "${RUNNER_TEMP}/fxfg_frame_gate"
       - name: Run unit tests for changed inputs
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -40,7 +62,8 @@ jobs:
           fi
           python3 -m unittest discover -s tests
   fxfg-host:
-    if: github.ref == 'refs/heads/dev/fxfg'
+    needs: check
+    if: github.ref == 'refs/heads/dev/fxfg' || needs.check.outputs.dot-fxfg == 'true'
     runs-on: macos-26
     timeout-minutes: 10
     steps:
@@ -51,14 +74,38 @@ jobs:
         with:
           path: .local/build/fxfg-source-*/work/cache/dxmt
           key: fxfg-fx1917-dxmt-source-v1
-      - name: Build the development host and link the MetalFX GPU fixture
+      - name: Check the pinned development host (compile and ABI exports only)
         run: |
-          bash scripts/build_fxfg_host.sh --check
-          xcrun clang -fobjc-arc -Wall -Wextra -Werror -mmacosx-version-min=26.0 \
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/fxfg-fixture"
+          bash scripts/build_fxfg_host.sh --check "${RUNNER_TEMP}/fxfg-fixture/libwmtr_host.dylib"
+          xcrun lipo "${RUNNER_TEMP}/fxfg-fixture/libwmtr_host.dylib" -verify_arch arm64
+          codesign --verify --strict "${RUNNER_TEMP}/fxfg-fixture/libwmtr_host.dylib"
+      - name: Compile and link the arm64 MetalFX fixture (no GPU execution)
+        run: |
+          set -euo pipefail
+          mkdir -p "${RUNNER_TEMP}/fxfg-fixture"
+          xcrun clang -arch arm64 -fobjc-arc -Wall -Wextra -Werror -mmacosx-version-min=26.0 \
             -framework Foundation -framework Metal -framework MetalFX \
-            fxfg/FXFGInterpolator.m tests/fxfg_gpu.m -o "${RUNNER_TEMP}/fxfg_gpu"
+            fxfg/FXFGInterpolator.m fxfg/FXFGFrameGate.c tests/fxfg_gpu.m -o "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu"
+          xcrun lipo "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu" -verify_arch arm64
+          cd "${RUNNER_TEMP}/fxfg-fixture"
+          shasum -a 256 fxfg_gpu libwmtr_host.dylib > SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
+          printf '%s\n' "$GITHUB_SHA" > SOURCE-COMMIT
+          printf '%s\n' 'Compile/link only. Run fxfg_gpu --bound on an Apple Silicon Mac with macOS 26+.' \
+            'The ARM64 executor is compile-only; no GPU result, vendor binary, installation receipt or game verification is included.' > README.txt
+          # A tarball preserves the executable mode through the Actions artifact ZIP.
+          tar -czf "${RUNNER_TEMP}/fxfg-arm64-compile-fixture.tar.gz" fxfg_gpu libwmtr_host.dylib SHA256SUMS SOURCE-COMMIT README.txt
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: github.ref == 'refs/heads/dev/dot'
+        with:
+          name: fxfg-arm64-compile-fixture
+          path: ${{ runner.temp }}/fxfg-arm64-compile-fixture.tar.gz
+          if-no-files-found: error
+          retention-days: 14
   package:
-    if: github.event.repository.private && inputs.package
+    if: github.ref != 'refs/heads/dev/dot' && github.event.repository.private && inputs.package
     needs: check
     runs-on: ubuntu-24.04
     permissions:

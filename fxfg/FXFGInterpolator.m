@@ -10,10 +10,16 @@ static BOOL usable(id<MTLTexture> texture, id<MTLDevice> device, NSUInteger widt
            texture.hazardTrackingMode != MTLHazardTrackingModeUntracked;
 }
 
+static BOOL matchesStamp(id<MTLTexture> texture, FXFGTextureStamp stamp) {
+    return texture && texture.width == stamp.width && texture.height == stamp.height;
+}
+
 @implementation FXFGInterpolator {
     id<MTLFXFrameInterpolator> _interpolator;
     id<MTLTexture> _output;
     BOOL _hasEncodedHistory;
+    FXFGFrameGate _gate;
+    id<MTLCommandQueue> _boundQueue;
 }
 
 - (instancetype)initWithColor:(id<MTLTexture>)color
@@ -52,7 +58,7 @@ static BOOL usable(id<MTLTexture> texture, id<MTLDevice> device, NSUInteger widt
     return _output ? self : nil;
 }
 
-- (id<MTLTexture>)encodeOn:(id<MTLCommandBuffer>)commandBuffer
+- (id<MTLTexture>)encodeValidatedOn:(id<MTLCommandBuffer>)commandBuffer
             previousColor:(id<MTLTexture>)previousColor
              currentColor:(id<MTLTexture>)currentColor
                     depth:(id<MTLTexture>)depth
@@ -102,6 +108,75 @@ static BOOL usable(id<MTLTexture> texture, id<MTLDevice> device, NSUInteger widt
     [fx encodeToCommandBuffer:commandBuffer];
     _hasEncodedHistory = YES;
     return seed ? nil : _output;
+}
+
+
+- (void)invalidateBoundHistory {
+    fxfg_frame_reset(&_gate);
+    _boundQueue = nil;
+    _hasEncodedHistory = NO;
+}
+
+- (id<MTLTexture>)encodeOn:(id<MTLCommandBuffer>)commandBuffer
+            previousColor:(id<MTLTexture>)previousColor
+             currentColor:(id<MTLTexture>)currentColor
+                    depth:(id<MTLTexture>)depth
+                   motion:(id<MTLTexture>)motion
+                   camera:(FXFGCamera)camera
+                deltaTime:(float)deltaTime
+             resetHistory:(BOOL)resetHistory {
+    // The standalone fixture remains supported, but cannot seed a bound game stream.
+    const BOOL wasBound = _boundQueue != nil;
+    if (wasBound) [self invalidateBoundHistory];
+    return [self encodeValidatedOn:commandBuffer previousColor:previousColor
+                      currentColor:currentColor depth:depth motion:motion
+                            camera:camera deltaTime:deltaTime resetHistory:resetHistory || wasBound];
+}
+
+- (id<MTLTexture>)encodeBoundOn:(id<MTLCommandBuffer>)commandBuffer
+                 previousColor:(id<MTLTexture>)previousColor
+                  currentColor:(id<MTLTexture>)currentColor
+                         depth:(id<MTLTexture>)depth
+                        motion:(id<MTLTexture>)motion
+                      interval:(const FXFGSceneInterval *)interval
+                      decision:(FXFGFrameDecision *)decision {
+    id<MTLCommandQueue> queue = commandBuffer.commandQueue;
+    if (!queue || _boundQueue != queue) [self invalidateBoundHistory];
+    FXFGFrameDecision result = fxfg_frame_plan(&_gate, interval);
+    *decision = result;
+    if (result.disposition != FXFGSeedHistory && result.disposition != FXFGInterpolate) {
+        [self invalidateBoundHistory];
+        return nil;
+    }
+    if (!matchesStamp(previousColor, interval->previousColor) ||
+        !matchesStamp(currentColor, interval->currentColor) ||
+        !matchesStamp(depth, interval->depth) || !matchesStamp(motion, interval->motion) ||
+        depth == motion || depth == currentColor || depth == previousColor ||
+        motion == currentColor || motion == previousColor) {
+        *decision = (FXFGFrameDecision){.disposition = FXFGStockMismatchedFrame};
+        [self invalidateBoundHistory];
+        return nil;
+    }
+    const FXFGCamera camera = {
+        .nearPlane = interval->nearPlane, .farPlane = interval->farPlane,
+        .verticalFOV = interval->verticalFOV, .aspectRatio = interval->aspectRatio,
+        .jitter = {interval->jitterX, interval->jitterY},
+        .motionVectorScale = {interval->motionScaleX, interval->motionScaleY},
+        .reversedDepth = interval->reversedDepth,
+    };
+    id<MTLTexture> output = [self encodeValidatedOn:commandBuffer previousColor:previousColor
+                                      currentColor:currentColor depth:depth motion:motion
+                                            camera:camera
+                                         deltaTime:(float)(interval->currentPresentation - interval->previousPresentation)
+                                      resetHistory:result.disposition == FXFGSeedHistory];
+    if (!_hasEncodedHistory || (result.disposition == FXFGInterpolate && !output)) {
+        *decision = (FXFGFrameDecision){.disposition = FXFGStockInvalidMetadata};
+        [self invalidateBoundHistory];
+        return nil;
+    }
+    _boundQueue = queue;
+    fxfg_frame_encoded(&_gate, interval);
+    return output;
 }
 
 @end
