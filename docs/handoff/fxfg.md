@@ -74,3 +74,5 @@ A one-boot `--wmtr-lib` override used the existing signed FX 1.10.1 app and its 
 The FX exit summary reported 94.4 average FPS over its startup session. One enabled-request sample reported 98.38 requests/s, 97.39 positive real drawable callbacks/s and zero generated frames. The window was subsequently observed black, so these counters do not qualify playable bridge FPS. Host memory pressure reached warning and swap rose above 16 GiB. The experiment was disabled and FX was shut down through its supervisor. No multiplayer activity was requested. Private host trace and sampled status are under `.local/evidence/fxfg-live`.
 
 The optional host input candidate is documented in [FXFG input-only candidate](fxfg-input-candidate.md). It is not enabled in the active presentation path.
+
+See the [official API and source-reuse audit](fxfg-official-api.md) for the Apple-provider diagnostic and technology selection order.

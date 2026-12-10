@@ -14,7 +14,11 @@ xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werr
     -framework Foundation -framework Metal -framework MetalFX \
     fxfg/FXFGOpticalFlow.m fxfg/FXFGTemporalInput.m fxfg/FXFGInterpolator.m \
     fxfg/FXFGInputContract.c fxfg/FXFGFrameGate.c tests/fxfg_optical_flow.m -o "$out/fxfg_optical_flow"
+xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror \
+    -framework Foundation -framework Metal -framework CoreVideo -framework VideoToolbox -framework Vision \
+    fxfg/FXFGAppleMotion.m tests/fxfg_apple_motion.m -o "$out/fxfg_apple_motion"
 xcrun lipo "$out/fxfg_optical_flow" -verify_arch arm64
+xcrun lipo "$out/fxfg_apple_motion" -verify_arch arm64
 cp fxfg/vendor/fg-metal/LICENSE "$out/FG-Metal-LICENSE.txt"
 cp fxfg/vendor/fg-metal/README.md "$out/FG-Metal-SOURCE.md"
 cp fxfg/vendor/fg-metal/ffx_opticalflow_v5.metal "$out/ffx_opticalflow_v5.metal"

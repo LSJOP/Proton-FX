@@ -35,3 +35,12 @@ kernel void fxfg_motion_to_depth(
     const float2 pixels = float2(blocks.read(uint2(chosen)).xy) * float2(extent) / viewport.zw;
     motion.write(half4(half2(pixels), 0.0h, 0.0h), p);
 }
+
+kernel void fxfg_color_luma(
+    texture2d<half, access::read> color [[texture(0)]],
+    texture2d<half, access::write> luma [[texture(1)]],
+    uint2 p [[thread_position_in_grid]]) {
+    if (p.x >= luma.get_width() || p.y >= luma.get_height()) return;
+    const half value = dot(color.read(p).rgb, half3(0.2126h, 0.7152h, 0.0722h));
+    luma.write(half4(value, 0.0h, 0.0h, 1.0h), p);
+}
