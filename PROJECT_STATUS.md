@@ -1,8 +1,8 @@
 # Project status
 
-## FXFG host development · 2026-12-05
+## FXFG host development · 2026-12-11
 
-`dev/fxfg` adds a private FX 1.9.17 WMTR executor build, a MetalFX frame interpolator and a runtime status interface. The M4 Pro produced a verified intermediate image in a 1920×1080 GPU fixture. Bound offline DEV verified the executor and runtime switch across a D3D11 probe with 360 successful Presents. The normal DEV branch and Stable remain independent. Game swapchain input binding and dual presentation are pending. See the [FXFG handoff](docs/handoff/fxfg.md).
+`dev/fxfg` integrated Dot PR #1 and adapted the private executor to signed FX 1.10.1 at `e8f0c42`. A GPU fixture generated a verified 1080p middle frame from the exact candidate. Offline DEV loaded the candidate through the original worker and recorded real depth attachments and a two-channel color candidate from HELLDIVERS 2. Steam reported no connection before bridge acceptance. Scene semantics and a production frame binding remain open. The [FXFG handoff](docs/handoff/fxfg.md) records the artifact, GPU motion-estimation measurements, and launcher contract. Stable remains v0.3.2.
 
 ## v0.3.3 integration · 2026-12-04
 
