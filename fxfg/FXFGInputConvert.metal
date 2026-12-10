@@ -44,3 +44,13 @@ kernel void fxfg_color_luma(
     const half value = dot(color.read(p).rgb, half3(0.2126h, 0.7152h, 0.0722h));
     luma.write(half4(value, 0.0h, 0.0h, 1.0h), p);
 }
+
+// The explicitly verified single-sample depth aspect; no stencil reads and
+// no normalized-to-linear or reversed-Z transformation at this stage.
+kernel void fxfg_snapshot_depth32(
+    depth2d<float, access::read> source [[texture(0)]],
+    texture2d<float, access::write> destination [[texture(1)]],
+    uint2 p [[thread_position_in_grid]]) {
+    if (p.x >= destination.get_width() || p.y >= destination.get_height()) return;
+    destination.write(float4(source.read(p, 0), 0.0f, 0.0f, 1.0f), p);
+}

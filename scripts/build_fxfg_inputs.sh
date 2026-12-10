@@ -17,6 +17,9 @@ xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werr
 xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror \
     -framework Foundation -framework Metal -framework CoreVideo -framework VideoToolbox -framework Vision -framework QuartzCore \
     fxfg/FXFGAppleMotion.m fxfg/FXFGVTBridge.m tests/fxfg_apple_motion.m -o "$out/fxfg_apple_motion"
+xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror \
+    -framework Foundation -framework Metal fxfg/FXFGDepthSnapshot.m tests/fxfg_depth_snapshot.m -o "$out/fxfg_depth_snapshot"
+xcrun lipo "$out/fxfg_depth_snapshot" -verify_arch arm64
 xcrun lipo "$out/fxfg_optical_flow" -verify_arch arm64
 xcrun lipo "$out/fxfg_apple_motion" -verify_arch arm64
 cp fxfg/vendor/fg-metal/LICENSE "$out/FG-Metal-LICENSE.txt"
