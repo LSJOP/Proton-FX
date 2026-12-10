@@ -10,7 +10,12 @@
 // Odd epochs are enabled. A late drawable callback cannot count in a subsequent enabled session.
 static atomic_uint_fast64_t requestEpoch;
 static atomic_uint_fast64_t sourceSubmissions, realPresented, temporalCalls, adopted, declined;
-static atomic_bool acquiredMode;
+static atomic_bool acquiredMode, offscreenMode;
+
+BOOL fxfg_offscreen_requested(void) {
+    return atomic_load_explicit(&offscreenMode, memory_order_relaxed) &&
+           (atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1);
+}
 static atomic_uint_fast64_t acquiredCallbacks, acquiredShown, stockCallbacks, stockShown;
 
 BOOL fxfg_try_acquired_present(id<MTLCommandBuffer> buffer, id<CAMetalDrawable> drawable,
@@ -75,6 +80,8 @@ void fxfg_control_start(void) {
 
         const char *mode = getenv("PROTON_FX_FXFG_ACQUIRED_REAL");
         atomic_store_explicit(&acquiredMode, mode && strcmp(mode, "1") == 0, memory_order_relaxed);
+        const char *offscreen = getenv("PROTON_FX_FXFG_OFFSCREEN_REAL");
+        atomic_store_explicit(&offscreenMode, offscreen && strcmp(offscreen, "1") == 0, memory_order_relaxed);
         static dispatch_source_t timer;
         timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
                                        dispatch_queue_create("Proton-FX.FXFG.control", DISPATCH_QUEUE_SERIAL));

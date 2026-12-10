@@ -2,7 +2,7 @@
 #include <math.h>
 
 @implementation FXFGPresenter {
-    CAMetalLayer *_layer;
+    __weak CAMetalLayer *_layer;
     id<MTLCommandQueue> _queue;
     dispatch_queue_t _presentThread;
     BOOL _busy;
@@ -61,7 +61,8 @@
 - (BOOL)offerReal:(id<MTLTexture>)real generated:(id<MTLTexture>)generated
             after:(id<MTLCommandBuffer>)producer frameInterval:(CFTimeInterval)interval
          feedback:(void (^)(BOOL, CFTimeInterval))feedback completion:(void (^)(BOOL))completion {
-    if (!real || producer.device != _queue.device || !isfinite(interval) || interval <= 0) return NO;
+    CAMetalLayer *layer = _layer;
+    if (!layer || !real || producer.device != _queue.device || !isfinite(interval) || interval < 0 || (generated && interval == 0)) return NO;
     @synchronized(self) {
         if (_stopped || _busy) return NO;
         _busy = YES;
@@ -72,7 +73,7 @@
         BOOL ready = done.status == MTLCommandBufferStatusCompleted;
         dispatch_async(self->_presentThread, ^{
             @autoreleasepool {
-                BOOL submitted = ready && [self presentReal:real generated:generated
+                BOOL submitted = ready && [self presentReal:real onLayer:layer generated:generated
                                                   interval:interval feedback:feedback];
                 NSArray<dispatch_block_t> *callbacks;
                 @synchronized(self) {
@@ -88,15 +89,15 @@
     return YES;
 }
 
-- (BOOL)presentReal:(id<MTLTexture>)real generated:(id<MTLTexture>)generated
+- (BOOL)presentReal:(id<MTLTexture>)real onLayer:(CAMetalLayer *)layer generated:(id<MTLTexture>)generated
            interval:(CFTimeInterval)interval feedback:(void (^)(BOOL, CFTimeInterval))feedback {
-    if (_layer.hidden || !_layer.allowsNextDrawableTimeout || _layer.framebufferOnly ||
-        _layer.presentsWithTransaction || _layer.maximumDrawableCount != 3 ||
-        _layer.drawableSize.width != real.width || _layer.drawableSize.height != real.height) return NO;
+    if (layer.hidden || !layer.allowsNextDrawableTimeout || layer.framebufferOnly ||
+        layer.presentsWithTransaction || layer.maximumDrawableCount != 3 ||
+        layer.drawableSize.width != real.width || layer.drawableSize.height != real.height) return NO;
     // Preflight the real copy before committing either drawable. The serial queue is
     // the sole acquisition owner and orders the generated frame before its endpoint.
-    id<CAMetalDrawable> midpoint = generated ? [_layer nextDrawable] : nil;
-    id<CAMetalDrawable> realDrawable = [_layer nextDrawable];
+    id<CAMetalDrawable> midpoint = generated ? [layer nextDrawable] : nil;
+    id<CAMetalDrawable> realDrawable = [layer nextDrawable];
     id<MTLCommandBuffer> realBuffer = [_queue commandBuffer];
     if (![self encode:real into:realDrawable buffer:realBuffer]) return NO;
     if (midpoint) {
@@ -116,7 +117,10 @@
     [realDrawable addPresentedHandler:^(id<MTLDrawable> drawable) {
         feedback(NO, drawable.presentedTime);
     }];
-    [realBuffer presentDrawable:realDrawable afterMinimumDuration:generated ? interval / 2 : interval];
+    if (interval > 0)
+        [realBuffer presentDrawable:realDrawable afterMinimumDuration:generated ? interval / 2 : interval];
+    else
+        [realBuffer presentDrawable:realDrawable];
     [realBuffer commit];
     [realBuffer waitUntilCompleted];
     return realBuffer.status == MTLCommandBufferStatusCompleted;
