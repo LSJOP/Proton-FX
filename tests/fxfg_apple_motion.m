@@ -1,9 +1,12 @@
 #import "../fxfg/FXFGAppleMotion.h"
+#import "../fxfg/FXFGVTBridge.h"
+#import <QuartzCore/QuartzCore.h>
 #import <dispatch/dispatch.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <unistd.h>
 #include <string.h>
 
 static int W=1472, H=960;
@@ -180,9 +183,93 @@ static int vtField(void) {
     return all ? 0 : 1;
 }
 
+static id<MTLTexture> fixture10(id<MTLDevice> device,int dx,int dy) {
+    CVPixelBufferRef p=pattern(kCVPixelFormatType_OneComponent8,dx,dy);
+    if(!p) return nil;
+    uint32_t *pixels=malloc((size_t)W*H*sizeof(*pixels));
+    if(!pixels || CVPixelBufferLockBaseAddress(p,kCVPixelBufferLock_ReadOnly)) {
+        free(pixels);CFRelease(p);return nil;
+    }
+    const uint8_t *src=CVPixelBufferGetBaseAddress(p);
+    size_t stride=CVPixelBufferGetBytesPerRow(p);
+    for(int y=0;y<H;y++) for(int x=0;x<W;x++) {
+        uint32_t v=((uint32_t)src[(size_t)y*stride+x]*1023u+127u)/255u;
+        pixels[(size_t)y*W+x]=v|(v<<10)|(v<<20)|(3u<<30);
+    }
+    CVPixelBufferUnlockBaseAddress(p,kCVPixelBufferLock_ReadOnly);CFRelease(p);
+    MTLTextureDescriptor *d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGB10A2Unorm
+        width:W height:H mipmapped:NO];
+    d.storageMode=MTLStorageModeShared;d.usage=MTLTextureUsageShaderRead;
+    id<MTLTexture> tex=[device newTextureWithDescriptor:d];
+    [tex replaceRegion:MTLRegionMake2D(0,0,W,H) mipmapLevel:0 withBytes:pixels bytesPerRow:W*4];
+    free(pixels);
+    return tex;
+}
+
+static int vtStaging(const char *libraryPath) {
+    W=1920;H=1080;uniqueScene=YES;
+    id<MTLDevice> device=MTLCreateSystemDefaultDevice();
+    id<MTLCommandQueue> queue=[device newCommandQueue];
+    NSError *error=nil;
+    id<MTLLibrary> lib=[device newLibraryWithURL:[NSURL fileURLWithPath:[NSString stringWithUTF8String:libraryPath]] error:&error];
+    id<MTLFunction> f=[lib newFunctionWithName:@"fxfg_color_luma"];
+    if(!queue || !f) return 2;
+    id<MTLComputePipelineState> luma=[device newComputePipelineStateWithFunction:f error:&error];
+    FXFGVTBridge *bridge=[[FXFGVTBridge alloc] initWithQueue:queue lumaPipeline:luma
+                     colorSize:MTLSizeMake(W,H,1) calibratedGridSize:MTLSizeMake(120,68,1)];
+    id<MTLTexture> previous=fixture10(device,0,0),current=fixture10(device,24,-8);
+    if(!bridge||!previous||!current) return 2;
+    FXFGStream stream={1,2,3,4};
+    FXFGTextureStamp old={stream,1,11,W,H},now={stream,2,12,W,H};
+    __block FXFGVTField *field=nil;
+    dispatch_semaphore_t completed=dispatch_semaphore_create(0);
+    id<MTLCommandBuffer> cb=[queue commandBuffer];
+    if(![bridge encodeOnProducer:cb previous:previous current:current previousStamp:old currentStamp:now
+                    deadline:CACurrentMediaTime()+1 completion:^(FXFGVTField *result) {
+        field=result;dispatch_semaphore_signal(completed);
+    }]) return 3;
+    id<MTLCommandBuffer> busy=[queue commandBuffer];
+    if([bridge encodeOnProducer:busy previous:previous current:current previousStamp:old currentStamp:now
+                     deadline:CACurrentMediaTime()+1 completion:^(FXFGVTField *result) {(void)result;}]) return 3;
+    if(!dispatch_semaphore_wait(completed,DISPATCH_TIME_NOW)) return 3; // never before producer GPU completion
+    [cb commit];
+    if(dispatch_semaphore_wait(completed,dispatch_time(DISPATCH_TIME_NOW,3*NSEC_PER_SEC))) return 4;
+    if(!field || field.previousColor.allocation!=11 || field.currentColor.allocation!=12 ||
+        field.grid.pixelFormat!=MTLPixelFormatRG16Float || field.grid.width!=120 || field.grid.height!=68) return 5;
+    MTLTextureDescriptor *d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRG16Float
+                                                                                    width:120 height:68 mipmapped:NO];
+    d.storageMode=MTLStorageModeShared;
+    id<MTLTexture> witness=[device newTextureWithDescriptor:d];
+    id<MTLCommandBuffer> copy=[queue commandBuffer];
+    id<MTLBlitCommandEncoder> blit=[copy blitCommandEncoder];
+    if(!witness||!blit) return 5;
+    [blit copyFromTexture:field.grid toTexture:witness];[blit endEncoding];
+    [copy commit];[copy waitUntilCompleted]; // only in the correctness witness
+    if(copy.status!=MTLCommandBufferStatusCompleted) return 5;
+    uint16_t vector[2]={0,0};
+    [witness getBytes:vector bytesPerRow:sizeof(vector) fromRegion:MTLRegionMake2D(60,34,1,1) mipmapLevel:0];
+    float x=fp16(vector[0]),y=fp16(vector[1]);
+    if(!isfinite(x)||!isfinite(y)||hypotf(x+24,y-8)>3) return 6;
+    field=nil;
+    __block BOOL lateCallback=NO;
+    id<MTLCommandBuffer> late=[queue commandBuffer];
+    const double expires=CACurrentMediaTime()+.030;
+    if(![bridge encodeOnProducer:late previous:previous current:current previousStamp:old currentStamp:now
+                    deadline:expires completion:^(FXFGVTField *result) {
+        lateCallback=YES;field=result;dispatch_semaphore_signal(completed);
+    }]) return 7;
+    usleep(50000); // deterministic expired request before actually submitting GPU work
+    [late commit];
+    if(dispatch_semaphore_wait(completed,dispatch_time(DISPATCH_TIME_NOW,3*NSEC_PER_SEC))||
+        !lateCallback||field) return 8;
+    printf("PASS: 1080p RGB10A2 GPU staging, exact paired lease, wait-free admission, late drop, Metal field=(%.2f,%.2f)\n",x,y);
+    return 0;
+}
+
 int main(int argc,char **argv) {
     @autoreleasepool {
         if (argc==2 && !strcmp(argv[1],"--vt-1080-field")) return vtField();
+        if (argc==3 && !strcmp(argv[1],"--vt-metal-staging")) return vtStaging(argv[2]);
         if (argc!=1) return 2;
         id<MTLDevice> device=MTLCreateSystemDefaultDevice();
         CVMetalTextureCacheRef cache=NULL;
