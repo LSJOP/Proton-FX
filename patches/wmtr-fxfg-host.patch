@@ -40,14 +40,15 @@ diff --git a/wmtr/src/wmtr_host.m b/wmtr/src/wmtr_host.m
  }
 
  /* the client released its last reference to the queue (executor) */
-@@ -1117,8 +1133,19 @@
+@@ -1117,8 +1133,20 @@
      stream_capture_present(cb, (id)((struct unixcall_generic_obj_obj_noret *)params)->arg);
      double duration = call == 48 ? ((struct unixcall_generic_obj_obj_double_noret *)params)->arg1 : 0;
      trace_drawable_present((id)((struct unixcall_generic_obj_obj_noret *)params)->arg, duration);
 +#ifdef FXFG_HOST
 +    id<CAMetalDrawable> drawable = (id)((struct unixcall_generic_obj_obj_noret *)params)->arg;
-+    fxfg_observe_present(drawable);
-+    if (fxfg_try_acquired_present(cb, drawable, duration, call == 48)) return STATUS_SUCCESS;
++    BOOL adopted = fxfg_try_acquired_present(cb, drawable, duration, call == 48);
++    fxfg_observe_present(drawable, adopted);
++    if (adopted) return STATUS_SUCCESS;
 +#endif
    }
    NTSTATUS st = f(params);
