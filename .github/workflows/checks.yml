@@ -73,7 +73,7 @@ jobs:
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
         with:
           path: .local/build/fxfg-source-*/work/cache/dxmt
-          key: fxfg-fx1917-dxmt-source-v1
+          key: fxfg-dxmt-source-v2
       - name: Check the pinned development host (compile and ABI exports only)
         run: |
           set -euo pipefail
@@ -96,9 +96,9 @@ jobs:
           printf '%s\n' 'Compile/link only. Run fxfg_gpu --bound on an Apple Silicon Mac with macOS 26+.' \
             'The ARM64 executor is compile-only; no GPU result, vendor binary, installation receipt or game verification is included.' > README.txt
           # A tarball preserves the executable mode through the Actions artifact ZIP.
-          tar -czf "${RUNNER_TEMP}/fxfg-arm64-compile-fixture.tar.gz" fxfg_gpu libwmtr_host.dylib SHA256SUMS SOURCE-COMMIT README.txt
+          tar -czf "${RUNNER_TEMP}/fxfg-arm64-compile-fixture.tar.gz" fxfg_gpu libwmtr_host.dylib SHA256SUMS SOURCE-COMMIT FX-SOURCE README.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: github.ref == 'refs/heads/dev/dot'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev/dot' || github.ref == 'refs/heads/dev/fxfg')
         with:
           name: fxfg-arm64-compile-fixture
           path: ${{ runner.temp }}/fxfg-arm64-compile-fixture.tar.gz

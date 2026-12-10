@@ -7,7 +7,7 @@ import stat
 import tempfile
 import time
 
-ROOT = Path(__file__).resolve().parents[1] / ".local/config/fxfg"
+ROOT = (Path(__file__).resolve().parents[1] / ".local").resolve() / "config/fxfg"
 
 
 def main():

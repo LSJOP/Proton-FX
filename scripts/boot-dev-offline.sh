@@ -2,9 +2,9 @@
 # Boot the bound DEV-NATIVE image with the signed FX layer. Networking is disabled by default.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-root=$(pwd -P)
-dev="$root/.local/environments/DEV-NATIVE"
-app="$root/.local/FX/FX Steam Launcher - Proton.app"
+data=$(cd .local && pwd -P)
+dev="$data/environments/DEV-NATIVE"
+app="$data/FX/FX Steam Launcher - FXFG 1.10.1.app"
 disk="$dev/steamos.img"
 if [[ $# -gt 2 || ($# -eq 2 && ($1 != --verify-running || $2 != --online)) ||
       ($# -eq 1 && $1 != --preflight && $1 != --verify-running && $1 != --online) ]]; then
@@ -110,27 +110,27 @@ fi
 umask 077
 unset PROTON_FX_FXFG_CONTROL PROTON_FX_FXFG_VENDOR
 if [[ ${PROTON_FX_DEV_FXFG:-0} == 1 ]]; then
-    fxfg="$root/.local/artifacts/fxfg"
-    test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = 1.9.17
+    fxfg="$data/artifacts/fxfg-1.10.1"
+    test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = 1.10.1
     codesign --verify --strict "$wmtr"
     test "$(shasum -a 256 < "$wmtr" | awk '{print $1}')" = "$(cat "$fxfg/vendor.sha256")"
     (cd "$fxfg" && shasum -a 256 -c SHA256SUMS)
     codesign --verify --strict "$fxfg/libwmtr_host.dylib"
     export PROTON_FX_FXFG_VENDOR="$wmtr"
-    export PROTON_FX_FXFG_CONTROL="$root/.local/config/fxfg"
+    export PROTON_FX_FXFG_CONTROL="$data/config/fxfg"
     mkdir -p -m 700 "$PROTON_FX_FXFG_CONTROL"
     test "$PROTON_FX_FXFG_CONTROL" = "$(cd "$PROTON_FX_FXFG_CONTROL" && pwd -P)"
     wmtr="$fxfg/libwmtr_host.dylib"
 fi
-fx_home="$root/.local/config/fx-home"
-logs="$root/.local/logs"
-tmp="$root/.local/cache/tmp"
+fx_home="$data/config/fx-home-fxfg-1.10.1"
+logs="$data/logs"
+tmp="$data/cache/tmp"
 mkdir -p "$fx_home/Library/Preferences" "$logs" "$tmp"
 for directory in "$fx_home" "$logs" "$tmp"; do
     [[ $directory == "$(cd "$directory" && pwd -P)" ]] || exit 1
 done
 
-export STEAMAC_DEFAULTS_DOMAIN=io.github.lsjop.protonfx.native
+export STEAMAC_DEFAULTS_DOMAIN=io.github.lsjop.protonfx.fxfg
 export STEAMAC_GAME_STATS_FILE="$fx_home/Library/Application Support/Proton-FX/game-stats.json"
 export STEAMAC_STREAM_DIR="$fx_home/Library/Application Support/Proton-FX/stream"
 export HOME="$fx_home" CFFIXED_USER_HOME="$fx_home" TMPDIR="$tmp"
@@ -149,5 +149,5 @@ exec "$executable" \
     --no-crash-reports --cpus "$cpus" --mem "${PROTON_FX_DEV_MEM_MIB:-6144}" --display 1920x1080 --refresh 120 \
     --cmdline 'console=hvc0 loglevel=4 rootwait protonfx.dev_native=1' \
     --wmtr-lib "$wmtr" \
-    --frame-dump "$logs/dev-native-frame.png" \
-    --log "$logs/dev-native-offline-console.log"
+    --frame-dump "$logs/fxfg-1.10.1-frame.png" \
+    --log "$logs/fxfg-1.10.1-console.log"

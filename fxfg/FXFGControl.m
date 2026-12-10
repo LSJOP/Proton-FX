@@ -100,11 +100,11 @@ void fxfg_control_start(void) {
                 }
                 NSDictionary *status = @{
                     @"schema": @1, @"worker_pid": @(getpid()), @"updated_at": @([NSDate date].timeIntervalSince1970),
-                    @"requested": @(want), @"supported": @(supported), @"active": @NO, @"state": state,
+                    @"requested": @(want), @"supported": @(supported), @"active": @NO, @"state": state, @"fx_version": @"1.10.1",
                     @"wmtr_present_requests_per_second": elapsed > 0 ? @(recentSource / elapsed) : NSNull.null,
                     @"real_presented_fps": elapsed > 0 ? @(recentReal / elapsed) : NSNull.null,
                     @"final_presented_fps": elapsed > 0 ? @(recentReal / elapsed) : NSNull.null,
-                    @"generated_presentations": @0, @"temporal_scale_calls_in_sample": @(recentTemporal)
+                    @"generated_presentations": @0, @"generated_presented_fps": elapsed > 0 ? @0 : NSNull.null, @"temporal_scale_calls_in_sample": @(recentTemporal)
                 };
                 NSData *json = [NSJSONSerialization dataWithJSONObject:status options:NSJSONWritingSortedKeys error:nil];
                 [json writeToFile:statusPath options:NSDataWritingAtomic error:nil];

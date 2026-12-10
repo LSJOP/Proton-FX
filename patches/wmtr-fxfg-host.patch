@@ -1,41 +1,46 @@
 diff --git a/wmtr/src/wmtr_host.m b/wmtr/src/wmtr_host.m
 --- a/wmtr/src/wmtr_host.m
 +++ b/wmtr/src/wmtr_host.m
-@@ -28,7 +28,13 @@
+@@ -29,7 +29,15 @@
 
  typedef int NTSTATUS;
  typedef NTSTATUS (*impl_fn)(void *);
 +#ifdef FXFG_HOST
 +#include "FXFGControl.h"
++#include "FXFGSceneTrace.h"
 +extern const void *const *fxfg_vendor_table(void);
 +_Static_assert(WMTR_NCALLS == 147, "FXFG vendor table size");
++#define wmtr_impl_funcs (h->fxfg_impl)
 +#else
  extern const void *wmtr_impl_funcs[];
 +#endif
 
  #define STATUS_SUCCESS 0
  #define STATUS_UNSUCCESSFUL ((NTSTATUS)0xC0000001)
-@@ -127,6 +133,9 @@
- /* open_encoder: an encoder (calls 30/31/32/129) whose endEncoding (33) has not run yet */
- struct object_entry { uint64_t value; uint32_t refs, pool_refs; uint8_t plain, open_encoder; };
+@@ -128,6 +136,10 @@
+ /* open_encoder: an encoder (calls 30/31/32/129) whose endEncoding (33) has not run yet; queue: from call 9 */
+ struct object_entry { uint64_t value; uint32_t refs, pool_refs; uint8_t plain, open_encoder, queue; };
  struct wmtr_host {
 +#ifdef FXFG_HOST
 +  const void *const *fxfg_impl;
++  FXFGSceneTrace fxfg_trace;
 +#endif
    struct wmtr_ring *ring;
    uint8_t *data;
    struct wmtr_slot *slots;
-@@ -954,6 +963,9 @@
-   default:
-     break;
-   }
+@@ -786,7 +798,11 @@
+ static void
+ qr_add_set(id<MTLCommandQueue> queue, const void *set) { /* as DXMT's call 137 */
+   struct unixcall_generic_obj_obj_noret p = {(obj_handle_t)queue, (obj_handle_t)set};
 +#ifdef FXFG_HOST
-+  const void *const *wmtr_impl_funcs = h->fxfg_impl;
++  ((impl_fn)fxfg_vendor_table()[137])(&p);
++#else
+   ((impl_fn)wmtr_impl_funcs[137])(&p);
 +#endif
-   impl_fn f = (impl_fn)wmtr_impl_funcs[call];
-   if (!f) return STATUS_UNSUCCESSFUL;
-   if (__builtin_expect(cs_state == 1, 0)) { /* render-pass profile (rows 220-239) */
-@@ -970,8 +982,14 @@
+ }
+
+ /* the client released its last reference to the queue (executor) */
+@@ -1117,8 +1133,17 @@
      stream_capture_present(cb, (id)((struct unixcall_generic_obj_obj_noret *)params)->arg);
      double duration = call == 48 ? ((struct unixcall_generic_obj_obj_double_noret *)params)->arg1 : 0;
      trace_drawable_present((id)((struct unixcall_generic_obj_obj_noret *)params)->arg, duration);
@@ -46,11 +51,14 @@ diff --git a/wmtr/src/wmtr_host.m b/wmtr/src/wmtr_host.m
    NTSTATUS st = f(params);
 +#ifdef FXFG_HOST
 +  if (st == STATUS_SUCCESS && call == 58) fxfg_observe_temporal_scale();
++  if (st == STATUS_SUCCESS && (call == 31 || call == 32 || call == 37 || call == 38 || call == 47 || call == 48) &&
++      h->fxfg_trace.remaining)
++    fxfg_scene_observe(&h->fxfg_trace, call, params, r->payload_size);
 +#endif
    if (st == STATUS_SUCCESS && call == 67 && !((struct unixcall_generic_obj_obj_ret *)params)->ret &&
        atomic_load_explicit(&h->missing_drawable_logs, memory_order_relaxed) < 4 &&
        atomic_fetch_add_explicit(&h->missing_drawable_logs, 1, memory_order_relaxed) < 4) {
-@@ -1309,6 +1327,11 @@
+@@ -1475,6 +1500,11 @@
      LOG(0, "ring magic/version mismatch (%x/%u)\n", R->magic, R->version);
      return NULL;
    }
@@ -62,12 +70,13 @@ diff --git a/wmtr/src/wmtr_host.m b/wmtr/src/wmtr_host.m
    static pthread_once_t fault_once = PTHREAD_ONCE_INIT;
    pthread_once(&fault_once, fault_install);
    struct wmtr_host *h = calloc(1, sizeof *h);
-@@ -1316,6 +1339,9 @@
+@@ -1482,6 +1512,10 @@
    h->data = (uint8_t *)ring + WMTR_RING_DATA_OFFSET;
    h->slots = (struct wmtr_slot *)((uint8_t *)ring + WMTR_SLOTS_OFFSET);
    h->ops = ops; h->ctx = ctx;
 +#ifdef FXFG_HOST
 +  h->fxfg_impl = fxfg_impl;
++  fxfg_scene_trace_start(&h->fxfg_trace);
 +#endif
    h->handles = calloc(WMTR_HANDLE_SLOTS, sizeof *h->handles);
    h->object_capacity = WMTR_HANDLE_SLOTS;

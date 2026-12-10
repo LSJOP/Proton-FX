@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-// The build helper binds this development executor to FX 1.9.17's existing DXMT implementation.
+// The build helper binds this development executor to FX 1.10.1's existing DXMT implementation.
 static const void *const *table;
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 
@@ -22,7 +22,7 @@ static void openVendor(void) {
     if (abi && abi() == 1 && dispatch && end &&
         (uintptr_t)end == (uintptr_t)dispatch + 147 * sizeof(void *)) {
         table = dispatch;
-        fprintf(stderr, "FXFG loaded FX 1.9.17 DXMT dispatch table (ABI 1, 147 slots)\n");
+        fprintf(stderr, "FXFG loaded FX 1.10.1 DXMT dispatch table (ABI 1, 147 slots)\n");
     } else {
         fprintf(stderr, "FXFG vendor dispatch ABI mismatch\n");
         dlclose(handle);

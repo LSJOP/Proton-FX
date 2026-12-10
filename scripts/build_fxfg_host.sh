@@ -1,15 +1,25 @@
 #!/bin/bash
-# Reuse the WineMetal/DXMT implementation in the signed FX 1.9.17 App.
+# Reuse the WineMetal/DXMT implementation in the signed FX 1.10.1 App.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd -P)
-pin=30db882e366ec0eb0b8ca16524ff43fb26c7eb03
+pin=62e3371f3ae2aaa0af12dec304e5cc14e105c345
 source="$root/.local/build/fxfg-source-$pin"
-out="$root/.local/artifacts/fxfg"
-app="$root/.local/FX/FX Steam Launcher - Proton.app"
+out="$root/.local/artifacts/fxfg-1.10.1"
+app="$root/.local/FX/FX Steam Launcher - FXFG 1.10.1.app"
 stock="$app/Contents/Frameworks/libwmtr_host.dylib"
 
-mkdir -p "$source" "$out"
+mkdir -p "$out"
+staging=$(mktemp -d "$out/build.XXXXXXXX")
+trap 'rm -rf "$staging"' EXIT
+if [[ ${1:-} == --stage ]]; then
+    fixture=$(cd "$2" && pwd -P)
+    (cd "$fixture" && shasum -a 256 -c SHA256SUMS)
+    test "$(cat "$fixture/SOURCE-COMMIT")" = "$(git rev-parse HEAD)"
+    test "$(cat "$fixture/FX-SOURCE")" = "$pin"
+    cp "$fixture/libwmtr_host.dylib" "$staging/"
+else
+mkdir -p "$source"
 if [[ ! -d "$source/.git" ]]; then
     git -C "$source" init -q
     git -C "$source" fetch --quiet --no-tags --depth=1 https://github.com/fxgl/steamac.git "$pin"
@@ -21,8 +31,6 @@ if [[ ! -d "$source/work/src/dxmt/include/native/directx" ]]; then
     bash "$source/host/dxmt/build.sh" fetch
 fi
 
-staging=$(mktemp -d "$out/build.XXXXXXXX")
-trap 'rm -rf "$staging"' EXIT
 git -C "$source" show HEAD:wmtr/src/wmtr_host.m > "$staging/wmtr_host.m"
 # Apply the tracked patch to the build input without touching the shared upstream.
 mkdir -p "$staging/wmtr/src"
@@ -32,18 +40,20 @@ flags=(-arch arm64 -mmacosx-version-min=15.0 -O2 -Wall -Wno-unused-function)
 includes=(-I "$root/fxfg" -I "$source/wmtr/include" -I "$source/wmtr/src"
     -I "$source/host/vrhost/include" -I "$source/guest/vr/include"
     -I "$source/work/src/dxmt/src/winemetal" -I "$source/work/src/dxmt/src/airconv")
-for input in "$staging/wmtr/src/wmtr_host.m" "$source/wmtr/src/wmtr_vr.m"; do
+for input in "$staging/wmtr/src/wmtr_host.m" "$source/wmtr/src/wmtr_vr.m" "$source/wmtr/src/wmtr_store.m"; do
     xcrun clang "${flags[@]}" "${includes[@]}" -DFXFG_HOST \
-        -DWMTRCallbackState=FXFGWMTRCallbackState -DWMTRStreamLayerObserver=FXFGWMTRStreamLayerObserver -c "$input" -o "$staging/$(basename "$input").o"
+        -DWmtrStoreCache=FXFGWmtrStoreCache -DWMTRCallbackState=FXFGWMTRCallbackState -DWMTRStreamLayerObserver=FXFGWMTRStreamLayerObserver -c "$input" -o "$staging/$(basename "$input").o"
 done
-for input in FXFGControl FXFGInterpolator FXFGVendor; do
-    xcrun clang "${flags[@]}" -Wextra -Werror -fobjc-arc -c "$root/fxfg/$input.m" -o "$staging/$input.o"
+for input in FXFGControl FXFGInterpolator FXFGVendor FXFGSceneTrace; do
+    xcrun clang "${flags[@]}" "${includes[@]}" -Wextra -Werror -fobjc-arc -c "$root/fxfg/$input.m" -o "$staging/$input.o"
 done
 xcrun clang "${flags[@]}" -std=c11 -Wextra -Werror -c "$root/fxfg/FXFGFrameGate.c" -o "$staging/FXFGFrameGate.o"
 xcrun clang "${flags[@]}" -dynamiclib -install_name @rpath/libwmtr_fxfg_host.dylib \
     "$staging"/*.o -framework Metal -framework MetalFX -framework Foundation \
     -framework QuartzCore -framework Cocoa -framework IOSurface -o "$staging/libwmtr_host.dylib"
 codesign -s - "$staging/libwmtr_host.dylib"
+fi
+xcrun lipo "$staging/libwmtr_host.dylib" -verify_arch arm64
 codesign --verify --strict "$staging/libwmtr_host.dylib"
 
 if [[ ${1:-} == --check ]]; then
@@ -53,9 +63,10 @@ if [[ ${1:-} == --check ]]; then
         [[ "$2" == /* && ! -e "$2" ]]
         cp "$staging/libwmtr_host.dylib" "$2"
     fi
+    if [[ -n ${2:-} ]]; then printf '%s\n' "$pin" > "$(dirname "$2")/FX-SOURCE"; fi
     exit
 fi
-test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = 1.9.17
+test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = 1.10.1
 codesign --verify --strict \
     -R='anchor apple generic and certificate leaf[subject.OU] = "V25VKGTW55" and identifier "es.fxgam.steamac"' "$app"
 codesign --verify --strict "$stock"
