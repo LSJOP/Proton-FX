@@ -86,8 +86,8 @@ jobs:
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/fxfg-fixture"
           xcrun clang -arch arm64 -fobjc-arc -Wall -Wextra -Werror -mmacosx-version-min=26.0 \
-            -framework Foundation -framework Metal -framework MetalFX \
-            fxfg/FXFGInterpolator.m fxfg/FXFGFrameGate.c tests/fxfg_gpu.m -o "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu"
+            -framework Cocoa -framework QuartzCore -framework Metal -framework MetalFX \
+            fxfg/FXFGInterpolator.m fxfg/FXFGPresenter.m fxfg/FXFGFrameGate.c tests/fxfg_gpu.m -o "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu"
           xcrun lipo "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu" -verify_arch arm64
           cd "${RUNNER_TEMP}/fxfg-fixture"
           shasum -a 256 fxfg_gpu libwmtr_host.dylib > SHA256SUMS

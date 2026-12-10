@@ -1,0 +1,89 @@
+#import "FXFGPresenter.h"
+#include <math.h>
+#include <stdatomic.h>
+
+@implementation FXFGPresenter {
+    CAMetalLayer *_layer;
+    id<MTLCommandQueue> _queue;
+    dispatch_queue_t _presentThread;
+    atomic_bool _busy;
+}
+
+- (instancetype)initWithLayer:(CAMetalLayer *)layer {
+    self = [super init];
+    if (!self || !layer.device || !layer.allowsNextDrawableTimeout ||
+        layer.maximumDrawableCount != 3 || layer.presentsWithTransaction) return nil;
+    _layer = layer;
+    _queue = [layer.device newCommandQueue];
+    _presentThread = dispatch_queue_create("Proton-FX.FXFG.present", DISPATCH_QUEUE_SERIAL);
+    atomic_init(&_busy, false);
+    return _queue ? self : nil;
+}
+
+- (BOOL)encode:(id<MTLTexture>)source into:(id<CAMetalDrawable>)drawable
+        buffer:(id<MTLCommandBuffer>)buffer {
+    id<MTLTexture> target = drawable.texture;
+    if (!target || !buffer || source.device != target.device || source.pixelFormat != target.pixelFormat ||
+        source.width != target.width || source.height != target.height) return NO;
+    id<MTLBlitCommandEncoder> blit = [buffer blitCommandEncoder];
+    if (!blit) return NO;
+    [blit copyFromTexture:source toTexture:target];
+    [blit endEncoding];
+    return YES;
+}
+
+- (BOOL)offerReal:(id<MTLTexture>)real generated:(id<MTLTexture>)generated
+            after:(id<MTLCommandBuffer>)producer frameInterval:(CFTimeInterval)interval
+         feedback:(void (^)(BOOL, CFTimeInterval))feedback completion:(void (^)(BOOL))completion {
+    if (!real || producer.device != _queue.device || !isfinite(interval) || interval <= 0 ||
+        atomic_exchange_explicit(&_busy, true, memory_order_acq_rel)) return NO;
+
+    [producer addCompletedHandler:^(id<MTLCommandBuffer> done) {
+        // A failed producer never leaves a GPU wait for an event that cannot be signaled.
+        BOOL ready = done.status == MTLCommandBufferStatusCompleted;
+        dispatch_async(self->_presentThread, ^{
+            @autoreleasepool {
+                BOOL submitted = ready && [self presentReal:real generated:generated
+                                                  interval:interval feedback:feedback];
+                atomic_store_explicit(&self->_busy, false, memory_order_release);
+                completion(submitted);
+            }
+        });
+    }];
+    return YES;
+}
+
+- (BOOL)presentReal:(id<MTLTexture>)real generated:(id<MTLTexture>)generated
+           interval:(CFTimeInterval)interval feedback:(void (^)(BOOL, CFTimeInterval))feedback {
+    if (_layer.hidden || !_layer.allowsNextDrawableTimeout || _layer.framebufferOnly ||
+        _layer.presentsWithTransaction || _layer.maximumDrawableCount != 3 ||
+        _layer.drawableSize.width != real.width || _layer.drawableSize.height != real.height) return NO;
+    // Preflight the real copy before committing either drawable. The serial queue is
+    // the sole acquisition owner and orders the generated frame before its endpoint.
+    id<CAMetalDrawable> midpoint = generated ? [_layer nextDrawable] : nil;
+    id<CAMetalDrawable> realDrawable = [_layer nextDrawable];
+    id<MTLCommandBuffer> realBuffer = [_queue commandBuffer];
+    if (![self encode:real into:realDrawable buffer:realBuffer]) return NO;
+    if (midpoint) {
+        id<MTLCommandBuffer> midpointBuffer = [_queue commandBuffer];
+        if ([self encode:generated into:midpoint buffer:midpointBuffer]) {
+            [midpoint addPresentedHandler:^(id<MTLDrawable> drawable) {
+                feedback(YES, drawable.presentedTime);
+            }];
+            [midpointBuffer presentDrawable:midpoint afterMinimumDuration:interval / 2];
+            [midpointBuffer commit];
+        } else {
+            generated = nil;
+        }
+    } else {
+        generated = nil;
+    }
+    [realDrawable addPresentedHandler:^(id<MTLDrawable> drawable) {
+        feedback(NO, drawable.presentedTime);
+    }];
+    [realBuffer presentDrawable:realDrawable afterMinimumDuration:generated ? interval / 2 : interval];
+    [realBuffer commit];
+    [realBuffer waitUntilCompleted];
+    return realBuffer.status == MTLCommandBufferStatusCompleted;
+}
+@end

@@ -44,7 +44,7 @@ for input in "$staging/wmtr/src/wmtr_host.m" "$source/wmtr/src/wmtr_vr.m" "$sour
     xcrun clang "${flags[@]}" "${includes[@]}" -DFXFG_HOST \
         -DWmtrStoreCache=FXFGWmtrStoreCache -DWMTRCallbackState=FXFGWMTRCallbackState -DWMTRStreamLayerObserver=FXFGWMTRStreamLayerObserver -c "$input" -o "$staging/$(basename "$input").o"
 done
-for input in FXFGControl FXFGInterpolator FXFGVendor FXFGSceneTrace; do
+for input in FXFGControl FXFGInterpolator FXFGVendor FXFGSceneTrace FXFGPresenter; do
     xcrun clang "${flags[@]}" "${includes[@]}" -Wextra -Werror -fobjc-arc -c "$root/fxfg/$input.m" -o "$staging/$input.o"
 done
 xcrun clang "${flags[@]}" -std=c11 -Wextra -Werror -c "$root/fxfg/FXFGFrameGate.c" -o "$staging/FXFGFrameGate.o"
