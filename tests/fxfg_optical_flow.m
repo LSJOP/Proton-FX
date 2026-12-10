@@ -3,9 +3,10 @@
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define CHECK(x) do { if (!(x)) { fprintf(stderr, "FAIL line %d: %s\n", __LINE__, #x); return 1; } } while (0)
-enum { W = 1472, H = 960, DW = 736, DH = 480 };
+static int W = 1472, H = 960, DW = 736, DH = 480;
 static id<MTLTexture> tex(id<MTLDevice> dev, NSUInteger w, NSUInteger h, MTLPixelFormat f) {
     MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:f width:w height:h mipmapped:NO];
     d.storageMode = MTLStorageModeShared;
@@ -21,8 +22,15 @@ static uint8_t lum(int x, int y) {
 static void scene(id<MTLTexture> t, uint8_t *pixels, int dx, int dy) {
     for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) {
         size_t i = ((size_t)y*W+(size_t)x)*4;
-        pixels[i] = pixels[i+1] = pixels[i+2] = lum(x-dx, y-dy);
-        pixels[i+3] = 255;
+        uint8_t y8 = lum(x-dx, y-dy);
+        if (t.pixelFormat == MTLPixelFormatRGB10A2Unorm) {
+            uint32_t c = ((uint32_t)y8 * 1023u + 127u) / 255u;
+            uint32_t pixel = c | (c << 10) | (c << 20) | (3u << 30);
+            memcpy(pixels + i, &pixel, sizeof(pixel));
+        } else {
+            pixels[i] = pixels[i+1] = pixels[i+2] = y8;
+            pixels[i+3] = 255;
+        }
     }
     [t replaceRegion:MTLRegionMake2D(0,0,W,H) mipmapLevel:0 withBytes:pixels bytesPerRow:W*4];
 }
@@ -34,7 +42,8 @@ static float half_value(uint16_t raw) {
 }
 int main(int argc, char **argv) {
     @autoreleasepool {
-        CHECK(argc == 2);
+        CHECK(argc == 2 || (argc == 3 && strcmp(argv[2], "--1080p") == 0));
+        if (argc == 3) { W = 1920; H = 1080; DW = 1600; DH = 900; }
         id<MTLDevice> d = MTLCreateSystemDefaultDevice();
         CHECK(d);
         NSError *error = nil;
@@ -46,8 +55,9 @@ int main(int argc, char **argv) {
         FXFGOpticalFlow *flow = [[FXFGOpticalFlow alloc] initWithLibrary:lib queue:q
             colorSize:MTLSizeMake(W,H,1) depthSize:MTLSizeMake(DW,DH,1) error:&error];
         CHECK(flow);
-        id<MTLTexture> previous = tex(d,W,H,MTLPixelFormatBGRA8Unorm);
-        id<MTLTexture> current = tex(d,W,H,MTLPixelFormatBGRA8Unorm);
+        MTLPixelFormat color = argc == 3 ? MTLPixelFormatRGB10A2Unorm : MTLPixelFormatBGRA8Unorm;
+        id<MTLTexture> previous = tex(d,W,H,color);
+        id<MTLTexture> current = tex(d,W,H,color);
         id<MTLTexture> depth = tex(d,DW,DH,MTLPixelFormatR32Float);
         id<MTLTexture> witness = tex(d,DW,DH,MTLPixelFormatRG16Float);
         CHECK(previous && current && depth && witness);
@@ -79,7 +89,8 @@ int main(int argc, char **argv) {
                 const unsigned at=((unsigned)y*DW+(unsigned)x)*2;
                 const float vx=half_value(vectors[at]), vy=half_value(vectors[at+1]);
                 CHECK(isfinite(vx) && isfinite(vy));
-                epe+=hypotf(vx+(float)offsets[i][0]/2.f,vy+(float)offsets[i][1]/2.f);
+                epe+=hypotf(vx+(float)offsets[i][0]*(float)DW/(float)W,
+                            vy+(float)offsets[i][1]*(float)DH/(float)H);
                 ++count;
             }
             printf("translation (%d,%d), depth-grid mean endpoint error %.3f px\n", offsets[i][0],offsets[i][1],epe/count);

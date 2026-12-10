@@ -170,7 +170,8 @@ static BOOL encode_optical_flow(id<MTLCommandBuffer> cb, FfxOFContext *ctx,
 
 static BOOL color_usable(id<MTLTexture> t, id<MTLTexture> luma) {
     return t.device == luma.device && t.textureType == MTLTextureType2D && t.sampleCount == 1 &&
-        t.pixelFormat == MTLPixelFormatBGRA8Unorm && t.width == luma.width && t.height == luma.height &&
+        (t.pixelFormat == MTLPixelFormatBGRA8Unorm || t.pixelFormat == MTLPixelFormatRGB10A2Unorm) &&
+        t.width == luma.width && t.height == luma.height &&
         (t.usage & MTLTextureUsageShaderRead) && !t.framebufferOnly &&
         t.storageMode != MTLStorageModeMemoryless && t.hazardTrackingMode != MTLHazardTrackingModeUntracked;
 }
@@ -179,7 +180,7 @@ static BOOL color_usable(id<MTLTexture> t, id<MTLTexture> luma) {
                            depth:(id<MTLTexture>)depth
                          viewport:(FXFGColorViewport)v {
     if (cb.commandQueue != _queue || cb.status != MTLCommandBufferStatusNotEnqueued ||
-        prev == curr || !color_usable(prev, _ctx.lumaA[0]) || !color_usable(curr, _ctx.lumaA[0]) ||
+        prev == curr || prev.pixelFormat != curr.pixelFormat || !color_usable(prev, _ctx.lumaA[0]) || !color_usable(curr, _ctx.lumaA[0]) ||
         depth.device != _queue.device || depth.textureType != MTLTextureType2D ||
         depth.pixelFormat != MTLPixelFormatR32Float || depth.width != _motion.width ||
         depth.height != _motion.height || depth.framebufferOnly ||

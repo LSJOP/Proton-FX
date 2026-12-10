@@ -31,7 +31,8 @@ typedef enum {
     FXFGStockInvalidMetadata,
     FXFGStockMissedDeadline,
     FXFGSeedHistory,
-    FXFGInterpolate
+    FXFGInterpolate,
+    FXFGStockInputBusy
 } FXFGDisposition;
 
 typedef struct {

@@ -2,7 +2,61 @@
 #include <assert.h>
 #include <math.h>
 
+static void check_presenter_offer(void) {
+    const FXFGStream stream = {21,22,23,24};
+    FXFGSceneInterval i = {
+        .previousColor={stream,101,200,1920,1080}, .currentColor={stream,102,201,1920,1080},
+        .depth={stream,102,202,1600,900}, .motion={stream,102,203,1600,900},
+        .orderedQueue=31, .orderedTextureAccess=true,
+        .previousPresentation=11, .currentPresentation=11.02, .readyAt=11.004,
+        .nearPlane=.25f, .farPlane=170, .verticalFOV=72, .aspectRatio=16.f/9.f,
+        .motionScaleX=2, .motionScaleY=2, .normalizedDepth=true, .motionCurrentToPrevious=true,
+        .engineInputs=true
+    };
+    FXFGInputBinding b = {
+        .images={.viewport={0,0,1920,1080}, .verifiedDepthAndProjection=true,
+            .verifiedViewport=true, .continuousScene=true, .motionJitterCompatible=true, .hudSafePair=true},
+        .projectionColor=i.currentColor, .motionHistory=i.previousColor, .colorPass=7, .depthPass=8, .projectionPass=9, .motionPass=10,
+        .configuration=11, .motionCalibrationVerified=true
+    };
+    FXFGSceneInterval out = {0};
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputEngine,&out).disposition == FXFGSeedHistory);
+    assert(out.engineInputs && !out.verifiedDerivedMotion && out.motionScaleX == 2);
+    b.projectionColor.frame--;
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputEngine,&out).disposition == FXFGStockMismatchedFrame);
+    b.projectionColor=i.currentColor;
+    b.motionHistory.allocation++; // stale Apple callback even though frame number agrees
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputEngine,&out).disposition == FXFGStockMismatchedFrame);
+    b.motionHistory=i.previousColor;
+    i.motion.stream.generation++;
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputEngine,&out).disposition == FXFGStockMismatchedFrame);
+    i.motion.stream=stream;
+    i.readyAt=11.011;
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputEngine,&out).disposition == FXFGStockMissedDeadline);
+    i.readyAt=11.004;
+    b.images.hudSafePair=false;
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputEngine,&out).disposition == FXFGStockMissingProvenance);
+    b.images.hudSafePair=true; b.images.continuousScene=false;
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputFGMetal,&out).disposition == FXFGStockMissingProvenance);
+    b.images.continuousScene=true; b.motionPass=0;
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputEngine,&out).disposition == FXFGStockMissingProvenance);
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputFGMetal,&out).disposition == FXFGSeedHistory);
+    assert(!out.engineInputs && out.verifiedDerivedMotion && out.motionScaleX == 1 && out.motionScaleY == 1);
+    b.motionPass=10;
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputCalibratedExternal,&out).disposition == FXFGStockMissingProvenance);
+    i.engineInputs=false;
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputCalibratedExternal,&out).disposition == FXFGStockMissingProvenance);
+    i.motionScaleX=i.motionScaleY=1;
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputCalibratedExternal,&out).disposition == FXFGSeedHistory);
+    assert(out.verifiedDerivedMotion && !out.engineInputs);
+    b.motionCalibrationVerified=false;
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputCalibratedExternal,&out).disposition == FXFGStockMissingProvenance);
+    b.motionCalibrationVerified=true; b.projectionPass=0;
+    assert(fxfg_input_prepare(&i,i.motion,b,FXFGInputFGMetal,&out).disposition == FXFGStockMissingProvenance);
+}
+
 int main(void) {
+    check_presenter_offer();
     FXFGStream stream = {1, 2, 3, 4};
     FXFGSceneInterval source = {
         .previousColor = {stream, 9, 101, 1472, 960},

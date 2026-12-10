@@ -1,4 +1,5 @@
 #import "FXFGControl.h"
+#import "FXFGPresenter.h"
 #import <Foundation/Foundation.h>
 #import <MetalFX/MetalFX.h>
 #include <fcntl.h>
@@ -8,19 +9,42 @@
 
 // Odd epochs are enabled. A late drawable callback cannot count in a subsequent enabled session.
 static atomic_uint_fast64_t requestEpoch;
-static atomic_uint_fast64_t sourceSubmissions, realPresented, temporalCalls;
+static atomic_uint_fast64_t sourceSubmissions, realPresented, temporalCalls, adopted, declined;
+static atomic_bool acquiredMode, offscreenMode;
+
+BOOL fxfg_offscreen_requested(void) {
+    return atomic_load_explicit(&offscreenMode, memory_order_relaxed) &&
+           (atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1);
+}
+static atomic_uint_fast64_t acquiredCallbacks, acquiredShown, stockCallbacks, stockShown;
+
+BOOL fxfg_try_acquired_present(id<MTLCommandBuffer> buffer, id<CAMetalDrawable> drawable,
+                               CFTimeInterval duration, BOOL timed) {
+    if (!atomic_load_explicit(&acquiredMode, memory_order_relaxed) ||
+        !(atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1)) return NO;
+    BOOL accepted = [FXFGPresenter scheduleAcquiredReal:drawable on:buffer minimumDuration:duration timed:timed];
+    atomic_fetch_add_explicit(accepted ? &adopted : &declined, 1, memory_order_relaxed);
+    return accepted;
+}
 
 void fxfg_observe_temporal_scale(void) {
     if (atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1)
         atomic_fetch_add_explicit(&temporalCalls, 1, memory_order_relaxed);
 }
 
-void fxfg_observe_present(id<CAMetalDrawable> drawable) {
+void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired) {
     uint64_t epoch = atomic_load_explicit(&requestEpoch, memory_order_relaxed);
-    if (!(epoch & 1)) return;
-    atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
+    BOOL diagnostic = atomic_load_explicit(&acquiredMode, memory_order_relaxed);
+    if (!(epoch & 1) && !diagnostic) return;
+    if (epoch & 1) atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
     [drawable addPresentedHandler:^(id<MTLDrawable> presented) {
-        if (presented.presentedTime > 0 && atomic_load_explicit(&requestEpoch, memory_order_relaxed) == epoch)
+        BOOL shown = presented.presentedTime > 0;
+        if (diagnostic) {
+            atomic_fetch_add_explicit(acquired ? &acquiredCallbacks : &stockCallbacks, 1, memory_order_relaxed);
+            if (shown)
+                atomic_fetch_add_explicit(acquired ? &acquiredShown : &stockShown, 1, memory_order_relaxed);
+        }
+        if (shown && (epoch & 1) && atomic_load_explicit(&requestEpoch, memory_order_relaxed) == epoch)
             atomic_fetch_add_explicit(&realPresented, 1, memory_order_relaxed);
     }];
 }
@@ -54,6 +78,10 @@ void fxfg_control_start(void) {
             supported = device && [MTLFXFrameInterpolatorDescriptor supportsDevice:device];
         }
 
+        const char *mode = getenv("PROTON_FX_FXFG_ACQUIRED_REAL");
+        atomic_store_explicit(&acquiredMode, mode && strcmp(mode, "1") == 0, memory_order_relaxed);
+        const char *offscreen = getenv("PROTON_FX_FXFG_OFFSCREEN_REAL");
+        atomic_store_explicit(&offscreenMode, offscreen && strcmp(offscreen, "1") == 0, memory_order_relaxed);
         static dispatch_source_t timer;
         timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
                                        dispatch_queue_create("Proton-FX.FXFG.control", DISPATCH_QUEUE_SERIAL));
@@ -104,6 +132,12 @@ void fxfg_control_start(void) {
                     @"wmtr_present_requests_per_second": elapsed > 0 ? @(recentSource / elapsed) : NSNull.null,
                     @"real_presented_fps": elapsed > 0 ? @(recentReal / elapsed) : NSNull.null,
                     @"final_presented_fps": elapsed > 0 ? @(recentReal / elapsed) : NSNull.null,
+                    @"acquired_real_submissions": @(atomic_load_explicit(&adopted, memory_order_relaxed)),
+                    @"acquired_real_fallbacks": @(atomic_load_explicit(&declined, memory_order_relaxed)),
+                    @"acquired_real_callbacks": @(atomic_load_explicit(&acquiredCallbacks, memory_order_relaxed)),
+                    @"acquired_real_positive": @(atomic_load_explicit(&acquiredShown, memory_order_relaxed)),
+                    @"stock_real_callbacks": @(atomic_load_explicit(&stockCallbacks, memory_order_relaxed)),
+                    @"stock_real_positive": @(atomic_load_explicit(&stockShown, memory_order_relaxed)),
                     @"generated_presentations": @0, @"generated_presented_fps": elapsed > 0 ? @0 : NSNull.null, @"temporal_scale_calls_in_sample": @(recentTemporal)
                 };
                 NSData *json = [NSJSONSerialization dataWithJSONObject:status options:NSJSONWritingSortedKeys error:nil];

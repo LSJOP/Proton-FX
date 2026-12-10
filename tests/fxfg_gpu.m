@@ -1,3 +1,5 @@
+#import <Cocoa/Cocoa.h>
+#import "../fxfg/FXFGPresenter.h"
 #import "../fxfg/FXFGInterpolator.h"
 #import <MetalFX/MetalFX.h>
 #include <math.h>
@@ -18,13 +20,15 @@ static NSString *const sceneShader =
  "                  texture2d<half,access::write> motion [[texture(2)]],\n"
  "                  constant uint &index [[buffer(0)]], uint2 p [[thread_position_in_grid]]) {\n"
  "    float2 q = float2(p) + 0.5;\n"
- "    float center = 700.0 + index * 16.0;\n"
+ "    uint phase = index % 64;\n"
+ "    float center = 700.0 + min(phase, 64 - phase) * 16.0;\n"
  "    bool object = abs(q.x - center) < 120 && abs(q.y - 540.0) < 160;\n"
  "    bool grid = ((p.x / 32 + p.y / 32) & 1) == 1;\n"
  "    color.write(object ? half4(grid ? 0.95 : 0.72,0.12,0.05,1) : half4(grid ? 0.2 : 0.28,0.3,0.4,1), p);\n"
  "    float z = object ? 2.0 : 8.0;\n"
  "    depth.write(float4(100.0 / 99.9 - 10.0 / (99.9 * z)), p);\n"
- "    motion.write(half4(object ? -16.0 : 0.0,0,0,0), p);\n"
+ "    float dx = phase > 0 && phase <= 32 ? -16.0 : 16.0;\n"
+ "    motion.write(half4(object ? dx : 0.0,0,0,0), p);\n"
  "}\n";
 
 static id<MTLTexture> texture(id<MTLDevice> device, MTLPixelFormat format, MTLStorageMode storage) {
@@ -36,7 +40,119 @@ static id<MTLTexture> texture(id<MTLDevice> device, MTLPixelFormat format, MTLSt
     return [device newTextureWithDescriptor:desc];
 }
 
+static int verifyPresentation(unsigned sourceFPS) {
+    [NSApplication sharedApplication];
+    [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    CHECK(device && [MTLFXFrameInterpolatorDescriptor supportsDevice:device]);
+    NSRect bounds = NSMakeRect(0, 0, 960, 540);
+    NSWindow *window = [[NSWindow alloc] initWithContentRect:bounds styleMask:NSWindowStyleMaskTitled
+                                                   backing:NSBackingStoreBuffered defer:NO];
+    window.title = @"FXFG MetalFX presentation fixture";
+    CAMetalLayer *layer = [CAMetalLayer layer];
+    layer.device = device;
+    layer.pixelFormat = MTLPixelFormatRGBA16Float;
+    layer.framebufferOnly = NO;
+    layer.maximumDrawableCount = 3;
+    window.contentView.layer = layer;
+    window.contentView.wantsLayer = YES;
+    layer.drawableSize = CGSizeMake(width, height);
+    [window center];
+    [window makeKeyAndOrderFront:nil];
+    [NSApp activate];
+
+    id<MTLLibrary> library = [device newLibraryWithSource:sceneShader options:nil error:nil];
+    id<MTLComputePipelineState> pipeline =
+        [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"scene"] error:nil];
+    id<MTLCommandQueue> queue = [device newCommandQueue];
+    FXFGPresenter *presenter = [[FXFGPresenter alloc] initWithLayer:layer];
+    id<MTLTexture> first = texture(device, layer.pixelFormat, MTLStorageModePrivate);
+    id<MTLTexture> second = texture(device, layer.pixelFormat, MTLStorageModePrivate);
+    id<MTLTexture> depth = texture(device, MTLPixelFormatR32Float, MTLStorageModePrivate);
+    id<MTLTexture> motion = texture(device, MTLPixelFormatRG16Float, MTLStorageModePrivate);
+    FXFGInterpolator *fx = [[FXFGInterpolator alloc] initWithColor:first depth:depth motion:motion];
+    CHECK(presenter && pipeline && queue && first && second && depth && motion && fx);
+    FXFGCamera camera = {
+        .nearPlane = .1f, .farPlane = 100, .verticalFOV = 60, .aspectRatio = (float)width / height,
+        .motionVectorScale = {1, 1}
+    };
+    NSMutableArray<NSArray<NSNumber *> *> *events = [NSMutableArray array];
+    id<MTLTexture> previous = second, current = first;
+    const double interval = 1.0 / sourceFPS;
+    double start = CACurrentMediaTime() + .2;
+    for (uint32_t n = 0; n < 4 * sourceFPS; n++) {
+        @autoreleasepool {
+            while (CACurrentMediaTime() < start + n * interval)
+                [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.001]];
+            id<MTLCommandBuffer> buffer = [queue commandBuffer];
+            id<MTLComputeCommandEncoder> compute = [buffer computeCommandEncoder];
+            uint32_t phase = n;
+            [compute setComputePipelineState:pipeline];
+            [compute setTexture:current atIndex:0];
+            [compute setTexture:depth atIndex:1];
+            [compute setTexture:motion atIndex:2];
+            [compute setBytes:&phase length:sizeof(phase) atIndex:0];
+            [compute dispatchThreads:MTLSizeMake(width, height, 1) threadsPerThreadgroup:MTLSizeMake(16, 8, 1)];
+            [compute endEncoding];
+            id<MTLTexture> generated = n == 0 ? nil :
+                [fx encodeOn:buffer previousColor:previous currentColor:current depth:depth motion:motion
+                       camera:camera deltaTime:interval resetHistory:n == 1];
+            dispatch_semaphore_t done = dispatch_semaphore_create(0);
+            __block BOOL rendered = NO;
+            CHECK(([presenter offerReal:current generated:generated after:buffer frameInterval:interval
+                              feedback:^(BOOL gen, CFTimeInterval time) {
+                @synchronized(events) { [events addObject:@[@(n), @(gen), @(time)]]; }
+            } completion:^(BOOL ok) {
+                rendered = ok;
+                dispatch_semaphore_signal(done);
+            }]));
+            [buffer commit];
+            double timeout = CACurrentMediaTime() + 2;
+            while (dispatch_semaphore_wait(done, DISPATCH_TIME_NOW)) {
+                CHECK(CACurrentMediaTime() < timeout);
+                [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.001]];
+            }
+            CHECK(rendered);
+            previous = current;
+            current = current == first ? second : first;
+        }
+    }
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.5]];
+    NSArray *snapshot;
+    @synchronized(events) { snapshot = [events copy]; }
+    NSUInteger realCount = 0, generatedCount = 0, unordered = 0, zero = 0;
+    double firstTime = 0, lastTime = 0;
+    NSMutableDictionary *realTimes = [NSMutableDictionary dictionary];
+    for (NSArray<NSNumber *> *event in snapshot) {
+        if (!event[2].doubleValue) zero++;
+        else if (!event[1].boolValue) realTimes[event[0]] = event[2];
+    }
+    for (NSArray<NSNumber *> *event in snapshot) {
+        NSUInteger n = event[0].unsignedIntegerValue;
+        double t = event[2].doubleValue;
+        if (n < sourceFPS || n >= 3 * sourceFPS || t <= 0) continue;
+        if (!firstTime || t < firstTime) firstTime = t;
+        if (t > lastTime) lastTime = t;
+        printf("drawable frame=%lu generated=%d presentedTime=%.9f\n", n, event[1].boolValue, t);
+        if (event[1].boolValue) {
+            generatedCount++;
+            double a = [realTimes[@(n - 1)] doubleValue], b = [realTimes[@(n)] doubleValue];
+            if (!(a > 0 && a < t && t < b)) unordered++;
+        } else realCount++;
+    }
+    double elapsed = lastTime - firstTime;
+    CHECK(elapsed > 0);
+    printf("real_fps=%.2f generated_fps=%.2f total_fps=%.2f unordered=%lu zero=%lu\n",
+           realCount / elapsed, generatedCount / elapsed, (realCount + generatedCount) / elapsed,
+           unordered, zero);
+    [window orderOut:nil];
+    CHECK(realCount >= sourceFPS && generatedCount >= sourceFPS && unordered == 0);
+    return 0;
+}
+
 int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "--present-30") == 0) return verifyPresentation(30);
+    if (argc == 2 && strcmp(argv[1], "--present-60") == 0) return verifyPresentation(60);
     const BOOL bound = argc == 2 && strcmp(argv[1], "--bound") == 0;
     @autoreleasepool {
         id<MTLDevice> device = MTLCreateSystemDefaultDevice();

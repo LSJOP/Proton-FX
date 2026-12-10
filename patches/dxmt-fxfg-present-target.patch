@@ -1,0 +1,70 @@
+diff --git a/src/dxmt/dxmt_presenter.hpp b/src/dxmt/dxmt_presenter.hpp
+--- a/src/dxmt/dxmt_presenter.hpp
++++ b/src/dxmt/dxmt_presenter.hpp
+@@ -71,6 +71,15 @@
+       std::function<void(WMT::RenderCommandEncoder)> &&update_fences
+   );
+
++  // Encode the final color transform into a producer-owned texture. The caller
++  // supplies the render extent and owns synchronization and drawable acquisition.
++  void encodePresentTarget(
++      WMT::CommandBuffer cmdbuf, WMT::Texture backbuffer, WMT::Texture target,
++      double width, double height, DXMTPresentMetadata metadata,
++      const std::function<void(WMT::RenderCommandEncoder)> &wait_fences,
++      const std::function<void(WMT::RenderCommandEncoder)> &update_fences
++  );
++
+ private:
+   void buildRenderPipelineState(bool is_pq, bool with_hdr_metadata, bool is_ms, bool gamma_enable);
+
+diff --git a/src/dxmt/dxmt_presenter.cpp b/src/dxmt/dxmt_presenter.cpp
+--- a/src/dxmt/dxmt_presenter.cpp
++++ b/src/dxmt/dxmt_presenter.cpp
+@@ -157,19 +157,30 @@
+     std::function<void(WMT::RenderCommandEncoder)> &&update_fences
+ ) {
+   auto drawable = layer_.nextDrawable();
++  if (drawable) {
++    encodePresentTarget(cmdbuf, backbuffer, drawable.texture(), layer_props_.drawable_width,
++                        layer_props_.drawable_height, metadata, wait_fences, update_fences);
++  }
++  return drawable;
++}
++
++void
++Presenter::encodePresentTarget(
++    WMT::CommandBuffer cmdbuf, WMT::Texture backbuffer, WMT::Texture target,
++    double width, double height, DXMTPresentMetadata metadata,
++    const std::function<void(WMT::RenderCommandEncoder)> &wait_fences,
++    const std::function<void(WMT::RenderCommandEncoder)> &update_fences
++) {
+
+   WMTRenderPassInfo info;
+   WMT::InitializeRenderPassInfo(info);
+   info.colors[0].load_action = WMTLoadActionDontCare;
+   info.colors[0].store_action = WMTStoreActionStore;
+-  info.colors[0].texture = drawable.texture();
++  info.colors[0].texture = target;
+   auto encoder = cmdbuf.renderCommandEncoder(info);
+   wait_fences(encoder);
+   encoder.setFragmentTexture(backbuffer, 0);
+   encoder.setFragmentTexture(gamma_lut_texture_, 1);
+-
+-  double width = layer_props_.drawable_width;
+-  double height = layer_props_.drawable_height;
+
+   encoder.setFragmentBytes(&metadata, sizeof(metadata), 0);
+   if (backbuffer.width() == (uint64_t)width && backbuffer.height() == (uint64_t)height) {
+@@ -177,12 +188,10 @@
+   } else {
+     encoder.setRenderPipelineState(present_scale_);
+   }
+   encoder.setViewport({0, 0, width, height, 0, 1});
+   encoder.drawPrimitives(WMTPrimitiveTypeTriangle, 0, 3);
+   update_fences(encoder);
+   encoder.endEncoding();
+-
+-  return drawable;
+ }
+
+ void

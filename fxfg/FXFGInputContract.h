@@ -14,6 +14,26 @@ typedef struct {
     bool hudSafePair; // pre-HUD or independently verified; never inferred from size
 } FXFGInputEvidence;
 
+typedef enum {
+    FXFGInputEngine = 1,
+    FXFGInputFGMetal,
+    FXFGInputCalibratedExternal
+} FXFGInputRoute;
+
+// IDs come from explicit GPU producer/consumer evidence, not from
+// dimensions, view names or a synthetic counter. Configuration changes
+// whenever the camera convention, viewport mapping or provider changes.
+typedef struct {
+    FXFGInputEvidence images;
+    FXFGTextureStamp projectionColor, motionHistory;
+    uint64_t colorPass, depthPass, projectionPass, motionPass, configuration;
+    bool motionCalibrationVerified;
+} FXFGInputBinding;
+
+FXFGFrameDecision fxfg_input_prepare(const FXFGSceneInterval *source,
+                                    FXFGTextureStamp motion, FXFGInputBinding binding,
+                                    FXFGInputRoute route, FXFGSceneInterval *prepared);
+
 bool fxfg_input_interval(const FXFGSceneInterval *source,
                          FXFGTextureStamp derivedMotion, FXFGInputEvidence evidence,
                          FXFGSceneInterval *result);
