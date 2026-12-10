@@ -70,13 +70,14 @@ int main(int argc, char **argv) {
         [depth replaceRegion:MTLRegionMake2D(0,0,DW,DH) mipmapLevel:0 withBytes:depthBytes bytesPerRow:DW*4];
         const int offsets[][2] = {{0,0},{24,-8},{64,-16}};
         const FXFGColorViewport viewport = {0,0,W,H};
+        const FXFGColorViewport invalidViewport = {0,0,W+1,H};
         for (unsigned i=0; i<sizeof(offsets)/sizeof(offsets[0]); ++i) {
             scene(current,colorBytes,offsets[i][0],offsets[i][1]);
             id<MTLCommandBuffer> b = [q commandBuffer];
             CHECK(![flow encodeMotionOn:b previous:current current:current depth:depth viewport:viewport]);
-            CHECK(![flow encodeMotionOn:b previous:previous current:current depth:depth viewport:(FXFGColorViewport){0,0,W+1,H}]);
+            CHECK(![flow encodeMotionOn:b previous:previous current:current depth:depth viewport:invalidViewport]);
             id<MTLTexture> m = [flow encodeMotionOn:b previous:previous current:current depth:depth viewport:viewport];
-            CHECK(m && m.storageMode == MTLStorageModePrivate && m.width == DW && m.height == DH);
+            CHECK(m && m.storageMode == MTLStorageModePrivate && m.width == (NSUInteger)DW && m.height == (NSUInteger)DH);
             id<MTLBlitCommandEncoder> blit = [b blitCommandEncoder];
             [blit copyFromTexture:m toTexture:witness];
             [blit endEncoding];
