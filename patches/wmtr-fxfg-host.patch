@@ -40,12 +40,14 @@ diff --git a/wmtr/src/wmtr_host.m b/wmtr/src/wmtr_host.m
  }
 
  /* the client released its last reference to the queue (executor) */
-@@ -1117,8 +1133,17 @@
+@@ -1117,8 +1133,19 @@
      stream_capture_present(cb, (id)((struct unixcall_generic_obj_obj_noret *)params)->arg);
      double duration = call == 48 ? ((struct unixcall_generic_obj_obj_double_noret *)params)->arg1 : 0;
      trace_drawable_present((id)((struct unixcall_generic_obj_obj_noret *)params)->arg, duration);
 +#ifdef FXFG_HOST
-+    fxfg_observe_present((id)((struct unixcall_generic_obj_obj_noret *)params)->arg);
++    id<CAMetalDrawable> drawable = (id)((struct unixcall_generic_obj_obj_noret *)params)->arg;
++    fxfg_observe_present(drawable);
++    if (fxfg_try_acquired_present(cb, drawable, duration, call == 48)) return STATUS_SUCCESS;
 +#endif
    }
    NTSTATUS st = f(params);
@@ -58,7 +60,7 @@ diff --git a/wmtr/src/wmtr_host.m b/wmtr/src/wmtr_host.m
    if (st == STATUS_SUCCESS && call == 67 && !((struct unixcall_generic_obj_obj_ret *)params)->ret &&
        atomic_load_explicit(&h->missing_drawable_logs, memory_order_relaxed) < 4 &&
        atomic_fetch_add_explicit(&h->missing_drawable_logs, 1, memory_order_relaxed) < 4) {
-@@ -1475,6 +1500,11 @@
+@@ -1475,6 +1502,11 @@
      LOG(0, "ring magic/version mismatch (%x/%u)\n", R->magic, R->version);
      return NULL;
    }
@@ -70,7 +72,7 @@ diff --git a/wmtr/src/wmtr_host.m b/wmtr/src/wmtr_host.m
    static pthread_once_t fault_once = PTHREAD_ONCE_INIT;
    pthread_once(&fault_once, fault_install);
    struct wmtr_host *h = calloc(1, sizeof *h);
-@@ -1482,6 +1512,10 @@
+@@ -1482,6 +1514,10 @@
    h->data = (uint8_t *)ring + WMTR_RING_DATA_OFFSET;
    h->slots = (struct wmtr_slot *)((uint8_t *)ring + WMTR_SLOTS_OFFSET);
    h->ops = ops; h->ctx = ctx;

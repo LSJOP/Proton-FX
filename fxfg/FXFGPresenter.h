@@ -6,6 +6,13 @@ NS_ASSUME_NONNULL_BEGIN
 // One owner per layer. Before handing back to stock, stop offers and wait for the
 // completion of the accepted offer. The owner configures three drawables and timeout.
 @interface FXFGPresenter : NSObject
+// Schedule an already acquired WMTR drawable. Ownership ends at submission on the
+// original command buffer. Caller uses stock Present if this method returns NO.
++ (BOOL)scheduleAcquiredReal:(id<CAMetalDrawable>)drawable
+                          on:(id<MTLCommandBuffer>)buffer
+             minimumDuration:(CFTimeInterval)duration
+                       timed:(BOOL)timed;
+
 - (nullable instancetype)initWithLayer:(CAMetalLayer *)layer;
 // Source textures stay immutable until completion. A nil generated texture submits
 // only the real frame. A rejected offer leaves both textures with the producer.

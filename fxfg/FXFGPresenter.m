@@ -9,6 +9,19 @@
     atomic_bool _busy;
 }
 
++ (BOOL)scheduleAcquiredReal:(id<CAMetalDrawable>)drawable
+                          on:(id<MTLCommandBuffer>)buffer
+             minimumDuration:(CFTimeInterval)duration
+                       timed:(BOOL)timed {
+    if (!drawable.layer.superlayer || drawable.layer.hidden ||
+        drawable.layer.presentsWithTransaction || buffer.status != MTLCommandBufferStatusNotEnqueued ||
+        buffer.device != drawable.texture.device || (timed && (!isfinite(duration) || duration < 0)))
+        return NO;
+    if (timed) [buffer presentDrawable:drawable afterMinimumDuration:duration];
+    else [buffer presentDrawable:drawable];
+    return YES;
+}
+
 - (instancetype)initWithLayer:(CAMetalLayer *)layer {
     self = [super init];
     if (!self || !layer.device || !layer.allowsNextDrawableTimeout ||
