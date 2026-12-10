@@ -2,9 +2,11 @@ name: Upstream D3D11 window probe
 on:
   workflow_dispatch:
   push:
-    branches: [dev/core]
+    branches: [dev/core, dev/dot]
     paths:
       - patches/dxvk-tests-bounded-present.patch
+      - patches/dxvk-tests-fxfg-oracle.patch
+      - .github/workflows/d3d11-window-probe.yml
 permissions:
   contents: read
 concurrency:
@@ -37,8 +39,9 @@ jobs:
           cd dist
           sha256sum d3d11-triangle.exe > SHA256SUMS
           printf '%s\n' "$pin" > source-commit.txt
+          printf '%s\n' "$GITHUB_SHA" > SOURCE-COMMIT
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: github.event.repository.private || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/dot')
+        if: github.event.repository.private || github.ref == 'refs/heads/dev/dot'
         with:
           name: d3d11-window-probe
           path: dist/
