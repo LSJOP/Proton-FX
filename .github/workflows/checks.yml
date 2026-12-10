@@ -33,8 +33,8 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null &&
-             git diff --quiet "$BASE" HEAD -- fxfg tests/fxfg_gpu.m tests/fxfg_frame_gate.c tests/fxfg_input_contract.c tests/fxfg_optical_flow.m tests/fxfg_apple_motion.m scripts/build_fxfg_inputs.sh scripts/build_fxfg_host.sh \
-               patches/wmtr-fxfg-host.patch .github/workflows/checks.yml; then
+             git diff --quiet "$BASE" HEAD -- fxfg tests/fxfg_gpu.m tests/fxfg_frame_gate.c tests/fxfg_history.c tests/fxfg_input_contract.c tests/fxfg_optical_flow.m tests/fxfg_apple_motion.m scripts/build_fxfg_inputs.sh scripts/build_fxfg_host.sh \
+               patches/wmtr-fxfg-host.patch scripts/verify_fxfg_fixture.py .github/workflows/checks.yml; then
             echo 'dot-fxfg=false' >> "$GITHUB_OUTPUT"
           else
             echo 'dot-fxfg=true' >> "$GITHUB_OUTPUT"
@@ -46,6 +46,8 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -I fxfg \
             fxfg/FXFGFrameGate.c tests/fxfg_frame_gate.c -lm -o "${RUNNER_TEMP}/fxfg_frame_gate"
           "${RUNNER_TEMP}/fxfg_frame_gate"
+          cc -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_history.c -o "${RUNNER_TEMP}/fxfg_history"
+          "${RUNNER_TEMP}/fxfg_history"
           cc -std=c11 -Wall -Wextra -Werror -I fxfg \
             fxfg/FXFGFrameGate.c fxfg/FXFGInputContract.c tests/fxfg_input_contract.c -lm -o "${RUNNER_TEMP}/fxfg_input_contract"
           "${RUNNER_TEMP}/fxfg_input_contract"
@@ -93,8 +95,9 @@ jobs:
             fxfg/FXFGInterpolator.m fxfg/FXFGPresenter.m fxfg/FXFGFrameGate.c tests/fxfg_gpu.m -o "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu"
           xcrun lipo "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu" -verify_arch arm64
           bash scripts/build_fxfg_inputs.sh "${RUNNER_TEMP}/fxfg-fixture"
+          cp scripts/verify_fxfg_fixture.py "${RUNNER_TEMP}/fxfg-fixture/"
           cd "${RUNNER_TEMP}/fxfg-fixture"
-          files=(fxfg_gpu libwmtr_host.dylib fxfg_optical_flow fxfg_apple_motion FXFGInputs.metallib FG-Metal-LICENSE.txt FG-Metal-SOURCE.md ffx_opticalflow_v5.metal)
+          files=(verify_fxfg_fixture.py fxfg_gpu libwmtr_host.dylib fxfg_optical_flow fxfg_apple_motion FXFGInputs.metallib FG-Metal-LICENSE.txt FG-Metal-SOURCE.md ffx_opticalflow_v5.metal)
           shasum -a 256 "${files[@]}" > SHA256SUMS
           shasum -a 256 -c SHA256SUMS
           printf '%s\n' "$GITHUB_SHA" > SOURCE-COMMIT

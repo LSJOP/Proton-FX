@@ -1,36 +1,87 @@
 #import "FXFGOffscreen.h"
+#import "FXFGNativeFixture.h"
+#import <QuartzCore/QuartzCore.h>
 #import "FXFGControl.h"
 #import "FXFGPresenter.h"
+#import "FXFGTemporalInput.h"
 #import <objc/runtime.h>
+#include "FXFGHistory.h"
+#include <math.h>
+#include <stdatomic.h>
+#include <unistd.h>
 
-@interface FXFGOffscreenLayer : NSObject
-@property dispatch_semaphore_t slot;
-@property id<MTLTexture> texture;
-@property FXFGPresenter *presenter;
-@property BOOL failed;
-@property uint64_t frame;
+@implementation FXFGOffscreenScene
+@end
+
+static atomic_uint_fast64_t nextGeneration = 1;
+
+@interface FXFGOffscreenLayer : NSObject {
+@public
+    FXFGColorHistory history;
+}
+@property(nonatomic, strong) dispatch_semaphore_t slot;
+@property(nonatomic, strong) NSArray<id<MTLTexture>> *textures;
+@property(nonatomic, strong) FXFGPresenter *presenter;
+@property(nonatomic, strong) id<MTLCommandQueue> lastQueue;
+@property(nonatomic, strong) id input;
+@property(nonatomic, strong) id<MTLLibrary> inputLibrary;
+@property(nonatomic, strong) FXFGNativeFixture *fixture;
+@property(nonatomic) BOOL fixtureUnavailable;
+@property(nonatomic) NSUInteger inputDepthWidth, inputDepthHeight;
+@property(nonatomic) BOOL failed;
+@property(nonatomic) uint64_t generation, epoch;
 @end
 @implementation FXFGOffscreenLayer
 @end
 
 @interface FXFGOffscreenTarget : NSObject
-@property (readonly) id<MTLTexture> texture;
-@property FXFGOffscreenLayer *owner;
-@property uint64_t frame;
-- (void)returnSlot;
+@property(nonatomic, readonly) id<MTLTexture> texture;
+@property(nonatomic, strong) FXFGOffscreenLayer *owner;
+@property(nonatomic) FXFGColorLoan loan;
+@property(nonatomic) BOOL submitted;
+- (void)returnSlot:(BOOL)completed;
 @end
 @implementation FXFGOffscreenTarget
-- (id<MTLTexture>)texture { return _owner.texture; }
-- (void)returnSlot {
+- (id<MTLTexture>)texture { return _owner.textures[_loan.slot]; }
+- (void)returnSlot:(BOOL)completed {
     @synchronized(self) {
         if (!_owner) return;
         FXFGOffscreenLayer *owner = _owner;
         _owner = nil;
+        if (!fxfg_history_finish(&owner->history, _loan, completed)) owner.failed = YES;
         dispatch_semaphore_signal(owner.slot);
     }
 }
-- (void)dealloc { [self returnSlot]; }
+- (void)dealloc { [self returnSlot:NO]; }
 @end
+
+static FXFGTextureStamp stamp(FXFGOffscreenTarget *t, bool previous) {
+    FXFGOffscreenLayer *s = t.owner;
+    FXFGColorLoan l = t.loan;
+    if (!s || (previous && !l.hasPrevious)) return (FXFGTextureStamp){0};
+    unsigned index = previous ? 1-l.slot : l.slot;
+    id<MTLTexture> tex = s.textures[index];
+    // Tokens are local to this tracked layer generation; allocation identity
+    // is stable per slot. Distinguish the actual earlier frame by its serial.
+    return (FXFGTextureStamp){{s.generation,s.generation,s.generation,s.generation},
+        l.serial-(previous ? 1 : 0),index+1,(uint32_t)tex.width,(uint32_t)tex.height};
+}
+
+static bool sameStamp(FXFGTextureStamp a, FXFGTextureStamp b) {
+    return a.stream.context==b.stream.context && a.stream.swapchain==b.stream.swapchain &&
+        a.stream.layer==b.stream.layer && a.stream.generation==b.stream.generation &&
+        a.frame==b.frame && a.allocation==b.allocation && a.width==b.width && a.height==b.height;
+}
+
+BOOL fxfg_offscreen_colors(id object, FXFGOffscreenColors *colors) {
+    if (!colors || ![object isKindOfClass:FXFGOffscreenTarget.class]) return NO;
+    FXFGOffscreenTarget *t = object;
+    @synchronized(t) {
+        if (!t.owner || t.submitted) return NO;
+        *colors = (FXFGOffscreenColors){.previousColor=stamp(t,true),.currentColor=stamp(t,false)};
+        return YES;
+    }
+}
 
 id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
     static char key;
@@ -38,17 +89,22 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
     @synchronized(layer) {
         FXFGOffscreenLayer *state = objc_getAssociatedObject(layer, &key);
         if (state && dispatch_semaphore_wait(state.slot, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) {
-            // Do not call stock while a producer or presenter can still use the layer.
+            // The existing ownership rule: never race a live loan with FX stock.
             *handled = YES;
             return nil;
         }
         CGSize size = layer.drawableSize;
-        BOOL eligible = fxfg_offscreen_requested() && !layer.hidden && layer.superlayer &&
-            !layer.framebufferOnly && !layer.presentsWithTransaction && size.width > 0 && size.height > 0;
+        uint64_t epoch = fxfg_offscreen_epoch();
+        BOOL eligible = epoch && !layer.hidden && layer.superlayer &&
+            !layer.framebufferOnly && !layer.presentsWithTransaction &&
+            isfinite(size.width) && isfinite(size.height) && size.width >= 1 && size.height >= 1 &&
+            size.width <= 8192 && size.height <= 8192;
+        id<MTLTexture> first = state.textures.firstObject;
         if (!state && !eligible) return nil;
-        if (state && (!eligible || state.failed || state.texture.width != size.width ||
-                      state.texture.height != size.height || state.texture.pixelFormat != layer.pixelFormat ||
-                      state.texture.device != layer.device)) {
+        if (state && (!eligible || state.epoch != epoch || state.failed ||
+                      first.width != size.width || first.height != size.height ||
+                      first.pixelFormat != layer.pixelFormat || first.device != layer.device)) {
+            // Loan returned only after both producer and presenter cease using the generation.
             [state.presenter stopAndDrain:^{}];
             objc_setAssociatedObject(layer, &key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             return nil;
@@ -57,49 +113,157 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
             FXFGPresenter *presenter = [[FXFGPresenter alloc] initWithLayer:layer];
             if (!presenter) return nil;
             MTLTextureDescriptor *desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:layer.pixelFormat
-                                                                                             width:(NSUInteger)size.width
-                                                                                            height:(NSUInteger)size.height
-                                                                                         mipmapped:NO];
+                width:(NSUInteger)size.width height:(NSUInteger)size.height mipmapped:NO];
             desc.storageMode = MTLStorageModePrivate;
             desc.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
-            id<MTLTexture> texture = [layer.device newTextureWithDescriptor:desc];
-            if (!texture) return nil;
+            desc.hazardTrackingMode = MTLHazardTrackingModeTracked;
+            id<MTLTexture> a = [layer.device newTextureWithDescriptor:desc];
+            id<MTLTexture> b = [layer.device newTextureWithDescriptor:desc];
+            if (!a || !b || a == b) return nil;
             state = [FXFGOffscreenLayer new];
             state.slot = dispatch_semaphore_create(0);
-            state.texture = texture;
+            state.textures = @[a,b];
             state.presenter = presenter;
+            state.epoch = epoch;
+            state.generation = atomic_fetch_add_explicit(&nextGeneration, 1, memory_order_relaxed);
             objc_setAssociatedObject(layer, &key, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            fprintf(stderr, "FXFG offscreen extent=%lux%lu format=%lu\n", texture.width, texture.height, texture.pixelFormat);
+        }
+        FXFGColorLoan loan;
+        if (!fxfg_history_borrow(&state->history, &loan)) {
+            [state.presenter stopAndDrain:^{}];
+            objc_setAssociatedObject(layer, &key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            return nil;
         }
         FXFGOffscreenTarget *target = [FXFGOffscreenTarget new];
         target.owner = state;
-        target.frame = ++state.frame;
+        target.loan = loan;
         *handled = YES;
         return target;
     }
 }
 
-BOOL fxfg_offscreen_submit(id object, id<MTLCommandBuffer> buffer, double duration) {
+static id<MTLTexture> encodeScene(FXFGOffscreenTarget *t, id<MTLCommandBuffer> buffer,
+    FXFGOffscreenScene *scene, FXFGFrameDecision *decision) API_AVAILABLE(macos(26.0)) {
+    FXFGOffscreenLayer *state = t.owner;
+    FXFGTemporalInput *input = state.input;
+    if (!scene || !t.loan.hasPrevious || state.lastQueue != buffer.commandQueue ||
+        state.epoch != fxfg_offscreen_epoch() || buffer.status != MTLCommandBufferStatusNotEnqueued) {
+        [input reset];
+        return nil;
+    }
+    FXFGSceneInterval interval = scene.interval;
+    if (!sameStamp(interval.previousColor,stamp(t,true)) ||
+        !sameStamp(interval.currentColor,stamp(t,false)) ||
+        interval.orderedQueue != (uint64_t)(uintptr_t)(__bridge void *)buffer.commandQueue ||
+        !isfinite(interval.sampleDelta) || interval.sampleDelta <= 0 ||
+        !isfinite(interval.readyAt) || fabs(CACurrentMediaTime()-interval.readyAt) > .020) {
+        [input reset];
+        return nil;
+    }
+    interval.readyAt = CACurrentMediaTime();
+    const BOOL wantsFlow = scene.route == FXFGInputFGMetal;
+    id<MTLLibrary> library = wantsFlow ? scene.estimatorLibrary : nil;
+    if (!input || state.inputLibrary != library || state.inputDepthWidth != scene.depth.width ||
+        state.inputDepthHeight != scene.depth.height) {
+        FXFGOpticalFlow *flow = nil;
+        if (wantsFlow) {
+            if (!library || !scene.depth) { [input reset]; return nil; }
+            flow = [[FXFGOpticalFlow alloc] initWithLibrary:library queue:buffer.commandQueue
+                colorSize:MTLSizeMake(t.texture.width,t.texture.height,1)
+                depthSize:MTLSizeMake(scene.depth.width,scene.depth.height,1) error:NULL];
+            if (!flow) { [input reset]; return nil; }
+        }
+        input = [[FXFGTemporalInput alloc] initWithEstimator:flow];
+        state.input = input; state.inputLibrary = library;
+        state.inputDepthWidth = scene.depth.width; state.inputDepthHeight = scene.depth.height;
+    }
+    return [input offerOn:buffer previous:state.textures[1-t.loan.slot] current:t.texture
+                 depth:scene.depth suppliedMotion:scene.motion interval:&interval binding:scene.binding
+                 route:scene.route motionAllocation:UINT64_MAX decision:decision];
+}
+
+BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double duration,
+                                 FXFGOffscreenScene *scene) {
     if (![object isKindOfClass:FXFGOffscreenTarget.class]) return NO;
     FXFGOffscreenTarget *target = object;
-    FXFGOffscreenLayer *state = target.owner;
-    uint64_t frame = target.frame;
-    BOOL accepted = [state.presenter offerReal:target.texture generated:nil after:buffer
-                                 frameInterval:duration
-                                      feedback:^(BOOL generated, CFTimeInterval time) {
-        (void)generated;
-        if (getenv("WMTR_PRESENT_TRACE"))
-            fprintf(stderr, "FXFG offscreen real presented=%.9f frame=%llu\n", time, frame);
-    } completion:^(BOOL rendered) {
-        state.failed = !rendered;
-        [target returnSlot];
-    }];
+    FXFGOffscreenLayer *state;
+    @synchronized(target) {
+        if (target.submitted || !target.owner) return YES; // not a vendor drawable
+        target.submitted = YES;
+        state = target.owner;
+    }
+    if (!buffer) {
+        state.failed = YES;
+        [target returnSlot:NO];
+        return YES;
+    }
+    id<MTLTexture> real = target.texture;
+    const char *mode = getenv("PROTON_FX_FXFG_FIXTURE_RATE");
+    const unsigned rate = !mode ? 0 : !strcmp(mode,"30") ? 30 : !strcmp(mode,"60") ? 60 : 0;
+    BOOL fixture = NO;
+    if (@available(macOS 26.0,*)) fixture = rate && !scene && real.width == 1920 &&
+        real.height == 1080 && state.epoch == fxfg_offscreen_epoch();
+    if (fixture) {
+        if (!state.fixture && !state.fixtureUnavailable) {
+            state.fixture = [[FXFGNativeFixture alloc] initWithColor:real];
+            state.fixtureUnavailable = state.fixture == nil;
+        }
+        scene = [state.fixture encodeOn:buffer color:real
+            pair:(FXFGOffscreenColors){.previousColor=stamp(target,true),.currentColor=stamp(target,false)}
+            rate:rate];
+    }
+    if (scene.fixture && !fixture) scene = nil;
+    FXFGOffscreenScene *retainedScene = scene;
+    uint64_t frame = target.loan.serial;
+    uint64_t epoch = state.epoch, generation = state.generation;
+    if (state.lastQueue && state.lastQueue != buffer.commandQueue) {
+        if (@available(macOS 26.0,*)) [(FXFGTemporalInput *)state.input reset];
+        state.input = nil;
+    }
+    FXFGFrameDecision decision = {.disposition=FXFGStockMissingProvenance};
+    id<MTLTexture> generated = nil;
+    if (@available(macOS 26.0,*)) generated = encodeScene(target,buffer,scene,&decision);
+    // Preserve actual render interval evidence in the input pack. The FX minimum
+    // duration is only the stock scheduling interval, not a camera time source.
+    double interval = fixture ? 1.0/rate : generated
+        ? scene.interval.currentPresentation-scene.interval.previousPresentation : duration;
+    fxfg_offscreen_record_request(epoch);
+    BOOL accepted = [state.presenter offerReal:real generated:generated after:buffer
+        frameInterval:interval latestGeneratedAt:generated ? decision.generatedAt : 0
+        feedback:^(BOOL midpoint, CFTimeInterval time) {
+            fxfg_offscreen_record_feedback(epoch, midpoint, fixture, time);
+            if (fixture) fprintf(stderr, "FXFG_RECEIPT fixture-%d-%u-%llu,%llu,%s,%.9f\n",
+                getpid(),rate,(unsigned long long)generation,(unsigned long long)frame,
+                midpoint ? "generated" : "real",time);
+            else if (getenv("WMTR_PRESENT_TRACE")) fprintf(stderr,
+                "FXFG_OFFSCREEN %llu,%llu,%s,%.9f\n",(unsigned long long)generation,
+                (unsigned long long)frame,midpoint ? "generated" : "real",time);
+        } completion:^(BOOL rendered) {
+            (void)retainedScene; // keep depth, motion and any CV/IOSurface owner until GPU drain
+            if (@available(macOS 26.0,*)) {
+                FXFGTemporalInput *input = state.input;
+                [input finishProducer:buffer rendered:rendered];
+                if (!rendered) [input reset];
+            }
+            state.failed = !rendered;
+            state.lastQueue = rendered ? buffer.commandQueue : nil;
+            [target returnSlot:rendered];
+        }];
     if (!accepted) {
         [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
-            (void)done;
-            state.failed = YES;
-            [target returnSlot];
+            (void)retainedScene;
+            if (@available(macOS 26.0,*)) {
+                FXFGTemporalInput *input = state.input;
+                [input finishProducer:done rendered:NO];
+                [input reset];
+            }
+            state.failed = YES; state.lastQueue = nil;
+            [target returnSlot:NO];
         }];
     }
     return YES;
+}
+
+BOOL fxfg_offscreen_submit(id object, id<MTLCommandBuffer> buffer, double duration) {
+    return fxfg_offscreen_submit_scene(object,buffer,duration,nil);
 }

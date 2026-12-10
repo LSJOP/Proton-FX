@@ -167,7 +167,8 @@ static BOOL matchesStamp(id<MTLTexture> texture, FXFGTextureStamp stamp) {
     id<MTLTexture> output = [self encodeValidatedOn:commandBuffer previousColor:previousColor
                                       currentColor:currentColor depth:depth motion:motion
                                             camera:camera
-                                         deltaTime:(float)(interval->currentPresentation - interval->previousPresentation)
+                                         deltaTime:interval->sampleDelta > 0 ? interval->sampleDelta :
+                                             (float)(interval->currentPresentation - interval->previousPresentation)
                                       resetHistory:result.disposition == FXFGSeedHistory];
     if (!_hasEncodedHistory || (result.disposition == FXFGInterpolate && !output)) {
         *decision = (FXFGFrameDecision){.disposition = FXFGStockInvalidMetadata};

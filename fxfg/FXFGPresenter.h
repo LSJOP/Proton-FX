@@ -26,6 +26,13 @@ NS_ASSUME_NONNULL_BEGIN
     frameInterval:(CFTimeInterval)interval
          feedback:(void (^)(BOOL generated, CFTimeInterval presentedTime))feedback
        completion:(void (^)(BOOL rendered))completion;
+// Optional deadline is on the Mach/CACurrentMediaTime clock; zero disables it.
+- (BOOL)offerReal:(id<MTLTexture>)real
+        generated:(nullable id<MTLTexture>)generated
+            after:(id<MTLCommandBuffer>)producer
+    frameInterval:(CFTimeInterval)interval latestGeneratedAt:(CFTimeInterval)deadline
+         feedback:(void (^)(BOOL generated, CFTimeInterval presentedTime))feedback
+       completion:(void (^)(BOOL rendered))completion;
 @end
 
 NS_ASSUME_NONNULL_END

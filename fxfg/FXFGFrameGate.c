@@ -46,6 +46,7 @@ FXFGFrameDecision fxfg_frame_plan(FXFGFrameGate *gate, const FXFGSceneInterval *
 
     if (!same_size(now, prev) || !same_size(i->depth, i->motion) ||
         !i->normalizedDepth || !i->motionCurrentToPrevious ||
+        !isfinite(i->sampleDelta) || i->sampleDelta < 0 || i->sampleDelta > .25f ||
         !isfinite(i->nearPlane) || i->nearPlane <= 0 ||
         !isfinite(i->farPlane) || i->farPlane <= i->nearPlane ||
         !isfinite(i->verticalFOV) || i->verticalFOV <= 0 || i->verticalFOV >= 180 ||

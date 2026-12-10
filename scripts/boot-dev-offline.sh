@@ -6,9 +6,20 @@ data=$(cd .local && pwd -P)
 dev="$data/environments/DEV-NATIVE"
 app="$data/FX/FX Steam Launcher - FXFG 1.10.1.app"
 disk="$dev/steamos.img"
+fixture=0
+case "${1:-}" in
+    --fxfg-fixture-30|--fxfg-fixture-60)
+        [[ $# -eq 1 && ${PROTON_FX_DEV_FXFG:-0} == 1 ]] || {
+            echo "Fixture requires the existing bound DEV executor and no online arguments." >&2
+            exit 2
+        }
+        fixture=${1##*-}
+        shift
+        ;;
+esac
 if [[ $# -gt 2 || ($# -eq 2 && ($1 != --verify-running || $2 != --online)) ||
       ($# -eq 1 && $1 != --preflight && $1 != --verify-running && $1 != --online) ]]; then
-    echo "Usage: bash scripts/boot-dev-offline.sh [--preflight|--online|--verify-running [--online]]" >&2
+    echo "Usage: bash scripts/boot-dev-offline.sh [--preflight|--online|--fxfg-fixture-30|--fxfg-fixture-60|--verify-running [--online]]" >&2
     exit 2
 fi
 python3 - "$disk" "$app" <<'PY'
@@ -108,7 +119,7 @@ if pgrep -x steamac-vm >/dev/null || pgrep -x gvproxy >/dev/null; then
     exit 1
 fi
 umask 077
-unset PROTON_FX_FXFG_CONTROL PROTON_FX_FXFG_VENDOR
+unset PROTON_FX_FXFG_CONTROL PROTON_FX_FXFG_VENDOR PROTON_FX_FXFG_FIXTURE_RATE
 if [[ ${PROTON_FX_DEV_FXFG:-0} == 1 ]]; then
     fxfg="$data/artifacts/fxfg-1.10.1"
     test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = 1.10.1
@@ -121,6 +132,11 @@ if [[ ${PROTON_FX_DEV_FXFG:-0} == 1 ]]; then
     mkdir -p -m 700 "$PROTON_FX_FXFG_CONTROL"
     test "$PROTON_FX_FXFG_CONTROL" = "$(cd "$PROTON_FX_FXFG_CONTROL" && pwd -P)"
     wmtr="$fxfg/libwmtr_host.dylib"
+    if ((fixture)); then
+        export PROTON_FX_FXFG_OFFSCREEN_REAL=1
+        export PROTON_FX_FXFG_FIXTURE_RATE="$fixture"
+        echo "FXFG controlled fixture only: do not run a game in this session." >&2
+    fi
 fi
 fx_home="$data/config/fx-home-fxfg-1.10.1"
 logs="$data/logs"

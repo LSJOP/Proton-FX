@@ -118,3 +118,5 @@ The optional host input candidate is documented in [FXFG input-only candidate](f
 See the [official API and source-reuse audit](fxfg-official-api.md) for the Apple-provider diagnostic and technology selection order.
 
 See [verified-input integration and remaining gates](fxfg-real-input.md) for the handoff to the current FXFGPresenter.
+
+See the [native double-buffer and controlled FX layer handoff](fxfg-native-candidate.md) for the current integration.

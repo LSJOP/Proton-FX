@@ -18,6 +18,7 @@ typedef struct {
     FXFGTextureStamp previousColor, currentColor, depth, motion;
     uint64_t orderedQueue; // bound producer/consumer Metal queue, not a process-global guess
     double previousPresentation, currentPresentation, readyAt;
+    float sampleDelta; // actual render interval; zero only for legacy/standalone callers
     float nearPlane, farPlane, verticalFOV, aspectRatio, jitterX, jitterY;
     float motionScaleX, motionScaleY;
     bool engineInputs, orderedTextureAccess, normalizedDepth, motionCurrentToPrevious;

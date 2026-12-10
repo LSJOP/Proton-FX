@@ -28,6 +28,7 @@ jobs:
           git -C upstream/dxvk-tests fetch --depth 1 https://github.com/doitsujin/dxvk-tests.git "$pin"
           git -C upstream/dxvk-tests checkout --detach "$pin"
           git -C upstream/dxvk-tests apply --unidiff-zero "$PWD/patches/dxvk-tests-bounded-present.patch"
+          git -C upstream/dxvk-tests apply --unidiff-zero "$PWD/patches/dxvk-tests-fxfg-oracle.patch"
           sudo apt-get update -qq
           sudo apt-get install -y -qq g++-mingw-w64-x86-64-posix
           x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -static -mwindows \
@@ -37,7 +38,7 @@ jobs:
           sha256sum d3d11-triangle.exe > SHA256SUMS
           printf '%s\n' "$pin" > source-commit.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: github.event.repository.private
+        if: github.event.repository.private || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/dev/dot')
         with:
           name: d3d11-window-probe
           path: dist/

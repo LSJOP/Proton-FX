@@ -3,6 +3,7 @@
 #import <Foundation/Foundation.h>
 #import <MetalFX/MetalFX.h>
 #include <fcntl.h>
+#include <math.h>
 #include <stdatomic.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -11,10 +12,26 @@
 static atomic_uint_fast64_t requestEpoch;
 static atomic_uint_fast64_t sourceSubmissions, realPresented, temporalCalls, adopted, declined;
 static atomic_bool acquiredMode, offscreenMode;
+static atomic_uint_fast64_t gameMidpoints, fixtureMidpoints;
+
+uint64_t fxfg_offscreen_epoch(void) {
+    const uint64_t epoch = atomic_load_explicit(&requestEpoch, memory_order_relaxed);
+    return atomic_load_explicit(&offscreenMode, memory_order_relaxed) && (epoch & 1) ? epoch : 0;
+}
+
+void fxfg_offscreen_record_request(uint64_t epoch) {
+    if (epoch && epoch == fxfg_offscreen_epoch())
+        atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
+}
+
+void fxfg_offscreen_record_feedback(uint64_t epoch, BOOL midpoint, BOOL fixture, CFTimeInterval time) {
+    if (!isfinite(time) || time <= 0 || !epoch || epoch != fxfg_offscreen_epoch()) return;
+    atomic_uint_fast64_t *target = midpoint ? (fixture ? &fixtureMidpoints : &gameMidpoints) : &realPresented;
+    atomic_fetch_add_explicit(target, 1, memory_order_relaxed);
+}
 
 BOOL fxfg_offscreen_requested(void) {
-    return atomic_load_explicit(&offscreenMode, memory_order_relaxed) &&
-           (atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1);
+    return fxfg_offscreen_epoch() != 0;
 }
 static atomic_uint_fast64_t acquiredCallbacks, acquiredShown, stockCallbacks, stockShown;
 
@@ -89,6 +106,7 @@ void fxfg_control_start(void) {
         __block CFTimeInterval start = CACurrentMediaTime();
         __block uint64_t lastSource = 0, lastReal = 0, lastTemporal = 0;
         __block uint64_t recentSource = 0, recentReal = 0, recentTemporal = 0;
+        __block uint64_t lastGame = 0, lastFixture = 0, recentGame = 0, recentFixture = 0;
         __block double elapsed = 0;
         dispatch_source_set_event_handler(timer, ^{
             @autoreleasepool {
@@ -101,18 +119,23 @@ void fxfg_control_start(void) {
                 uint64_t source = atomic_load_explicit(&sourceSubmissions, memory_order_relaxed);
                 uint64_t real = atomic_load_explicit(&realPresented, memory_order_relaxed);
                 uint64_t temporal = atomic_load_explicit(&temporalCalls, memory_order_relaxed);
+                uint64_t generated = atomic_load_explicit(&gameMidpoints, memory_order_relaxed);
+                uint64_t fixture = atomic_load_explicit(&fixtureMidpoints, memory_order_relaxed);
                 if (!want || !wasEnabled) {
                     start = now;
                     lastSource = source;
                     lastReal = real;
                     lastTemporal = temporal;
                     elapsed = 0;
-                    recentSource = recentReal = recentTemporal = 0;
+                    lastGame = generated; lastFixture = fixture;
+                    recentGame = recentFixture = recentSource = recentReal = recentTemporal = 0;
                 } else if (now - start >= 1) {
                     elapsed = now - start;
                     recentSource = source - lastSource;
                     recentReal = real - lastReal;
                     recentTemporal = temporal - lastTemporal;
+                    recentGame = generated - lastGame; recentFixture = fixture - lastFixture;
+                    lastGame = generated; lastFixture = fixture;
                     start = now;
                     lastSource = source;
                     lastReal = real;
@@ -122,23 +145,29 @@ void fxfg_control_start(void) {
                 NSString *state = @"disabled";
                 if (want) {
                     if (!supported) state = @"unsupported";
+                    else if (recentFixture) state = @"controlled_fixture";
+                    else if (recentGame) state = @"verified_scene_generation";
                     else if (!recentSource) state = @"waiting_for_present";
                     else if (!recentTemporal) state = @"missing_temporal_inputs";
                     else state = @"missing_frame_binding";
                 }
                 NSDictionary *status = @{
                     @"schema": @1, @"worker_pid": @(getpid()), @"updated_at": @([NSDate date].timeIntervalSince1970),
-                    @"requested": @(want), @"supported": @(supported), @"active": @NO, @"state": state, @"fx_version": @"1.10.1",
+                    @"requested": @(want), @"supported": @(supported), @"active": @(want && wasEnabled && recentGame > 0), @"state": state, @"fx_version": @"1.10.1",
                     @"wmtr_present_requests_per_second": elapsed > 0 ? @(recentSource / elapsed) : NSNull.null,
                     @"real_presented_fps": elapsed > 0 ? @(recentReal / elapsed) : NSNull.null,
-                    @"final_presented_fps": elapsed > 0 ? @(recentReal / elapsed) : NSNull.null,
+                    @"final_presented_fps": elapsed > 0 ? @((recentReal + recentGame + recentFixture) / elapsed) : NSNull.null,
                     @"acquired_real_submissions": @(atomic_load_explicit(&adopted, memory_order_relaxed)),
                     @"acquired_real_fallbacks": @(atomic_load_explicit(&declined, memory_order_relaxed)),
                     @"acquired_real_callbacks": @(atomic_load_explicit(&acquiredCallbacks, memory_order_relaxed)),
                     @"acquired_real_positive": @(atomic_load_explicit(&acquiredShown, memory_order_relaxed)),
                     @"stock_real_callbacks": @(atomic_load_explicit(&stockCallbacks, memory_order_relaxed)),
                     @"stock_real_positive": @(atomic_load_explicit(&stockShown, memory_order_relaxed)),
-                    @"generated_presentations": @0, @"generated_presented_fps": elapsed > 0 ? @0 : NSNull.null, @"temporal_scale_calls_in_sample": @(recentTemporal)
+                    @"generated_presentations": @(generated),
+                    @"generated_presented_fps": elapsed > 0 ? @(recentGame / elapsed) : NSNull.null,
+                    @"fixture_generated_presentations": @(fixture),
+                    @"fixture_generated_presented_fps": elapsed > 0 ? @(recentFixture / elapsed) : NSNull.null,
+                    @"temporal_scale_calls_in_sample": @(recentTemporal)
                 };
                 NSData *json = [NSJSONSerialization dataWithJSONObject:status options:NSJSONWritingSortedKeys error:nil];
                 [json writeToFile:statusPath options:NSDataWritingAtomic error:nil];

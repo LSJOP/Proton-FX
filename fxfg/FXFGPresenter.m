@@ -1,4 +1,5 @@
 #import "FXFGPresenter.h"
+#import <QuartzCore/QuartzCore.h>
 #include <math.h>
 
 @implementation FXFGPresenter {
@@ -61,8 +62,17 @@
 - (BOOL)offerReal:(id<MTLTexture>)real generated:(id<MTLTexture>)generated
             after:(id<MTLCommandBuffer>)producer frameInterval:(CFTimeInterval)interval
          feedback:(void (^)(BOOL, CFTimeInterval))feedback completion:(void (^)(BOOL))completion {
+    return [self offerReal:real generated:generated after:producer frameInterval:interval
+           latestGeneratedAt:0 feedback:feedback completion:completion];
+}
+
+- (BOOL)offerReal:(id<MTLTexture>)real generated:(id<MTLTexture>)generated
+            after:(id<MTLCommandBuffer>)producer frameInterval:(CFTimeInterval)interval
+ latestGeneratedAt:(CFTimeInterval)deadline
+         feedback:(void (^)(BOOL, CFTimeInterval))feedback completion:(void (^)(BOOL))completion {
     CAMetalLayer *layer = _layer;
-    if (!layer || !real || producer.device != _queue.device || !isfinite(interval) || interval < 0 || (generated && interval == 0)) return NO;
+    if (!layer || !real || producer.device != _queue.device || !isfinite(interval) ||
+        !isfinite(deadline) || deadline < 0 || interval < 0 || (generated && interval == 0)) return NO;
     @synchronized(self) {
         if (_stopped || _busy) return NO;
         _busy = YES;
@@ -74,7 +84,7 @@
         dispatch_async(self->_presentThread, ^{
             @autoreleasepool {
                 BOOL submitted = ready && [self presentReal:real onLayer:layer generated:generated
-                                                  interval:interval feedback:feedback];
+                                                  interval:interval deadline:deadline feedback:feedback];
                 NSArray<dispatch_block_t> *callbacks;
                 @synchronized(self) {
                     self->_busy = NO;
@@ -90,19 +100,24 @@
 }
 
 - (BOOL)presentReal:(id<MTLTexture>)real onLayer:(CAMetalLayer *)layer generated:(id<MTLTexture>)generated
-           interval:(CFTimeInterval)interval feedback:(void (^)(BOOL, CFTimeInterval))feedback {
+           interval:(CFTimeInterval)interval deadline:(CFTimeInterval)deadline
+           feedback:(void (^)(BOOL, CFTimeInterval))feedback {
     if (layer.hidden || !layer.allowsNextDrawableTimeout || layer.framebufferOnly ||
         layer.presentsWithTransaction || layer.maximumDrawableCount != 3 ||
         layer.drawableSize.width != real.width || layer.drawableSize.height != real.height) return NO;
     // Preflight the real copy before committing either drawable. The serial queue is
     // the sole acquisition owner and orders the generated frame before its endpoint.
-    id<CAMetalDrawable> midpoint = generated ? [layer nextDrawable] : nil;
+    id<CAMetalDrawable> midpoint = generated && (deadline == 0 || CACurrentMediaTime() < deadline)
+        ? [layer nextDrawable] : nil;
     id<CAMetalDrawable> realDrawable = [layer nextDrawable];
     id<MTLCommandBuffer> realBuffer = [_queue commandBuffer];
     if (![self encode:real into:realDrawable buffer:realBuffer]) return NO;
-    if (midpoint) {
+    id<MTLCommandBuffer> submittedMidpoint = nil;
+    if (midpoint && (deadline == 0 || CACurrentMediaTime() < deadline)) {
         id<MTLCommandBuffer> midpointBuffer = [_queue commandBuffer];
-        if ([self encode:generated into:midpoint buffer:midpointBuffer]) {
+        if ([self encode:generated into:midpoint buffer:midpointBuffer] &&
+            (deadline == 0 || CACurrentMediaTime() < deadline)) {
+            submittedMidpoint = midpointBuffer;
             [midpoint addPresentedHandler:^(id<MTLDrawable> drawable) {
                 feedback(YES, drawable.presentedTime);
             }];
@@ -123,6 +138,7 @@
         [realBuffer presentDrawable:realDrawable];
     [realBuffer commit];
     [realBuffer waitUntilCompleted];
-    return realBuffer.status == MTLCommandBufferStatusCompleted;
+    return realBuffer.status == MTLCommandBufferStatusCompleted &&
+           (!submittedMidpoint || submittedMidpoint.status == MTLCommandBufferStatusCompleted);
 }
 @end

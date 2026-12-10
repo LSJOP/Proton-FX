@@ -9,3 +9,7 @@ BOOL fxfg_try_acquired_present(id<MTLCommandBuffer> buffer, id<CAMetalDrawable> 
                                CFTimeInterval duration, BOOL timed);
 
 BOOL fxfg_offscreen_requested(void);
+
+uint64_t fxfg_offscreen_epoch(void);
+void fxfg_offscreen_record_request(uint64_t epoch);
+void fxfg_offscreen_record_feedback(uint64_t epoch, BOOL midpoint, BOOL fixture, CFTimeInterval time);
