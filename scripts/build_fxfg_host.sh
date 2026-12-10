@@ -44,10 +44,12 @@ for input in "$staging/wmtr/src/wmtr_host.m" "$source/wmtr/src/wmtr_vr.m" "$sour
     xcrun clang "${flags[@]}" "${includes[@]}" -DFXFG_HOST \
         -DWmtrStoreCache=FXFGWmtrStoreCache -DWMTRCallbackState=FXFGWMTRCallbackState -DWMTRStreamLayerObserver=FXFGWMTRStreamLayerObserver -c "$input" -o "$staging/$(basename "$input").o"
 done
-for input in FXFGControl FXFGInterpolator FXFGVendor FXFGSceneTrace; do
+for input in FXFGControl FXFGInterpolator FXFGVendor FXFGSceneTrace FXFGOpticalFlow FXFGTemporalInput; do
     xcrun clang "${flags[@]}" "${includes[@]}" -Wextra -Werror -fobjc-arc -c "$root/fxfg/$input.m" -o "$staging/$input.o"
 done
-xcrun clang "${flags[@]}" -std=c11 -Wextra -Werror -c "$root/fxfg/FXFGFrameGate.c" -o "$staging/FXFGFrameGate.o"
+for input in FXFGFrameGate FXFGInputContract; do
+    xcrun clang "${flags[@]}" -std=c11 -Wextra -Werror -c "$root/fxfg/$input.c" -o "$staging/$input.o"
+done
 xcrun clang "${flags[@]}" -dynamiclib -install_name @rpath/libwmtr_fxfg_host.dylib \
     "$staging"/*.o -framework Metal -framework MetalFX -framework Foundation \
     -framework QuartzCore -framework Cocoa -framework IOSurface -o "$staging/libwmtr_host.dylib"

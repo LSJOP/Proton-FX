@@ -22,6 +22,7 @@ typedef struct {
     float motionScaleX, motionScaleY;
     bool engineInputs, orderedTextureAccess, normalizedDepth, motionCurrentToPrevious;
     bool reversedDepth;
+    bool verifiedDerivedMotion; // real depth/projection plus provenance-checked GPU-estimated motion
 } FXFGSceneInterval;
 
 typedef enum {

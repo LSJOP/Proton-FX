@@ -31,7 +31,7 @@ static FXFGFrameDecision fallback(FXFGFrameGate *gate, FXFGDisposition code) {
 }
 
 FXFGFrameDecision fxfg_frame_plan(FXFGFrameGate *gate, const FXFGSceneInterval *i) {
-    if (!gate || !i || !i->orderedQueue || !i->engineInputs || !i->orderedTextureAccess ||
+    if (!gate || !i || !i->orderedQueue || (!i->engineInputs && !i->verifiedDerivedMotion) || !i->orderedTextureAccess ||
         !owns_separate_allocations(i))
         return fallback(gate, FXFGStockMissingProvenance);
 

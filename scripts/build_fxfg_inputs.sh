@@ -1,0 +1,20 @@
+#!/bin/bash
+# Compile an independently usable ARM64 fixture and the vendored GPU kernels.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+out=${1:?absolute output directory required}
+[[ $out == /* ]]
+mkdir -p "$out"
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+xcrun --sdk macosx metal -c fxfg/vendor/fg-metal/ffx_opticalflow_v5.metal -o "$scratch/flow.air"
+xcrun --sdk macosx metal -c fxfg/FXFGInputConvert.metal -o "$scratch/convert.air"
+xcrun --sdk macosx metallib "$scratch/flow.air" "$scratch/convert.air" -o "$out/FXFGInputs.metallib"
+xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror \
+    -framework Foundation -framework Metal -framework MetalFX \
+    fxfg/FXFGOpticalFlow.m fxfg/FXFGTemporalInput.m fxfg/FXFGInterpolator.m \
+    fxfg/FXFGInputContract.c fxfg/FXFGFrameGate.c tests/fxfg_optical_flow.m -o "$out/fxfg_optical_flow"
+xcrun lipo "$out/fxfg_optical_flow" -verify_arch arm64
+cp fxfg/vendor/fg-metal/LICENSE "$out/FG-Metal-LICENSE.txt"
+cp fxfg/vendor/fg-metal/README.md "$out/FG-Metal-SOURCE.md"
+cp fxfg/vendor/fg-metal/ffx_opticalflow_v5.metal "$out/ffx_opticalflow_v5.metal"

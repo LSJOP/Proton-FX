@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null &&
-             git diff --quiet "$BASE" HEAD -- fxfg tests/fxfg_gpu.m tests/fxfg_frame_gate.c scripts/build_fxfg_host.sh \
+             git diff --quiet "$BASE" HEAD -- fxfg tests/fxfg_gpu.m tests/fxfg_frame_gate.c tests/fxfg_input_contract.c tests/fxfg_optical_flow.m scripts/build_fxfg_inputs.sh scripts/build_fxfg_host.sh \
                patches/wmtr-fxfg-host.patch .github/workflows/checks.yml; then
             echo 'dot-fxfg=false' >> "$GITHUB_OUTPUT"
           else
@@ -46,6 +46,9 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -I fxfg \
             fxfg/FXFGFrameGate.c tests/fxfg_frame_gate.c -lm -o "${RUNNER_TEMP}/fxfg_frame_gate"
           "${RUNNER_TEMP}/fxfg_frame_gate"
+          cc -std=c11 -Wall -Wextra -Werror -I fxfg \
+            fxfg/FXFGFrameGate.c fxfg/FXFGInputContract.c tests/fxfg_input_contract.c -lm -o "${RUNNER_TEMP}/fxfg_input_contract"
+          "${RUNNER_TEMP}/fxfg_input_contract"
       - name: Run unit tests for changed inputs
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
@@ -89,14 +92,17 @@ jobs:
             -framework Foundation -framework Metal -framework MetalFX \
             fxfg/FXFGInterpolator.m fxfg/FXFGFrameGate.c tests/fxfg_gpu.m -o "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu"
           xcrun lipo "${RUNNER_TEMP}/fxfg-fixture/fxfg_gpu" -verify_arch arm64
+          bash scripts/build_fxfg_inputs.sh "${RUNNER_TEMP}/fxfg-fixture"
           cd "${RUNNER_TEMP}/fxfg-fixture"
-          shasum -a 256 fxfg_gpu libwmtr_host.dylib > SHA256SUMS
+          files=(fxfg_gpu libwmtr_host.dylib fxfg_optical_flow FXFGInputs.metallib FG-Metal-LICENSE.txt FG-Metal-SOURCE.md ffx_opticalflow_v5.metal)
+          shasum -a 256 "${files[@]}" > SHA256SUMS
           shasum -a 256 -c SHA256SUMS
           printf '%s\n' "$GITHUB_SHA" > SOURCE-COMMIT
           printf '%s\n' 'Compile/link only. Run fxfg_gpu --bound on an Apple Silicon Mac with macOS 26+.' \
+            'Run ./fxfg_optical_flow ./FXFGInputs.metallib for the local motion and scaling fixture.' \
             'The ARM64 executor is compile-only; no GPU result, vendor binary, installation receipt or game verification is included.' > README.txt
           # A tarball preserves the executable mode through the Actions artifact ZIP.
-          tar -czf "${RUNNER_TEMP}/fxfg-arm64-compile-fixture.tar.gz" fxfg_gpu libwmtr_host.dylib SHA256SUMS SOURCE-COMMIT FX-SOURCE README.txt
+          tar -czf "${RUNNER_TEMP}/fxfg-arm64-compile-fixture.tar.gz" "${files[@]}" SHA256SUMS SOURCE-COMMIT FX-SOURCE README.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: github.event_name == 'push' && (github.ref == 'refs/heads/dev/dot' || github.ref == 'refs/heads/dev/fxfg')
         with:
