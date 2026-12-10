@@ -135,8 +135,9 @@ CVMetalTextureRef fxfg_copy_apple_motion_texture(CVMetalTextureCacheRef cache, C
     default: return NULL;
     }
     CVMetalTextureRef texture = NULL;
+    NSDictionary *usage=@{(__bridge NSString *)kCVMetalTextureUsage:@(MTLTextureUsageShaderRead)};
     CVReturn result = CVMetalTextureCacheCreateTextureFromImage(kCFAllocatorDefault, cache, buffer,
-        NULL, format, CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer), 0, &texture);
+        (__bridge CFDictionaryRef)usage, format, CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer), 0, &texture);
     if (result == kCVReturnSuccess) return texture;
     if (texture) CFRelease(texture);
     return NULL;

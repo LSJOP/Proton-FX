@@ -54,3 +54,32 @@ kernel void fxfg_snapshot_depth32(
     if (p.x >= destination.get_width() || p.y >= destination.get_height()) return;
     destination.write(float4(source.read(p, 0), 0.0f, 0.0f, 1.0f), p);
 }
+
+// Provider registration uses explicit calibrated cell centers and step sizes.
+// Point select near depth edges rather than smoothing two different surfaces.
+kernel void fxfg_register_vt_grid(
+    texture2d<float,access::read> grid [[texture(0)]],
+    texture2d<float,access::read> depth [[texture(1)]],
+    texture2d<half,access::write> result [[texture(2)]],
+    constant float4 &viewport [[buffer(0)]], constant float4 &geometry [[buffer(1)]],
+    constant float2 &scale [[buffer(2)]], uint2 p [[thread_position_in_grid]]) {
+    const uint2 extent(result.get_width(),result.get_height());
+    if (any(p >= extent)) return;
+    const float2 c=viewport.xy+(float2(p)+0.5)/float2(extent)*viewport.zw;
+    const float2 at=(c-geometry.xy)/geometry.zw;
+    const int2 lo=int2(floor(at)), hi=int2(grid.get_width(),grid.get_height())-1;
+    int2 chosen=clamp(int2(floor(at+0.5)),int2(0),hi);
+    float best=1.0e20f;
+    for(int y=0;y<2;++y) for(int x=0;x<2;++x) {
+        const int2 key=clamp(lo+int2(x,y),int2(0),hi);
+        const float2 point=geometry.xy+float2(key)*geometry.zw;
+        const float2 uv=(point-viewport.xy)/viewport.zw;
+        if (any(uv<0.0f)||any(uv>=1.0f)) continue;
+        const uint2 near=min(uint2(uv*float2(extent)),extent-1);
+        const float2 vectorError=float2(key)-at;
+        const float cost=dot(vectorError,vectorError)+128.0f*abs(depth.read(p).x-depth.read(near).x);
+        if (isfinite(cost)&&cost<best) {best=cost;chosen=key;}
+    }
+    const float2 vector=grid.read(uint2(chosen)).xy*scale;
+    result.write(half4(half2(vector),0.0h,1.0h),p);
+}

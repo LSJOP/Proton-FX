@@ -33,7 +33,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null &&
-             git diff --quiet "$BASE" HEAD -- fxfg tests/fxfg_gpu.m tests/fxfg_frame_gate.c tests/fxfg_history.c tests/fxfg_depth_snapshot.m tests/fxfg_input_contract.c tests/fxfg_optical_flow.m tests/fxfg_apple_motion.m scripts/build_fxfg_inputs.sh scripts/build_fxfg_host.sh \
+             git diff --quiet "$BASE" HEAD -- fxfg tests/fxfg_gpu.m tests/fxfg_frame_gate.c tests/fxfg_history.c tests/fxfg_vt_grid.c tests/fxfg_depth_snapshot.m tests/fxfg_input_contract.c tests/fxfg_optical_flow.m tests/fxfg_apple_motion.m scripts/build_fxfg_inputs.sh scripts/build_fxfg_host.sh \
                patches/wmtr-fxfg-host.patch scripts/verify_fxfg_fixture.py .github/workflows/checks.yml; then
             echo 'dot-fxfg=false' >> "$GITHUB_OUTPUT"
           else
@@ -48,6 +48,8 @@ jobs:
           "${RUNNER_TEMP}/fxfg_frame_gate"
           cc -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_history.c -o "${RUNNER_TEMP}/fxfg_history"
           "${RUNNER_TEMP}/fxfg_history"
+          cc -std=c11 -Wall -Wextra -Werror -I fxfg fxfg/FXFGVTGrid.c tests/fxfg_vt_grid.c -lm -o "${RUNNER_TEMP}/fxfg_vt_grid"
+          "${RUNNER_TEMP}/fxfg_vt_grid"
           cc -std=c11 -Wall -Wextra -Werror -I fxfg \
             fxfg/FXFGFrameGate.c fxfg/FXFGInputContract.c tests/fxfg_input_contract.c -lm -o "${RUNNER_TEMP}/fxfg_input_contract"
           "${RUNNER_TEMP}/fxfg_input_contract"

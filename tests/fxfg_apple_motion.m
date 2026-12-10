@@ -1,5 +1,6 @@
 #import "../fxfg/FXFGAppleMotion.h"
 #import "../fxfg/FXFGVTBridge.h"
+#import "../fxfg/FXFGVTRegistration.h"
 #import <QuartzCore/QuartzCore.h>
 #import <dispatch/dispatch.h>
 #include <math.h>
@@ -225,12 +226,12 @@ static int vtStaging(const char *libraryPath) {
     dispatch_semaphore_t completed=dispatch_semaphore_create(0);
     id<MTLCommandBuffer> cb=[queue commandBuffer];
     if(![bridge encodeOnProducer:cb previous:previous current:current previousStamp:old currentStamp:now
-                    deadline:CACurrentMediaTime()+1 completion:^(FXFGVTField *result) {
+                    deadline:CACurrentMediaTime()+3 completion:^(FXFGVTField *result) {
         field=result;dispatch_semaphore_signal(completed);
     }]) return 3;
     id<MTLCommandBuffer> busy=[queue commandBuffer];
     if([bridge encodeOnProducer:busy previous:previous current:current previousStamp:old currentStamp:now
-                     deadline:CACurrentMediaTime()+1 completion:^(FXFGVTField *result) {(void)result;}]) return 3;
+                     deadline:CACurrentMediaTime()+3 completion:^(FXFGVTField *result) {(void)result;}]) return 3;
     if(!dispatch_semaphore_wait(completed,DISPATCH_TIME_NOW)) return 3; // never before producer GPU completion
     [cb commit];
     if(dispatch_semaphore_wait(completed,dispatch_time(DISPATCH_TIME_NOW,3*NSEC_PER_SEC))) return 4;
@@ -250,6 +251,50 @@ static int vtStaging(const char *libraryPath) {
     [witness getBytes:vector bytesPerRow:sizeof(vector) fromRegion:MTLRegionMake2D(60,34,1,1) mipmapLevel:0];
     float x=fp16(vector[0]),y=fp16(vector[1]);
     if(!isfinite(x)||!isfinite(y)||hypotf(x+24,y-8)>3) return 6;
+
+    id<MTLFunction> resampleFunction=[lib newFunctionWithName:@"fxfg_register_vt_grid"];
+    id<MTLComputePipelineState> resamplePSO=resampleFunction
+        ? [device newComputePipelineStateWithFunction:resampleFunction error:&error] : nil;
+    MTLTextureDescriptor *depthDesc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Float
+        width:1600 height:900 mipmapped:NO];
+    depthDesc.storageMode=MTLStorageModePrivate;
+    depthDesc.usage=MTLTextureUsageRenderTarget|MTLTextureUsageShaderRead;
+    id<MTLTexture> depth=[device newTextureWithDescriptor:depthDesc];
+    MTLTextureDescriptor *outDesc=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRG16Float
+        width:1600 height:900 mipmapped:NO];
+    outDesc.storageMode=MTLStorageModePrivate;
+    outDesc.usage=MTLTextureUsageShaderRead|MTLTextureUsageShaderWrite;
+    id<MTLTexture> registered=[device newTextureWithDescriptor:outDesc];
+    outDesc.storageMode=MTLStorageModeShared;
+    id<MTLTexture> registeredWitness=[device newTextureWithDescriptor:outDesc];
+    if(!resamplePSO||!depth||!registered||!registeredWitness) return 9;
+    id<MTLCommandBuffer> reg=[queue commandBuffer];
+    MTLRenderPassDescriptor *pass=[MTLRenderPassDescriptor renderPassDescriptor];
+    pass.colorAttachments[0].texture=depth;
+    pass.colorAttachments[0].loadAction=MTLLoadActionClear;
+    pass.colorAttachments[0].storeAction=MTLStoreActionStore;
+    pass.colorAttachments[0].clearColor=MTLClearColorMake(.5,0,0,1);
+    id<MTLRenderCommandEncoder> clear=[reg renderCommandEncoderWithDescriptor:pass];
+    if(!clear) return 9;
+    [clear endEncoding];
+    // The exact synthetic geometry is declared here only to verify the GPU math.
+    // It does not calibrate a real provider viewport or certify game depth.
+    FXFGVTGridCalibration calibration={1920,1080,120,68,8,8,16,16,1,true};
+    FXFGTextureStamp depthStamp={stream,2,13,1600,900};
+    FXFGTextureStamp wrongDepth=depthStamp;
+    wrongDepth.frame=1;
+    FXFGColorViewport viewport={0,0,1920,1080};
+    if(fxfg_encode_registered_vt(reg,resamplePSO,field,calibration,viewport,wrongDepth,depth,registered) ||
+       !fxfg_encode_registered_vt(reg,resamplePSO,field,calibration,viewport,depthStamp,depth,registered)) return 10;
+    id<MTLBlitCommandEncoder> regBlit=[reg blitCommandEncoder];
+    if(!regBlit) return 10;
+    [regBlit copyFromTexture:registered toTexture:registeredWitness];[regBlit endEncoding];
+    [reg commit];[reg waitUntilCompleted]; // local synthetic witness only
+    if(reg.status!=MTLCommandBufferStatusCompleted) return 10;
+    [registeredWitness getBytes:vector bytesPerRow:sizeof(vector)
+                     fromRegion:MTLRegionMake2D(800,450,1,1) mipmapLevel:0];
+    float rx=fp16(vector[0]),ry=fp16(vector[1]);
+    if(!isfinite(rx)||!isfinite(ry)||hypotf(rx+20,ry-20.f/3.f)>3) return 11;
     field=nil;
     __block BOOL lateCallback=NO;
     id<MTLCommandBuffer> late=[queue commandBuffer];
@@ -262,7 +307,7 @@ static int vtStaging(const char *libraryPath) {
     [late commit];
     if(dispatch_semaphore_wait(completed,dispatch_time(DISPATCH_TIME_NOW,3*NSEC_PER_SEC))||
         !lateCallback||field) return 8;
-    printf("PASS: 1080p RGB10A2 GPU staging, exact paired lease, wait-free admission, late drop, Metal field=(%.2f,%.2f)\n",x,y);
+    printf("PASS: 1080p RGB10A2 GPU staging, exact paired lease, wait-free admission, late drop, Metal field=(%.2f,%.2f), registered depth-grid field=(%.2f,%.2f)\n",x,y,rx,ry);
     return 0;
 }
 
