@@ -162,6 +162,14 @@ static id<MTLTexture> encodeScene(FXFGOffscreenTarget *t, id<MTLCommandBuffer> b
     }
     interval.readyAt = CACurrentMediaTime();
     const BOOL wantsFlow = scene.route == FXFGInputFGMetal;
+    // The M4 Pro periodic-field witness found severe ambiguous vectors even
+    // with the right sign, units, and texture format. Keep in-place FG-Metal
+    // experimental until an independently calibrated confidence gate exists.
+    // A proven external field still enters via FXFGInputCalibratedExternal.
+    if (wantsFlow && !scene.fixture) {
+        [input reset];
+        return nil;
+    }
     id<MTLLibrary> library = wantsFlow ? scene.estimatorLibrary : nil;
     if (!input || state.inputLibrary != library || state.inputDepthWidth != scene.depth.width ||
         state.inputDepthHeight != scene.depth.height) {

@@ -2,9 +2,25 @@
 #import <dispatch/dispatch.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
 #include <string.h>
 
-enum { W=1472, H=960 };
+static int W=1472, H=960;
+static BOOL uniqueScene;
+static float hashValue(int x, int y) {
+    uint32_t h = (uint32_t)x*0x1f123bb5u ^ (uint32_t)y*0x5f356495u;
+    h ^= h>>16; h *= 0x7feb352du; h ^= h>>15; h *= 0x846ca68bu; h ^= h>>16;
+    return (float)(h&65535u)/65535.f;
+}
+static float lattice(int x,int y,int spacing) {
+    float fx=(float)x/(float)spacing, fy=(float)y/(float)spacing;
+    int u=(int)floorf(fx), v=(int)floorf(fy);
+    fx-=u; fy-=v;
+    return (1-fy)*((1-fx)*hashValue(u,v)+fx*hashValue(u+1,v))+
+           fy*((1-fx)*hashValue(u,v+1)+fx*hashValue(u+1,v+1));
+}
+
 static CVPixelBufferRef pattern(OSType format, int xshift, int yshift) {
     CVPixelBufferRef p = NULL;
     NSDictionary *a = @{(__bridge NSString *)kCVPixelBufferIOSurfacePropertiesKey:@{},
@@ -17,7 +33,8 @@ static CVPixelBufferRef pattern(OSType format, int xshift, int yshift) {
     for (int y=0;y<H;y++) for(int x=0;x<W;x++){
         const float v=116+29*sinf((float)(x-xshift)*.171f)+29*sinf((float)(y-yshift)*.099f)
                          +27*sinf((float)(x-xshift+y-yshift)*.293f)+28*cosf((float)(x-xshift)*.127f-(float)(y-yshift)*.271f);
-        uint8_t c=(uint8_t)v;
+        uint8_t c=(uint8_t)(uniqueScene ? 20+215*(.43f*lattice(x-xshift,y-yshift,48)+
+                       .34f*lattice(x-xshift,y-yshift,13)+.23f*lattice(x-xshift,y-yshift,5)) : v);
         if(planar || format == kCVPixelFormatType_OneComponent8) l[(size_t)y*stride+(size_t)x]=c;
         else {
             unsigned char *q=l+(size_t)y*stride+(size_t)x*4;
@@ -60,8 +77,113 @@ static void report(NSString *name, CVPixelBufferRef motion, CVMetalTextureCacheR
     }
     if (m) CFRelease(m);
 }
-int main(void) {
+static float fp16(uint16_t raw) {
+    unsigned e=(raw>>10)&31u, m=raw&1023u;
+    if(e==31) return NAN;
+    float val=e ? ldexpf(1+(float)m/1024,(int)e-15) : ldexpf((float)m,-24);
+    return raw&0x8000u ? -val : val;
+}
+
+static int difference(const void *x,const void *y) {
+    float a=*(const float *)x,b=*(const float *)y;
+    return (a>b)-(a<b);
+}
+
+static BOOL reportField(CVPixelBufferRef motion,CVMetalTextureCacheRef cache,int dx,int dy,
+                        const char *scene,double ms) {
+    if (!motion || CVPixelBufferIsPlanar(motion)) return NO;
+    const OSType f=CVPixelBufferGetPixelFormatType(motion);
+    const size_t w=CVPixelBufferGetWidth(motion), h=CVPixelBufferGetHeight(motion);
+    CVMetalTextureRef mapped=cache ? fxfg_copy_apple_motion_texture(cache,motion) : NULL;
+    if (!mapped) return NO;
+    CFRelease(mapped);
+    if (w < 20 || h < 20 || w > 1920 || h > 1080 ||
+        (f!=kCVPixelFormatType_TwoComponent16Half && f!=kCVPixelFormatType_TwoComponent32Float) ||
+        CVPixelBufferLockBaseAddress(motion,kCVPixelBufferLock_ReadOnly)) return NO;
+    float *errors=calloc(w*h,sizeof(float));
+    if (!errors) { CVPixelBufferUnlockBaseAddress(motion,kCVPixelBufferLock_ReadOnly); return NO; }
+    const unsigned char *base=CVPixelBufferGetBaseAddress(motion);
+    const size_t row=CVPixelBufferGetBytesPerRow(motion);
+    const size_t bx=w/10, by=h/10; // remove known synthetic disocclusion border only
+    double sum=0, mx=0, my=0;
+    size_t n=0, bad=0;
+    for(size_t y=by;y<h-by;y++) for(size_t x=bx;x<w-bx;x++) {
+        float vx,vy;
+        if(f==kCVPixelFormatType_TwoComponent16Half) {
+            const uint16_t *p=(const uint16_t *)(base+y*row)+2*x;
+            vx=fp16(p[0]);vy=fp16(p[1]);
+        } else {
+            const float *p=(const float *)(base+y*row)+2*x;
+            vx=p[0];vy=p[1];
+        }
+        if (!isfinite(vx)||!isfinite(vy)) { bad++;continue; }
+        float e=hypotf(vx+(float)dx,vy+(float)dy);
+        mx+=vx; my+=vy; sum+=e; errors[n++]=e;
+    }
+    CVPixelBufferUnlockBaseAddress(motion,kCVPixelBufferLock_ReadOnly);
+    qsort(errors,n,sizeof(*errors),difference);
+    double mean=n?sum/n:INFINITY;
+    double p95=n?errors[(n-1)*95/100]:INFINITY;
+    printf("VT1080 scene=%s shift=(%d,%d) grid=%zux%zu format=%08x elapsed_ms=%.3f n=%zu bad=%zu mean_vector=(%.3f,%.3f) mean_epe_px=%.3f p95_epe_px=%.3f\n",
+        scene,dx,dy,w,h,(unsigned)f,ms,n,bad,n?mx/n:0,n?my/n:0,mean,p95);
+    free(errors);
+    return n && !bad && mean<3.0 && p95<6.0;
+}
+
+static double monotonicMs(void) {
+    struct timespec now;
+    if (clock_gettime(CLOCK_MONOTONIC,&now)) return NAN;
+    return (double)now.tv_sec*1000.+(double)now.tv_nsec/1.e6;
+}
+
+static int vtField(void) {
+    W=1920;H=1080;
+    id<MTLDevice> device=MTLCreateSystemDefaultDevice();
+    CVMetalTextureCacheRef cache=NULL;
+    if(!device || CVMetalTextureCacheCreate(kCFAllocatorDefault,NULL,device,NULL,&cache)) return 2;
+    OSStatus status=0;
+    __attribute__((objc_precise_lifetime)) FXFGVTFlow *vt=[[FXFGVTFlow alloc] initWithWidth:W height:H status:&status];
+    if (!vt) { CFRelease(cache); return 2; }
+    const int shifts[][2]={{0,0},{24,-8},{-24,8},{64,-16}};
+    BOOL all=YES;
+    for(unsigned scene=0;scene<2;scene++) {
+        uniqueScene=scene!=0;
+        const char *sceneName=uniqueScene?"nonrepeating":"periodic";
+        CVPixelBufferRef prev=pattern(kCVPixelFormatType_OneComponent8,0,0);
+        if(!prev) { CFRelease(cache); return 2; }
+        for(unsigned n=0;n<sizeof(shifts)/sizeof(shifts[0]);n++) {
+            const int dx=shifts[n][0],dy=shifts[n][1];
+            CVPixelBufferRef curr=pattern(kCVPixelFormatType_OneComponent8,dx,dy);
+            if(!curr) { CFRelease(prev);CFRelease(cache);return 2; }
+            __block BOOL accepted=NO;
+            dispatch_semaphore_t ready=dispatch_semaphore_create(0);
+            const double start=monotonicMs();
+            status=[vt submitPrevious:prev current:curr completion:^(OSStatus code,CVPixelBufferRef motion) {
+                if (!code) accepted=reportField(motion,cache,dx,dy,sceneName,monotonicMs()-start);
+                else fprintf(stderr,"VT1080 callback status=%d\n",(int)code);
+                dispatch_semaphore_signal(ready);
+            }];
+            CFRelease(curr);
+            if(status) fprintf(stderr,"VT1080 submit status=%d\n",(int)status);
+            else if(dispatch_semaphore_wait(ready,dispatch_time(DISPATCH_TIME_NOW,10*NSEC_PER_SEC))) {
+                fputs("VT1080 callback timed out\n",stderr);
+                // Returning exits this standalone diagnostic; don't free the
+                // cache on this path because an async callback may still arrive.
+                CFRelease(prev);
+                return 2;
+            }
+            if(!accepted) all=NO;
+        }
+        CFRelease(prev);
+    }
+    CFRelease(cache);
+    return all ? 0 : 1;
+}
+
+int main(int argc,char **argv) {
     @autoreleasepool {
+        if (argc==2 && !strcmp(argv[1],"--vt-1080-field")) return vtField();
+        if (argc!=1) return 2;
         id<MTLDevice> device=MTLCreateSystemDefaultDevice();
         CVMetalTextureCacheRef cache=NULL;
         if(device) CVMetalTextureCacheCreate(kCFAllocatorDefault,NULL,device,NULL,&cache);

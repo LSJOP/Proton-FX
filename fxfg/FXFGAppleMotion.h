@@ -23,7 +23,7 @@ CVPixelBufferRef _Nullable fxfg_vision_copy_motion(CVPixelBufferRef previous,
     CVPixelBufferRef current, NSError **error) CF_RETURNS_RETAINED;
 
 // Encode one GPU copy from a private BGRA8Unorm frame to an IOSurface-backed
-// CV buffer. If the caller already owns a suitable CV buffer, reuse it instead.
+// CV buffer, or convert normalized BGRA8/RGB10A2 into the provider luma plane. If the caller already owns a suitable CV buffer, reuse it instead.
 // Retain surface and wrapper together until GPU completion; do not call either
 // provider before successful producer completion. Luma mode uses the fxfg_color_luma compute pipeline, not an NV12 conversion.
 @interface FXFGAppleColorSurface : NSObject

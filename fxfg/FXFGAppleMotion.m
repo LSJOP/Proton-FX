@@ -94,7 +94,10 @@ CVPixelBufferRef fxfg_vision_copy_motion(CVPixelBufferRef previous, CVPixelBuffe
         source.storageMode == MTLStorageModeMemoryless ||
         source.textureType != MTLTextureType2D || source.sampleCount != 1 ||
         source.width != output.width || source.height != output.height ||
-        source.pixelFormat != MTLPixelFormatBGRA8Unorm || source == output) return NO;
+        source == output) return NO;
+    if (source.pixelFormat != MTLPixelFormatBGRA8Unorm &&
+        !(source.pixelFormat == MTLPixelFormatRGB10A2Unorm && output.pixelFormat == MTLPixelFormatR8Unorm))
+        return NO;
     if (output.pixelFormat == MTLPixelFormatR8Unorm) {
         if (!pipeline || pipeline.device != source.device ||
             pipeline.maxTotalThreadsPerThreadgroup < 64 ||
