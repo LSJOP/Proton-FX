@@ -1,12 +1,13 @@
 #import "FXFGPresenter.h"
 #include <math.h>
-#include <stdatomic.h>
 
 @implementation FXFGPresenter {
     CAMetalLayer *_layer;
     id<MTLCommandQueue> _queue;
     dispatch_queue_t _presentThread;
-    atomic_bool _busy;
+    BOOL _busy;
+    BOOL _stopped;
+    NSMutableArray<dispatch_block_t> *_drainCallbacks;
 }
 
 + (BOOL)scheduleAcquiredReal:(id<CAMetalDrawable>)drawable
@@ -29,7 +30,7 @@
     _layer = layer;
     _queue = [layer.device newCommandQueue];
     _presentThread = dispatch_queue_create("Proton-FX.FXFG.present", DISPATCH_QUEUE_SERIAL);
-    atomic_init(&_busy, false);
+
     return _queue ? self : nil;
 }
 
@@ -45,11 +46,26 @@
     return YES;
 }
 
+- (void)stopAndDrain:(dispatch_block_t)drained {
+    @synchronized(self) {
+        _stopped = YES;
+        if (_busy) {
+            if (!_drainCallbacks) _drainCallbacks = [NSMutableArray array];
+            [_drainCallbacks addObject:[drained copy]];
+            return;
+        }
+    }
+    dispatch_async(_presentThread, drained);
+}
+
 - (BOOL)offerReal:(id<MTLTexture>)real generated:(id<MTLTexture>)generated
             after:(id<MTLCommandBuffer>)producer frameInterval:(CFTimeInterval)interval
          feedback:(void (^)(BOOL, CFTimeInterval))feedback completion:(void (^)(BOOL))completion {
-    if (!real || producer.device != _queue.device || !isfinite(interval) || interval <= 0 ||
-        atomic_exchange_explicit(&_busy, true, memory_order_acq_rel)) return NO;
+    if (!real || producer.device != _queue.device || !isfinite(interval) || interval <= 0) return NO;
+    @synchronized(self) {
+        if (_stopped || _busy) return NO;
+        _busy = YES;
+    }
 
     [producer addCompletedHandler:^(id<MTLCommandBuffer> done) {
         // A failed producer never leaves a GPU wait for an event that cannot be signaled.
@@ -58,8 +74,14 @@
             @autoreleasepool {
                 BOOL submitted = ready && [self presentReal:real generated:generated
                                                   interval:interval feedback:feedback];
-                atomic_store_explicit(&self->_busy, false, memory_order_release);
+                NSArray<dispatch_block_t> *callbacks;
+                @synchronized(self) {
+                    self->_busy = NO;
+                    callbacks = self->_drainCallbacks;
+                    self->_drainCallbacks = nil;
+                }
                 completion(submitted);
+                for (dispatch_block_t callback in callbacks) callback();
             }
         });
     }];

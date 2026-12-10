@@ -14,6 +14,10 @@ NS_ASSUME_NONNULL_BEGIN
                        timed:(BOOL)timed;
 
 - (nullable instancetype)initWithLayer:(CAMetalLayer *)layer;
+// Permanently close this presenter generation. The callback runs on the present
+// queue after any accepted interval finishes; the owner may then restore stock.
+- (void)stopAndDrain:(dispatch_block_t)drained;
+
 // Source textures stay immutable until completion. A nil generated texture submits
 // only the real frame. A rejected offer leaves both textures with the producer.
 - (BOOL)offerReal:(id<MTLTexture>)real
