@@ -103,7 +103,10 @@ zero-control window was observed in the monitored 145 seconds from
 seconds total game-process exposure). This is not proof it cannot recur.
 The in-game exit confirmation returned the Guest to Steam and the game
 process stopped, but FX attributed the tracked end to shutdown, not normal
-exit. Do not count this run as a normal-exit acceptance.
+exit. Do not count this run as a normal-exit acceptance. SteamOS completed
+System Power Off; the test image and SSH-forward listener were released,
+and the signed FX app, stock WMTR digest and saved launch settings were
+verified unchanged. No VM resource setting was modified.
 
 ## v0.3.3 integration · 2026-12-04
 
