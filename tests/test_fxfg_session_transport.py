@@ -56,10 +56,10 @@ class TransportTests(unittest.TestCase):
                                 100, 200, 123, 345, True, True)
             layer = LayerWitness(at + 1, 17, 345, 7, 8, True, True, True)
             identity = transport.bind(hint, replace(hint, observed_at=at + 2), [layer])
-            window = EvidenceWindow(identity, at + .125, at + 1.875, True, True,
+            window = EvidenceWindow(identity, at, at + 2, True, True,
                                     True, False, True, True)
             samples = [Feedback(identity, f, kind, at + 1)
-                       for kind in ("render", "real") for f in range(1, 40)]
+                       for kind in ("render", "real") for f in range(1, 42)]
             _, admitted = transport.submit(window, samples)
             self.assertEqual(admitted, i == 5)
         return identity

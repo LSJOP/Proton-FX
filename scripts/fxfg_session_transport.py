@@ -70,6 +70,10 @@ class SessionTransport:
             if len(bounded) == 4096 or not isinstance(item, Feedback) or item.identity != self._binding:
                 return self._session.ingest(None, ())
             bounded.append(item)
+        if self._session.end is not None and window.start > self._session.end + .001:
+            # The 10-second admission must cover continuous bound evidence,
+            # not six short islands separated by unsampled time.
+            self._session.ingest(None, ())
         rates, baseline = self._session.ingest(window, bounded)
         if baseline:
             self._admission = object()
