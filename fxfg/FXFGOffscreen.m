@@ -43,6 +43,25 @@ static void fixtureTrace(FXFGFixtureTraceStage stage, const char *label,
 }
 
 
+// Once per outcome, with no private frame data or resource handles.
+static void fixtureDecisionTrace(BOOL hasScene, BOOL hasPrevious, BOOL sameQueue,
+                                 NSUInteger bufferStatus, FXFGDisposition decision, BOOL generated) {
+    static dispatch_once_t once;
+    static BOOL enabled;
+    static atomic_uint seen;
+    dispatch_once(&once, ^{
+        const char *value = getenv("PROTON_FX_FXFG_FIXTURE_TRACE");
+        enabled = value && !strcmp(value, "1");
+    });
+    if (!enabled) return;
+    unsigned stage = generated ? 9 : !hasScene ? (hasPrevious ? 8 : 7) : (unsigned)decision;
+    unsigned mask = 1u << stage;
+    if (atomic_load_explicit(&seen, memory_order_relaxed) & mask) return;
+    if (atomic_fetch_or_explicit(&seen, mask, memory_order_relaxed) & mask) return;
+    fprintf(stderr, "FXFG_FIXTURE_DECISION scene=%d history=%d queue=%d cb_status=%lu decision=%u output=%d\n",
+        !!hasScene, !!hasPrevious, !!sameQueue, (unsigned long)bufferStatus, (unsigned)decision, !!generated);
+}
+
 @interface FXFGOffscreenLayer : NSObject {
 @public
     FXFGColorHistory history;
@@ -280,6 +299,8 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
     FXFGFrameDecision decision = {.disposition=FXFGStockMissingProvenance};
     id<MTLTexture> generated = nil;
     if (@available(macOS 26.0,*)) generated = encodeScene(target,buffer,scene,&decision);
+    if (fixture) fixtureDecisionTrace(scene != nil, target.loan.hasPrevious,
+        state.lastQueue == buffer.commandQueue, buffer.status, decision.disposition, generated != nil);
     // Preserve actual render interval evidence in the input pack. The FX minimum
     // duration is only the stock scheduling interval, not a camera time source.
     double interval = fixture ? 1.0/rate : generated

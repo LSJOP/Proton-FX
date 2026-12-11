@@ -1,6 +1,36 @@
 #import "FXFGPresenter.h"
 #import <QuartzCore/QuartzCore.h>
 #include <math.h>
+#include <stdatomic.h>
+#include <stdio.h>
+
+typedef enum {
+    FXFGMidpointExpiredBeforeDrawable,
+    FXFGMidpointDrawableUnavailable,
+    FXFGMidpointExpiredAfterDrawable,
+    FXFGMidpointCopyOrDeadline,
+    FXFGMidpointSubmitted
+} FXFGMidpointStage;
+
+static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
+    static dispatch_once_t once;
+    static BOOL enabled;
+    static atomic_uint seen;
+    static const char *const labels[] = {
+        "expired_before_drawable", "drawable_unavailable", "expired_after_drawable",
+        "copy_or_deadline", "submitted"
+    };
+    dispatch_once(&once, ^{
+        const char *value = getenv("PROTON_FX_FXFG_FIXTURE_TRACE");
+        enabled = value && !strcmp(value, "1");
+    });
+    if (!enabled) return;
+    unsigned mask = 1u << stage;
+    if (atomic_load_explicit(&seen, memory_order_relaxed) & mask) return;
+    if (atomic_fetch_or_explicit(&seen, mask, memory_order_relaxed) & mask) return;
+    fprintf(stderr, "FXFG_MIDPOINT_TRACE %s deadline_ms=%.2f\n", labels[stage],
+        deadline ? (deadline - CACurrentMediaTime()) * 1000 : 0);
+}
 
 @implementation FXFGPresenter {
     __weak CAMetalLayer *_layer;
@@ -107,8 +137,10 @@
         layer.drawableSize.width != real.width || layer.drawableSize.height != real.height) return NO;
     // Preflight the real copy before committing either drawable. The serial queue is
     // the sole acquisition owner and orders the generated frame before its endpoint.
-    id<CAMetalDrawable> midpoint = generated && (deadline == 0 || CACurrentMediaTime() < deadline)
-        ? [layer nextDrawable] : nil;
+    BOOL eligibleMidpoint = generated && (deadline == 0 || CACurrentMediaTime() < deadline);
+    id<CAMetalDrawable> midpoint = eligibleMidpoint ? [layer nextDrawable] : nil;
+    if (generated && !midpoint)
+        traceMidpoint(eligibleMidpoint ? FXFGMidpointDrawableUnavailable : FXFGMidpointExpiredBeforeDrawable, deadline);
     id<CAMetalDrawable> realDrawable = [layer nextDrawable];
     id<MTLCommandBuffer> realBuffer = [_queue commandBuffer];
     if (![self encode:real into:realDrawable buffer:realBuffer]) return NO;
@@ -123,10 +155,13 @@
             }];
             [midpointBuffer presentDrawable:midpoint afterMinimumDuration:interval / 2];
             [midpointBuffer commit];
+            traceMidpoint(FXFGMidpointSubmitted, deadline);
         } else {
+            traceMidpoint(FXFGMidpointCopyOrDeadline, deadline);
             generated = nil;
         }
     } else {
+        if (midpoint) traceMidpoint(FXFGMidpointExpiredAfterDrawable, deadline);
         generated = nil;
     }
     [realDrawable addPresentedHandler:^(id<MTLDrawable> drawable) {
