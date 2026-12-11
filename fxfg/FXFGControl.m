@@ -75,7 +75,7 @@ void fxfg_observe_temporal_scale(void) {
         atomic_fetch_add_explicit(&temporalCalls, 1, memory_order_relaxed);
 }
 
-void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired) {
+void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired, id<MTLCommandBuffer> buffer) {
     uint64_t epoch = atomic_load_explicit(&requestEpoch, memory_order_relaxed);
     const char *imageMode = getenv("PROTON_FX_FXFG_IMAGE");
     BOOL image = imageMode && !strcmp(imageMode,"1");
@@ -84,7 +84,13 @@ void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired) {
     const BOOL traceStock = !acquired && (epoch & 1) && atomic_load_explicit(&fixtureTrace, memory_order_relaxed);
     if (traceStock) atomic_fetch_add_explicit(&tracedStockSubmissions, 1, memory_order_relaxed);
     if ((epoch & 1) || image) atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
+    fxfg_trace_source(buffer,drawable.layer,"stock_source_submit");
+    id trace=fxfg_trace_handle(buffer);
+    if (trace) [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
+        fxfg_trace_event(trace,"stock_source_gpu_done",done.GPUStartTime,done.GPUEndTime);
+    }];
     [drawable addPresentedHandler:^(id<MTLDrawable> presented) {
+        fxfg_trace_event(trace,"stock_feedback",presented.presentedTime,0);
         BOOL shown = isfinite(presented.presentedTime) && presented.presentedTime > 0;
         if (image && shown && !getenv("PROTON_FX_FXFG_TRACE")) fprintf(stderr,"FXFG_STOCK_RECEIPT %.9f\n",presented.presentedTime);
         if (diagnostic) {
@@ -148,6 +154,7 @@ void fxfg_control_start(void) {
         __block uint64_t lastGame = 0, lastFixture = 0, recentGame = 0, recentFixture = 0;
         __block uint64_t lastImage = 0, recentImage = 0;
         __block double elapsed = 0;
+        __block unsigned stableSourceWindows=0, stalledSourceWindows=0;
         dispatch_source_set_event_handler(timer, ^{
             @autoreleasepool {
                 BOOL want = enabled(requestPath);
@@ -174,6 +181,9 @@ void fxfg_control_start(void) {
                 } else if (now - start >= 1) {
                     elapsed = now - start;
                     recentSource = source - lastSource;
+                    if (recentSource/(now-start)>=30) { ++stableSourceWindows; stalledSourceWindows=0; }
+                    else if (stableSourceWindows>=5 && recentSource/(now-start)<5 && ++stalledSourceWindows>=3)
+                        fxfg_trace_dump("sustained_source_or_feedback_stall");
                     recentReal = real - lastReal;
                     recentTemporal = temporal - lastTemporal;
                     recentImage = image - lastImage;

@@ -4,7 +4,7 @@
 void fxfg_control_start(void);
 void fxfg_observe_temporal_scale(void);
 void fxfg_observe_acquire_call(void);
-void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired);
+void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired, id<MTLCommandBuffer> buffer);
 
 BOOL fxfg_try_acquired_present(id<MTLCommandBuffer> buffer, id<CAMetalDrawable> drawable,
                                CFTimeInterval duration, BOOL timed);

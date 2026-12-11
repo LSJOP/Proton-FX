@@ -39,7 +39,7 @@
 +#ifdef FXFG_HOST
 +    id<CAMetalDrawable> drawable = (id)((struct unixcall_generic_obj_obj_noret *)params)->arg;
 +    BOOL adopted = fxfg_try_acquired_present(cb, drawable, duration, call == 48);
-+    fxfg_observe_present(drawable, adopted);
++    fxfg_observe_present(drawable, adopted, cb);
 +    if (adopted) return STATUS_SUCCESS;
 +#endif
 @@ -1121 +1156,18 @@

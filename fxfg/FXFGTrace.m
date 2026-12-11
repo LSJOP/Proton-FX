@@ -10,7 +10,7 @@
 
 typedef struct { uint64_t generation,frame,queue; } Frame;
 typedef struct { uint64_t serial; Frame key; double time,a,b; const char *stage; } Event;
-static Event events[8192];
+static Event events[32768];
 static uint64_t serial;
 static os_unfair_lock traceLock=OS_UNFAIR_LOCK_INIT;
 static atomic_uint_fast64_t queueSerial;
@@ -34,6 +34,27 @@ void fxfg_trace_bind(id<MTLCommandBuffer> buffer,uint64_t generation,uint64_t fr
     Frame value={generation,frame,token.unsignedLongLongValue};
     objc_setAssociatedObject(buffer,&frameKey,[NSData dataWithBytes:&value length:sizeof(value)],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
+static const char layerKey;
+static atomic_uint_fast64_t layerSerial;
+void fxfg_trace_source(id<MTLCommandBuffer> buffer,id layer,const char *stage) {
+    if(!enabled() || !layer || !buffer) return;
+    @synchronized(layer) {
+        NSMutableDictionary *state=objc_getAssociatedObject(layer,&layerKey);
+        if(!state) {
+            state=[@{@"stream":@(atomic_fetch_add(&layerSerial,1)+1),@"frame":@0} mutableCopy];
+            objc_setAssociatedObject(layer,&layerKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        uint64_t frame=[state[@"frame"] unsignedLongLongValue]+1;state[@"frame"]=@(frame);
+        fxfg_trace_bind(buffer,[state[@"stream"] unsignedLongLongValue],frame);
+    }
+    fxfg_trace_event(buffer,stage,0,0);
+}
+id fxfg_trace_handle(id<MTLCommandBuffer> buffer) {
+    if(!enabled()) return nil;
+    id handle=[NSObject new];
+    objc_setAssociatedObject(handle,&frameKey,objc_getAssociatedObject(buffer,&frameKey),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return handle;
+}
 void fxfg_trace_inherit(id<MTLCommandBuffer> parent,id<MTLCommandBuffer> child) {
     if(!enabled() || !child) return;
     NSData *value=objc_getAssociatedObject(parent,&frameKey);
@@ -49,13 +70,13 @@ void fxfg_trace_event(id<MTLCommandBuffer> buffer,const char *stage,double a,dou
     Frame frame; [data getBytes:&frame length:sizeof(frame)];
     Event event={.key=frame,.time=CACurrentMediaTime(),.stage=stage,.a=a,.b=b};
     os_unfair_lock_lock(&traceLock);
-    event.serial=++serial; events[(serial-1)%8192]=event;
+    event.serial=++serial; events[(serial-1)%32768]=event;
     os_unfair_lock_unlock(&traceLock);
 }
 void fxfg_trace_dump(const char *reason) {
     if(!enabled()) return;
     os_unfair_lock_lock(&traceLock);
-    BOOL warmed=serial && events[(serial-1)%8192].key.frame>=64;
+    BOOL warmed=serial && events[(serial-1)%32768].key.frame>=64;
     os_unfair_lock_unlock(&traceLock);
     if(!warmed) return;
     static atomic_bool dumped;
@@ -71,9 +92,9 @@ void fxfg_trace_dump(const char *reason) {
             FILE *file=fdopen(fd,"w");
             if(file) {
                 fprintf(file,"{\"reason\":\"%s\",\"last_serial\":%llu,\"clock\":\"CACurrentMediaTime\"}\n",reason,end);
-                uint64_t start=end>8192 ? end-8192 : 0;
+                uint64_t start=end>32768 ? end-32768 : 0;
                 for(uint64_t i=start;i<end;++i) {
-                    Event e=copy[i%8192];
+                    Event e=copy[i%32768];
                     fprintf(file,"{\"serial\":%llu,\"generation\":%llu,\"frame\":%llu,\"queue\":%llu,\"time\":%.9f,\"stage\":\"%s\",\"a\":%.9f,\"b\":%.9f}\n",e.serial,e.key.generation,e.key.frame,e.key.queue,e.time,e.stage,e.a,e.b);
                 }
                 fclose(file);

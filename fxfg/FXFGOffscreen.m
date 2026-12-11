@@ -78,6 +78,7 @@ static void fixtureDecisionTrace(BOOL hasScene, BOOL hasPrevious, BOOL sameQueue
 @property(nonatomic) BOOL fixtureUnavailable;
 @property(nonatomic,strong) FXFGImageInput *image API_AVAILABLE(macos(26.0));
 @property(nonatomic) double imageClock;
+@property(nonatomic,weak) CAMetalLayer *layer;
 @property(nonatomic) NSUInteger inputDepthWidth, inputDepthHeight;
 @property(nonatomic) BOOL failed;
 @property(nonatomic) uint64_t generation, epoch;
@@ -184,6 +185,7 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
             state.textures = @[a,b];
             state.presenter = presenter;
             state.epoch = epoch;
+            state.layer=layer;
             state.generation = atomic_fetch_add_explicit(&nextGeneration, 1, memory_order_relaxed);
             objc_setAssociatedObject(layer, &key, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
@@ -269,7 +271,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         [target returnSlot:NO];
         return YES;
     }
-    fxfg_trace_bind(buffer,state.generation,target.loan.serial);
+    fxfg_trace_source(buffer,state.layer,"source_begin");
     fxfg_trace_event(buffer,"source_submit",target.loan.slot,1);
     [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
         fxfg_trace_event(done,"source_gpu_done",done.GPUStartTime,done.GPUEndTime);
@@ -305,8 +307,8 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                         static atomic_uint zeroReal;
                         if (!mid) {
                             if (time>0 && isfinite(time)) atomic_store(&zeroReal,0);
-                            else if (atomic_fetch_add(&zeroReal,1)>=7)
-                                fxfg_trace_dump("eight_zero_real_feedbacks");
+                            else if (atomic_fetch_add(&zeroReal,1)>=119)
+                                fxfg_trace_dump("sustained_zero_real_feedbacks");
                         }
                         if(time>0 && isfinite(time)) {
                             fxfg_offscreen_record_feedback(epoch,mid,NO,time);
