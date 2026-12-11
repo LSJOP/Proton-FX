@@ -100,6 +100,7 @@ class TransportTests(unittest.TestCase):
             for pid, data in (
                 (18, snap), (17, snap | {"scope": "host_aggregate"}),
                 (17, snap | {"layers": [layer, layer | {"layer": 8}]}),
+                (17, snap | {"layers": [layer, layer | {"layer": 8, "hwnd": 346, "visible": False}]}),
                 (17, snap | {"layers": [layer | {"visible": 1}]}),
                 (17, snap | {"layers": [layer | {"foreground": False}]}),
                 (17, snap | {"layers": [layer | {"observed_at": 9.9}]}),
@@ -196,6 +197,51 @@ class TransportTests(unittest.TestCase):
                 current = self.underlying_gate(pipe)
                 values = {"now": 22.1, "current_stream": current, "requested": False} | correction
                 self.assertFalse(pipe.consume_enable_admission(pipe.current_enable_admission(), **values))
+
+    def test_only_consecutive_owned_native_batches_can_publish_worker_claim(self):
+        with TemporaryDirectory() as p:
+            root = Path(p).resolve()
+            pipe = SessionTransport(root, worker_pid=17)
+            nonce = "12345678-1234-1234-1234-123456789abc"
+            # The generic in-memory gate is not sufficient to write a worker claim.
+            current = self.underlying_gate(pipe)
+            self.assertFalse(pipe.publish_worker_claim(pipe.current_enable_admission(), now=22.1,
+                current_stream=current, verified_worker_pid=17, status={}))
+            self.assertFalse((root / "target.json").exists())
+
+            pipe = SessionTransport(root, worker_pid=17)
+            for i in range(7):
+                start = 16 + i * 1.75
+                guest = GuestWitness(start - .05, "boot", "wine", 553850, 553850,
+                                     33, 33, 100, 200, 123, 345, True, True)
+                after = replace(guest, observed_at=start + 1.8)
+                statuses = []
+                for j in range(2):
+                    begin = start + j * .875
+                    end = begin + .875
+                    seq = 2 + 2 * i + j
+                    rows = [{"layer": 7, "frame": 100 * seq + f, "kind": kind, "time": begin + .4}
+                            for f in range(1, 26) for kind in ("render", "real")]
+                    statuses.append({"schema": 1, "worker_pid": 17, "worker_nonce": nonce,
+                        "vendor_dispatch_abi": 1, "vendor_dispatch_slots": 147,
+                        "state": "disabled", "requested": False, "active": False,
+                        "wmtr_session_receipts": {"scope": "unqualified_wmtr_receipts",
+                          "sequence": seq, "loss": 0, "opened_at": begin, "closed_at": end,
+                          "layers": [{"hwnd": 345, "layer": 7, "observed_at": end - .1,
+                                      "visible": True, "foreground": True}],
+                          "frames": rows}})
+                _, approved = pipe.submit_owned_off_window(guest, after, off_held=True,
+                    verified_worker_pid=17, statuses=statuses)
+                self.assertEqual(approved, i == 6)
+            token = pipe.current_enable_admission()
+            self.assertTrue(pipe.publish_worker_claim(token, now=after.observed_at + .1,
+                current_stream=pipe.stream_for_claim(), verified_worker_pid=17, status=statuses[-1]))
+            claim = json.loads((root / "target.json").read_text())
+            self.assertEqual(claim, dict(schema=1, worker_pid=17, worker_nonce=nonce, layer=7,
+                                         receipt_sequence=15))
+            self.assertEqual((root / "target.json").stat().st_mode & 0o777, 0o600)
+            self.assertFalse(pipe.publish_worker_claim(token, now=after.observed_at + .1,
+                current_stream=pipe.stream_for_claim(), verified_worker_pid=17, status=statuses[-1]))
 
     def test_uncertain_layer_rebinding_revokes_enable(self):
         with TemporaryDirectory() as p:

@@ -95,6 +95,11 @@ jobs:
           xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror -I fxfg \
             -framework Foundation -framework QuartzCore -framework Metal fxfg/FXFGTrace.m tests/fxfg_trace.m -o "${RUNNER_TEMP}/fxfg_trace"
           "${RUNNER_TEMP}/fxfg_trace" "${RUNNER_TEMP}/fxfg-trace-fixture.jsonl"
+      - name: Check resident exact-layer admission and receipt lifecycle without GPU execution
+        run: |
+          xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror -I fxfg \
+            -framework AppKit -framework QuartzCore fxfg/FXFGSessionReceipts.m tests/fxfg_session_receipts.m -o "${RUNNER_TEMP}/fxfg_session_receipts"
+          "${RUNNER_TEMP}/fxfg_session_receipts"
       - name: Check drawable ordering and original fallback without GPU execution
         run: |
           xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror -I fxfg \

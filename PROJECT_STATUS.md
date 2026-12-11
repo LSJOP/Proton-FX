@@ -9,9 +9,24 @@ held. See the [current FXFG core gate](docs/testing/acceptance.md#fxfg-beta-core
 
 Latest code `7a79f38` moves unbound host FPS into diagnostic `host_aggregate_fps` and returns null in game FPS fields until binding exists. The official-library DXMT control also failed to produce a valid game baseline; it reported a connected WMTR and Guest launch/runtime errors, with no accepted FXFG run. See the [updated differential evidence](docs/handoff/fxfg.md#official-route-differential-and-fps-attribution-correction--2026-12-11). Target-window admission remains unfinished; exit statistics are deferred.
 
+The new native guard does not let an enabled preference choose a render layer.
+A private owner claim can pin the independently verified worker and unique
+layer with fresh OFF evidence. The worker rechecks the layer through acquire,
+encode and midpoint submission, revokes on ambiguity or lost native lifetime,
+and retains the original path when no claim qualifies. It needs no repeated
+launcher heartbeat once accepted. Python and native fixtures exercise this
+guard; the live owner adapter and exact target association remain unverified.
+This is a fail-closed interlock, not evidence that the P0 cause is fixed.
+
 Runtime candidate `7ef1329` fixes a measured image-presenter ordering defect: a ready midpoint was held unsubmitted while acquiring its endpoint drawable. Frame 201 in the bounded trace had 3.47 ms remaining, but the second acquisition consumed 13.16 ms. Image mode now submits the ready midpoint first and reuses an expired or failed midpoint drawable for the original. The targeted scheduling fixture covers ordering, original fallback and draining after an unavailable endpoint. [CI](https://github.com/LSJOP/Proton-FX/actions/runs/48742498373) passed the host build/ABI, bounded trace and scheduling fixtures.
 
 **The sustained-output P0 root cause is unresolved.** Historical `ac56406` status first loses positive displayed callbacks while host-wide Present requests still remain near 60/s. This does not establish game-specific supply or causal ownership. The short diagnostic capture proved deadline loss in the presenter but stopped before sustained decline. The single post-fix regression attempt had already stopped receiving source Presents about 35 seconds before FXFG was enabled; it generated no image frames and supplies no valid post-fix FPS or five-minute result. The late WMTR sample waited for work, without an observed Presenter acquisition stall. Window focus/visibility also affects positive feedback and was not controlled in the earlier evidence.
+
+In a separate historical recovery capture, the first OFF interval had 2,205
+stock callbacks but zero positive presentation timestamps over 20.987 seconds.
+A later OFF interval had 3,426 callbacks and 2,850 positives. These are
+host-wide observations with uncontrolled focus; callback delivery alone
+neither proves a visible original frame nor assigns cause to FXFG or stock FX.
 
 The previous failed retest ended at 7.95 original + 3.98 generated = 11.93 positive callbacks/s, with 724 missed deadlines, 14 motion timeout/missing results and 2 busy admissions. Those remain historical pre-fix observations; no performance improvement is claimed. Image-level generation stays default off. Both P0 sessions unloaded the temporary override and passed official signature, WMTR digest, saved configuration and closed-image restoration checks. The post-fix game required Steam orderly shutdown after ignoring standard window close.
 

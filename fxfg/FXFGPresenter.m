@@ -121,6 +121,16 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
  latestGeneratedAt:(CFTimeInterval)deadline generatedTargetAt:(CFTimeInterval)generatedAt
      realTargetAt:(CFTimeInterval)realAt
          feedback:(void (^)(BOOL, CFTimeInterval))feedback completion:(void (^)(BOOL))completion {
+    return [self offerReal:real generated:generated after:producer frameInterval:interval
+        latestGeneratedAt:deadline generatedTargetAt:generatedAt realTargetAt:realAt
+        authorizeGenerated:nil feedback:feedback completion:completion];
+}
+
+- (BOOL)offerReal:(id<MTLTexture>)real generated:(id<MTLTexture>)generated
+            after:(id<MTLCommandBuffer>)producer frameInterval:(CFTimeInterval)interval
+ latestGeneratedAt:(CFTimeInterval)deadline generatedTargetAt:(CFTimeInterval)generatedAt
+     realTargetAt:(CFTimeInterval)realAt authorizeGenerated:(BOOL (^)(void))authorize
+         feedback:(void (^)(BOOL, CFTimeInterval))feedback completion:(void (^)(BOOL))completion {
     CAMetalLayer *layer = _layer;
     if (!layer || !real || producer.device != _queue.device || !isfinite(interval) ||
         !isfinite(deadline) || !isfinite(generatedAt) || !isfinite(realAt) ||
@@ -138,7 +148,8 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
         dispatch_async(self->_presentThread, ^{
             @autoreleasepool {
                 BOOL submitted = ready && [self presentReal:real onLayer:layer generated:generated
-                                                  interval:interval deadline:deadline generatedTargetAt:generatedAt realTargetAt:realAt producer:done feedback:feedback];
+                                                  interval:interval deadline:deadline generatedTargetAt:generatedAt realTargetAt:realAt producer:done authorizeGenerated:authorize
+                                                  feedback:feedback];
                 NSArray<dispatch_block_t> *callbacks;
                 @synchronized(self) {
                     self->_busy = NO;
@@ -156,14 +167,16 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
 - (BOOL)presentReal:(id<MTLTexture>)real onLayer:(CAMetalLayer *)layer generated:(id<MTLTexture>)generated
            interval:(CFTimeInterval)interval deadline:(CFTimeInterval)deadline
    generatedTargetAt:(CFTimeInterval)generatedAt realTargetAt:(CFTimeInterval)realAt
-           producer:(id<MTLCommandBuffer>)producer feedback:(void (^)(BOOL, CFTimeInterval))feedback {
+           producer:(id<MTLCommandBuffer>)producer authorizeGenerated:(BOOL (^)(void))authorize
+           feedback:(void (^)(BOOL, CFTimeInterval))feedback {
     if (layer.hidden || !layer.allowsNextDrawableTimeout || layer.framebufferOnly ||
         layer.presentsWithTransaction || layer.maximumDrawableCount != 3 ||
         layer.drawableSize.width != real.width || layer.drawableSize.height != real.height ||
         layer.device != real.device || layer.pixelFormat != real.pixelFormat) return NO;
     // Validate the original before acquiring any drawable. The serial queue
     // remains the sole acquisition owner for this layer.
-    BOOL eligibleMidpoint = generated && (deadline == 0 || CACurrentMediaTime() < deadline);
+    BOOL eligibleMidpoint = generated && (!authorize || authorize()) &&
+                            (deadline == 0 || CACurrentMediaTime() < deadline);
     fxfg_trace_event(producer,"drawable_mid_begin",deadline,realAt);
     CFTimeInterval acquisition=CACurrentMediaTime();
     id<CAMetalDrawable> midpoint = eligibleMidpoint ? [layer nextDrawable] : nil;
@@ -184,7 +197,7 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
         if (midpoint && (deadline == 0 || CACurrentMediaTime() < deadline)) {
             id<MTLCommandBuffer> cb=[self->_queue commandBuffer];
             fxfg_trace_inherit(producer,cb);
-            if ([self encode:generated into:midpoint buffer:cb] &&
+            if ([self encode:generated into:midpoint buffer:cb] && (!authorize || authorize()) &&
                 (deadline == 0 || CACurrentMediaTime() < deadline)) {
                 submittedMidpoint=cb;
                 [midpoint addPresentedHandler:^(id<MTLDrawable> drawable) {

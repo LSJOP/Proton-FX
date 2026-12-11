@@ -11,6 +11,7 @@
 #include <stdatomic.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <limits.h>
 
 // Odd epochs are enabled. A late drawable callback cannot count in a subsequent enabled session.
 static atomic_uint_fast64_t requestEpoch;
@@ -47,6 +48,11 @@ uint64_t fxfg_offscreen_epoch(void) {
     return atomic_load_explicit(&offscreenMode, memory_order_relaxed) && (epoch & 1) ? epoch : 0;
 }
 
+uint64_t fxfg_offscreen_layer_epoch(CAMetalLayer *layer) {
+    uint64_t epoch = fxfg_offscreen_epoch();
+    return epoch && fxfg_session_authorized(layer) ? epoch : 0;
+}
+
 void fxfg_offscreen_record_request(uint64_t epoch) {
     if (epoch && epoch == fxfg_offscreen_epoch())
         atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
@@ -67,7 +73,8 @@ static atomic_uint_fast64_t acquiredCallbacks, acquiredShown, stockCallbacks, st
 BOOL fxfg_try_acquired_present(id<MTLCommandBuffer> buffer, id<CAMetalDrawable> drawable,
                                CFTimeInterval duration, BOOL timed) {
     if (!atomic_load_explicit(&acquiredMode, memory_order_relaxed) ||
-        !(atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1)) return NO;
+        !(atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1) ||
+        !fxfg_session_authorized(drawable.layer)) return NO;
     BOOL accepted = [FXFGPresenter scheduleAcquiredReal:drawable on:buffer minimumDuration:duration timed:timed];
     atomic_fetch_add_explicit(accepted ? &adopted : &declined, 1, memory_order_relaxed);
     return accepted;
@@ -133,17 +140,49 @@ static BOOL enabled(NSString *path) {
     return want;
 }
 
+static uint64_t jsonPositiveInteger(id value) {
+    if (![value isKindOfClass:NSNumber.class] || CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID() ||
+        CFNumberIsFloatType((__bridge CFNumberRef)value)) return 0;
+    if ([value compare:@0] != NSOrderedDescending || [value compare:@(INT64_MAX)] == NSOrderedDescending)
+        return 0;
+    return [value unsignedLongLongValue];
+}
+
+static void readTargetClaim(NSString *path, NSString *workerNonce) {
+    int fd = open(path.fileSystemRepresentation, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+    if (fd < 0) return;
+    struct stat info;
+    unsigned char buffer[512];
+    ssize_t readBytes = -1;
+    if (!fstat(fd, &info) && S_ISREG(info.st_mode) && info.st_uid == getuid() &&
+        !(info.st_mode & 077) && info.st_nlink == 1 && info.st_size > 0 && info.st_size < (off_t)sizeof buffer)
+        readBytes = read(fd, buffer, (size_t)info.st_size);
+    close(fd);
+    if (readBytes <= 0 || readBytes != info.st_size) return;
+    id raw = [NSJSONSerialization JSONObjectWithData:[NSData dataWithBytes:buffer length:(NSUInteger)readBytes]
+                                             options:0 error:nil];
+    if (![raw isKindOfClass:NSDictionary.class]) return;
+    NSDictionary *claim = raw;
+    if (claim.count != 5 || ![workerNonce isEqual:claim[@"worker_nonce"]] ||
+        jsonPositiveInteger(claim[@"schema"]) != 1 || jsonPositiveInteger(claim[@"worker_pid"]) != (uint64_t)getpid())
+        return;
+    (void)fxfg_session_admit(jsonPositiveInteger(claim[@"layer"]), jsonPositiveInteger(claim[@"receipt_sequence"]));
+}
+
 void fxfg_control_start(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         const char *path = getenv("PROTON_FX_FXFG_CONTROL");
         struct stat info;
-        if (!path || path[0] != '/' || lstat(path, &info) || !S_ISDIR(info.st_mode) ||
+        char resolved[PATH_MAX];
+        if (!path || path[0] != '/' || !realpath(path, resolved) || strcmp(path, resolved) || lstat(path, &info) || !S_ISDIR(info.st_mode) ||
             info.st_uid != getuid() || (info.st_mode & 077)) return;
 
         NSString *root = [[NSFileManager defaultManager] stringWithFileSystemRepresentation:path length:strlen(path)];
         NSString *requestPath = [root stringByAppendingPathComponent:@"enabled"];
         NSString *statusPath = [root stringByAppendingPathComponent:@"status.json"];
+        NSString *claimPath = [root stringByAppendingPathComponent:@"target.json"];
+        NSString *workerNonce = NSUUID.UUID.UUIDString.lowercaseString;
         BOOL supported = NO;
         if (@available(macOS 26.0, *)) {
             id<MTLDevice> device = MTLCreateSystemDefaultDevice();
@@ -173,8 +212,11 @@ void fxfg_control_start(void) {
                 BOOL want = enabled(requestPath);
                 uint64_t epoch = atomic_load_explicit(&requestEpoch, memory_order_relaxed);
                 BOOL wasEnabled = epoch & 1;
-                if (wasEnabled && !(want && supported)) fxfg_trace_dump("control_disabled");
-                if (wasEnabled != (want && supported))
+                if (want && supported && !fxfg_session_admitted()) readTargetClaim(claimPath, workerNonce);
+                BOOL admitted = fxfg_session_admitted();
+                BOOL shouldEnable = want && supported && admitted;
+                if (wasEnabled && !shouldEnable) fxfg_trace_dump(want ? "target_admission_lost" : "control_disabled");
+                if (wasEnabled != shouldEnable)
                     atomic_store_explicit(&requestEpoch, epoch + 1, memory_order_relaxed);
                 CFTimeInterval now = CACurrentMediaTime();
                 uint64_t source = atomic_load_explicit(&sourceSubmissions, memory_order_relaxed);
@@ -183,7 +225,7 @@ void fxfg_control_start(void) {
                 uint64_t generated = atomic_load_explicit(&gameMidpoints, memory_order_relaxed);
                 uint64_t fixture = atomic_load_explicit(&fixtureMidpoints, memory_order_relaxed);
                 uint64_t image = atomic_load_explicit(&imageMidpoints, memory_order_relaxed);
-                if (wasEnabled != (want && supported)) {
+                if (wasEnabled != shouldEnable) {
                     start = now;
                     lastSource = source;
                     lastReal = real;
@@ -211,6 +253,7 @@ void fxfg_control_start(void) {
                 NSString *state = @"disabled";
                 if (want) {
                     if (!supported) state = @"unsupported";
+                    else if (!admitted) state = @"waiting_for_target";
                     else if (recentFixture) state = @"controlled_fixture";
                     else if (recentImage) state = @"image_approximation_generation";
                     else if (recentGame) state = @"verified_scene_generation";
@@ -233,9 +276,10 @@ void fxfg_control_start(void) {
                 NSDictionary *status = @{
                     @"image_fallback_counts": fallbackCounts,
                     @"image_last_fallback": fallbackTotal ? labels[atomic_load_explicit(&lastImageFallback,memory_order_relaxed)] : @"none",
-                    @"schema": @1, @"worker_pid": @(getpid()), @"updated_at": @([NSDate date].timeIntervalSince1970),
+                    @"schema": @1, @"worker_pid": @(getpid()), @"worker_nonce": workerNonce,
+                    @"target_admitted": @(admitted), @"updated_at": @([NSDate date].timeIntervalSince1970),
                     @"vendor_dispatch_abi": @(vendorABI), @"vendor_dispatch_slots": @(vendorABI == 1 ? fxfg_vendor_verified_slots() : 0u),
-                    @"requested": @(want), @"supported": @(supported), @"active": @((BOOL)(want && wasEnabled && (recentGame + recentImage) > 0)), @"state": state, @"fx_version": @"1.10.1",
+                    @"requested": @(want), @"supported": @(supported), @"active": @((BOOL)(shouldEnable && wasEnabled && (recentGame + recentImage) > 0)), @"state": state, @"fx_version": @"1.10.1",
                     @"wmtr_present_requests_per_second": elapsed > 0 ? @(recentSource / elapsed) : NSNull.null,
                     @"presentation_feedback_available": @(presentationFeedback),
                     @"real_presented_fps": elapsed > 0 && presentationFeedback ? @(recentReal / elapsed) : NSNull.null,

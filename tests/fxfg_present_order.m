@@ -52,7 +52,7 @@ static BOOL expireFirst,failGenerated,missingReal;
 @interface FXFGPresenter (SchedulingTest)
 - (BOOL)presentReal:(id)real onLayer:(id)layer generated:(id)generated interval:(double)interval
  deadline:(double)deadline generatedTargetAt:(double)generatedAt realTargetAt:(double)realAt
- producer:(id)producer feedback:(void (^)(BOOL,double))feedback;
+ producer:(id)producer authorizeGenerated:(BOOL (^)(void))authorize feedback:(void (^)(BOOL,double))feedback;
 @end
 @interface TestPresenter : FXFGPresenter
 @end
@@ -65,7 +65,7 @@ static BOOL expireFirst,failGenerated,missingReal;
 int main(void) {
     @autoreleasepool {
         setenv("PROTON_FX_FXFG_IMAGE","1",1);
-        for(unsigned scenario=0;scenario<4;++scenario) {
+        for(unsigned scenario=0;scenario<5;++scenario) {
             acquired=committed=waited=0;
             expireFirst=scenario==1;failGenerated=scenario==2;missingReal=scenario==3;
             TestPresenter *p=[TestPresenter new];[p setValue:[FakeQueue new] forKey:@"queue"];
@@ -74,12 +74,12 @@ int main(void) {
             double deadline=CACurrentMediaTime()+.020;
             BOOL ok=[p presentReal:(id)source onLayer:(id)layer generated:(id)source interval:1./60
                 deadline:deadline generatedTargetAt:deadline realTargetAt:deadline+.008
-                producer:nil feedback:^(BOOL mid,double t){ (void)mid;(void)t; }];
+                producer:nil authorizeGenerated:^BOOL{ return scenario != 4 || acquired == 0; } feedback:^(BOOL mid,double t){ (void)mid;(void)t; }];
             assert(ok==(scenario!=3));
             assert(acquired==((scenario==0 || scenario==3)?2:1));
             assert(committed==(scenario==0?2:1));
             assert(waited==1); // A submitted midpoint drains even if the endpoint is unavailable.
         }
-        puts("midpoint submitted before second acquisition; expired/failed midpoint reused for original; failure drains passed");
+        puts("midpoint submitted before second acquisition; expired/failed/revoked midpoint reused for original; failure drains passed");
     }
 }

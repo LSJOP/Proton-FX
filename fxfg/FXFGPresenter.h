@@ -42,6 +42,15 @@ NS_ASSUME_NONNULL_BEGIN
   generatedTargetAt:(CFTimeInterval)generatedAt realTargetAt:(CFTimeInterval)realAt
          feedback:(void (^)(BOOL generated, CFTimeInterval presentedTime))feedback
        completion:(void (^)(BOOL rendered))completion;
+// Live host paths must supply a predicate rechecked on the present queue.
+- (BOOL)offerReal:(id<MTLTexture>)real
+        generated:(nullable id<MTLTexture>)generated
+            after:(id<MTLCommandBuffer>)producer
+    frameInterval:(CFTimeInterval)interval latestGeneratedAt:(CFTimeInterval)deadline
+  generatedTargetAt:(CFTimeInterval)generatedAt realTargetAt:(CFTimeInterval)realAt
+authorizeGenerated:(BOOL (^ _Nullable)(void))authorize
+         feedback:(void (^)(BOOL generated, CFTimeInterval presentedTime))feedback
+       completion:(void (^)(BOOL rendered))completion;
 @end
 
 NS_ASSUME_NONNULL_END

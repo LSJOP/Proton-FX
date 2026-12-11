@@ -5,7 +5,12 @@ obtain Guest and WMTR records through its authenticated process channels, not
 from diagnostic text or host-wide counters.
 """
 from dataclasses import dataclass
+import json
+import os
 from pathlib import Path
+import stat
+import tempfile
+from uuid import UUID
 
 from fxfg_session import EvidenceWindow, Feedback, GameSession, finite, publish_last_game
 from fxfg_window_binding import LayerWitness, positive_u32, qualify
@@ -22,6 +27,13 @@ class GuestExit:
     exited_at_monotonic: float
 
 
+def canonical_nonce(value):
+    try:
+        return type(value) is str and str(UUID(value)) == value
+    except ValueError:
+        return False
+
+
 class SessionTransport:
     def __init__(self, control_directory, *, worker_pid):
         self._control = Path(control_directory)
@@ -35,9 +47,11 @@ class SessionTransport:
         self._admitted_at = None
         self._last_batch = None
         self._bound_from_native = False
+        self._worker_nonce = None
+        self._owned_baseline_sequence = None
 
     def _revoke(self):
-        self._admission = self._admitted_at = None
+        self._admission = self._admitted_at = self._owned_baseline_sequence = None
 
     def bind(self, before, after, layers):
         if self._closed:
@@ -64,7 +78,7 @@ class SessionTransport:
                 or type(snapshot) is not dict or snapshot.get("scope") != "unqualified_wmtr_receipts"):
             return refuse()
         layers, closed = snapshot.get("layers"), snapshot.get("closed_at")
-        if type(layers) is not list or len(layers) > 32 or not finite(closed) or closed <= 0:
+        if type(layers) is not list or len(layers) != 1 or not finite(closed) or closed <= 0:
             return refuse()
         witnesses = []
         identities = set()
@@ -154,7 +168,7 @@ class SessionTransport:
             if self._bound_from_native:
                 native = matching[0]
                 at = native.get("observed_at")
-                if (len([row for row in layers if row.get("hwnd") == self._hwnd]) != 1
+                if (len(layers) != 1
                         or native.get("visible") is not True or native.get("foreground") is not True
                         or not finite(at) or not 0 <= closed - at <= 0.75):
                     return refuse()
@@ -193,6 +207,8 @@ class SessionTransport:
                 or not isinstance(statuses, (list, tuple)) or not 1 <= len(statuses) <= 16):
             return refuse()
         batches = []
+        nonce = self._worker_nonce
+        supplied_nonces = []
         for state in statuses:
             if (type(state) is not dict
                     or any(type(state.get(k)) is not int or state[k] != value for k, value in
@@ -205,6 +221,11 @@ class SessionTransport:
             if type(batch) is not dict:
                 return refuse()
             batches.append(batch)
+            supplied_nonces.append(state.get("worker_nonce"))
+        if nonce is not None or any(value is not None for value in supplied_nonces):
+            nonce = nonce or supplied_nonces[0]
+            if not canonical_nonce(nonce) or any(value != nonce for value in supplied_nonces):
+                return refuse()
         stream = self.bind_worker_snapshot(before, after, verified_worker_pid=verified_worker_pid,
                                            snapshot=batches[-1])
         if stream is None:
@@ -228,7 +249,68 @@ class SessionTransport:
                     # A late callback cannot make two adjacent windows look
                     # complete. Reject rather than undercounting either one.
                     return refuse()
-        return self.submit_wmtr_batches(window, verified_worker_pid=verified_worker_pid, snapshots=batches)
+        rates, admitted = self.submit_wmtr_batches(window, verified_worker_pid=verified_worker_pid, snapshots=batches)
+        if self._last_batch:
+            self._worker_nonce = nonce
+            if admitted and nonce:
+                self._owned_baseline_sequence = self._last_batch[0]
+        return rates, admitted
+
+    def stream_for_claim(self):
+        return self._binding if self._bound_from_native else None
+
+    def publish_worker_claim(self, capability, *, now, current_stream, verified_worker_pid, status):
+        """Publish to a verified owned worker without setting the user's enabled preference.
+
+        The owned adapter independently verifies the process and endpoint;
+        this safety check is deliberately not a diagnostic file-input CLI.
+        """
+        measured = self._owned_baseline_sequence
+        snapshot = status.get("wmtr_session_receipts") if type(status) is dict else None
+        seen = snapshot.get("sequence") if type(snapshot) is dict else None
+        layers = snapshot.get("layers") if type(snapshot) is dict else None
+        if (not self._bound_from_native or measured is None or self._last_batch is None
+                or not canonical_nonce(self._worker_nonce) or type(verified_worker_pid) is not int
+                or verified_worker_pid != self._worker_pid or type(status) is not dict
+                or type(status.get("worker_pid")) is not int or status["worker_pid"] != verified_worker_pid
+                or any(type(status.get(k)) is not int or status[k] != value for k, value in
+                       (("schema", 1), ("vendor_dispatch_abi", 1), ("vendor_dispatch_slots", 147)))
+                or status.get("worker_nonce") != self._worker_nonce
+                or current_stream is None or current_stream != self._binding
+                or type(layers) is not list or len(layers) != 1 or type(layers[0]) is not dict
+                or type(layers[0].get("layer")) is not int or layers[0]["layer"] != current_stream.layer_stream
+                or type(layers[0].get("hwnd")) is not int or layers[0]["hwnd"] != self._hwnd
+                or layers[0].get("visible") is not True or layers[0].get("foreground") is not True
+                or snapshot.get("scope") != "unqualified_wmtr_receipts"
+                or type(snapshot.get("loss")) is not int or snapshot["loss"]
+                or status.get("state") != "disabled" or status.get("requested") is not False
+                or status.get("active") is not False or type(seen) is not int
+                or not measured <= seen <= measured + 4):
+            self._revoke()
+            return False
+        if not self.consume_enable_admission(capability, now=now, current_stream=current_stream,
+                                             requested=False):
+            return False
+        path = self._control
+        try:
+            mode = path.stat()
+            if path.resolve() != path or not stat.S_ISDIR(mode.st_mode) or mode.st_uid != os.getuid() or mode.st_mode & 0o077:
+                return False
+            claim = dict(schema=1, worker_pid=verified_worker_pid, worker_nonce=self._worker_nonce,
+                         layer=current_stream.layer_stream, receipt_sequence=measured)
+            with tempfile.NamedTemporaryFile(mode="w", dir=path, delete=False) as tmp:
+                pending = Path(tmp.name)
+                try:
+                    json.dump(claim, tmp, separators=(",", ":"), allow_nan=False)
+                    tmp.flush()
+                    os.fsync(tmp.fileno())
+                    tmp.close()
+                    os.replace(pending, path / "target.json")
+                finally:
+                    pending.unlink(missing_ok=True)
+            return True
+        except OSError:
+            return False
 
     def current_enable_admission(self):
         """An in-process, single-use capability, never persisted or serialized."""

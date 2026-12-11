@@ -82,7 +82,7 @@ static void fixtureDecisionTrace(BOOL hasScene, BOOL hasPrevious, BOOL sameQueue
 @property(nonatomic,weak) CAMetalLayer *layer;
 @property(nonatomic) NSUInteger inputDepthWidth, inputDepthHeight;
 @property(nonatomic) BOOL failed;
-@property(nonatomic) uint64_t generation, epoch;
+@property(nonatomic) uint64_t generation, epoch, admission;
 @end
 @implementation FXFGOffscreenLayer
 @end
@@ -107,6 +107,11 @@ static void fixtureDecisionTrace(BOOL hasScene, BOOL hasPrevious, BOOL sameQueue
 }
 - (void)dealloc { [self returnSlot:NO]; }
 @end
+
+static BOOL hasAdmission(FXFGOffscreenLayer *state) {
+    return state.admission && state.epoch == fxfg_offscreen_epoch() &&
+           state.admission == fxfg_session_admission_sequence(state.layer);
+}
 
 static FXFGTextureStamp stamp(FXFGOffscreenTarget *t, bool previous) {
     FXFGOffscreenLayer *s = t.owner;
@@ -151,8 +156,9 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
             return nil;
         }
         CGSize size = layer.drawableSize;
-        uint64_t epoch = fxfg_offscreen_epoch();
-        BOOL eligible = epoch && !layer.hidden && layer.superlayer &&
+        uint64_t epoch = fxfg_offscreen_layer_epoch(layer);
+        uint64_t admission = epoch ? fxfg_session_admission_sequence(layer) : 0;
+        BOOL eligible = admission && !layer.hidden && layer.superlayer &&
             !layer.framebufferOnly && !layer.presentsWithTransaction &&
             isfinite(size.width) && isfinite(size.height) && size.width >= 1 && size.height >= 1 &&
             size.width <= 8192 && size.height <= 8192;
@@ -162,7 +168,7 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
                 layer.hidden, layer.superlayer != nil, layer.framebufferOnly, layer.presentsWithTransaction);
             return nil;
         }
-        if (state && (!eligible || state.epoch != epoch || state.failed ||
+        if (state && (!eligible || state.epoch != epoch || state.admission != admission || state.failed ||
                       first.width != size.width || first.height != size.height ||
                       first.pixelFormat != layer.pixelFormat || first.device != layer.device)) {
             // Loan returned only after both producer and presenter cease using the generation.
@@ -186,6 +192,7 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
             state.textures = @[a,b];
             state.presenter = presenter;
             state.epoch = epoch;
+            state.admission = admission;
             state.layer=layer;
             state.generation = atomic_fetch_add_explicit(&nextGeneration, 1, memory_order_relaxed);
             objc_setAssociatedObject(layer, &key, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -211,7 +218,7 @@ static id<MTLTexture> encodeScene(FXFGOffscreenTarget *t, id<MTLCommandBuffer> b
     FXFGOffscreenLayer *state = t.owner;
     FXFGTemporalInput *input = state.input;
     if (!scene || !t.loan.hasPrevious || state.lastQueue != buffer.commandQueue ||
-        state.epoch != fxfg_offscreen_epoch() || buffer.status != MTLCommandBufferStatusNotEnqueued) {
+        !hasAdmission(state) || buffer.status != MTLCommandBufferStatusNotEnqueued) {
         [input reset];
         return nil;
     }
@@ -285,7 +292,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
     id<MTLTexture> real = target.texture;
     const char *imageMode=getenv("PROTON_FX_FXFG_IMAGE");
     if (@available(macOS 26.0,*)) if (imageMode && !strcmp(imageMode,"1") && !scene &&
-        target.loan.hasPrevious && real.width==1920 && real.height==1080) {
+        hasAdmission(state) && target.loan.hasPrevious && real.width==1920 && real.height==1080) {
         if (!state.image) state.image=[[FXFGImageInput alloc] initWithQueue:buffer.commandQueue color:real];
         if (!state.image) fxfg_image_record_fallback(FXFGImageUnsupported);
         const double dt=1.0/60.0, now=CACurrentMediaTime();
@@ -304,11 +311,11 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                     }];
                     return;
                 }
-                if (epoch!=fxfg_offscreen_epoch()) generated=nil;
+                if (!hasAdmission(state)) generated=nil;
                 fxfg_offscreen_record_request(epoch);
                 BOOL accepted=[state.presenter offerReal:real generated:generated after:cb frameInterval:dt
                     latestGeneratedAt:generated ? midpoint : 0 generatedTargetAt:generated ? midpoint : 0 realTargetAt:realAt
-                    feedback:^(BOOL mid,double time) {
+                    authorizeGenerated:^BOOL{ return hasAdmission(state); } feedback:^(BOOL mid,double time) {
                         fxfg_trace_event(buffer,mid ? "generated_feedback" : "real_feedback",time,realAt);
                         fxfg_session_receipt(streamFrame,mid ? "generated" : "real",time);
                         if(time>0 && isfinite(time)) {
@@ -328,7 +335,11 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         fxfg_trace_event(buffer,staged ? "motion_admitted" : "motion_refused",realAt,midpoint);
         if (staged) { state.imageClock=realAt; return YES; }
     }
+#ifdef FXFG_NATIVE_CONTROLLED_FIXTURE
     const char *mode = getenv("PROTON_FX_FXFG_FIXTURE_RATE");
+#else
+    const char *mode = NULL; // shipping hosts never accept an environment-only fixture
+#endif
     const unsigned rate = !mode ? 0 : !strcmp(mode,"30") ? 30 : !strcmp(mode,"60") ? 60 : 0;
     fixtureTrace(FXFGTraceOffscreenSubmit, "offscreen_submit", real.width, real.height,
         (unsigned)real.pixelFormat, NO, YES, NO, NO);
@@ -338,7 +349,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
     BOOL fixture = NO;
     CFTimeInterval fixtureRealAt = 0;
     if (@available(macOS 26.0,*)) fixture = rate && !scene && real.width == 1920 &&
-        real.height == 1080 && state.epoch == fxfg_offscreen_epoch();
+        real.height == 1080 && hasAdmission(state);
     if (fixture) {
         if (!state.fixture && !state.fixtureUnavailable) {
             state.fixture = [[FXFGNativeFixture alloc] initWithColor:real];
@@ -378,7 +389,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
     fxfg_offscreen_record_request(epoch);
     BOOL accepted = [state.presenter offerReal:real generated:generated after:buffer
         frameInterval:interval latestGeneratedAt:deadline generatedTargetAt:generatedAt realTargetAt:realAt
-        feedback:^(BOOL midpoint, CFTimeInterval time) {
+        authorizeGenerated:^BOOL{ return hasAdmission(state); } feedback:^(BOOL midpoint, CFTimeInterval time) {
             fxfg_offscreen_record_feedback(epoch, midpoint, fixture, time);
             if (fixture) {
                 if (!midpoint && epoch == fxfg_offscreen_epoch())

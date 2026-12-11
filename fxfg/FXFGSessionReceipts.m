@@ -1,4 +1,5 @@
 #import "FXFGSessionReceipts.h"
+#import "FXFGLayerGate.h"
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 #include <math.h>
@@ -19,6 +20,7 @@ static __weak CAMetalLayer *nativeLayers[maxLayers];
 static BOOL visibilityPending;
 static Receipt receipts[maxReceipts];
 static uint64_t sequence, nextLayer, loss;
+static FXFGLayerGate gate;
 static double openedAt;
 static unsigned pending;
 static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
@@ -37,6 +39,7 @@ static BOOL active(void) {
 void fxfg_session_attach(uint64_t hwnd, uint64_t view, CAMetalLayer *layer, NSView *nativeView) {
     if (!active() || !hwnd || hwnd > UINT32_MAX || !view || !layer) return;
     os_unfair_lock_lock(&lock);
+    fxfg_layer_gate_revoke(&gate, sequence); // any new attachment breaks unique ownership
     for (unsigned i = 0; i < maxLayers; ++i) if (!attachments[i].view) {
         const uint64_t id = ++nextLayer;
         attachments[i] = (Attachment){.view=view, .hwnd=hwnd, .layer=id};
@@ -56,11 +59,57 @@ void fxfg_session_detach(uint64_t view) {
     os_unfair_lock_lock(&lock);
     for (unsigned i = 0; i < maxLayers; ++i)
         if (attachments[i].view == view) {
+            fxfg_layer_gate_revoke(&gate, sequence);
             attachments[i] = (Attachment){0};
             nativeViews[i] = nil;
             nativeLayers[i] = nil;
         }
     os_unfair_lock_unlock(&lock);
+}
+
+// Must hold lock. Do not infer ownership from a topmost/visible match:
+// every tracked attachment counts against uniqueness, including hidden ones.
+static BOOL uniqueLive(uint64_t candidate, double now) {
+    if (!candidate) return NO;
+    Attachment found = {0};
+    for (unsigned i = 0; i < maxLayers; ++i) if (attachments[i].view) {
+        if (found.layer || attachments[i].layer != candidate) return NO;
+        found = attachments[i];
+    }
+    return fxfg_layer_gate_live(candidate, found.layer, found.visible, found.foreground,
+                                found.observedAt, now);
+}
+
+BOOL fxfg_session_admit(uint64_t layer, uint64_t receiptSequence) {
+    if (!active()) return NO;
+    os_unfair_lock_lock(&lock);
+    BOOL accepted = !loss && fxfg_layer_gate_admit(&gate, layer, receiptSequence, sequence,
+                                                  uniqueLive(layer, CACurrentMediaTime()));
+    os_unfair_lock_unlock(&lock);
+    return accepted;
+}
+
+BOOL fxfg_session_admitted(void) {
+    if (!active()) return NO;
+    os_unfair_lock_lock(&lock);
+    BOOL admitted = fxfg_layer_gate_keep(&gate, !loss && uniqueLive(gate.layer, CACurrentMediaTime()), sequence);
+    os_unfair_lock_unlock(&lock);
+    return admitted;
+}
+
+uint64_t fxfg_session_admission_sequence(CAMetalLayer *layer) {
+    if (!layer || !active()) return 0;
+    os_unfair_lock_lock(&lock);
+    uint64_t id = [objc_getAssociatedObject(layer, &layerKey) unsignedLongLongValue];
+    BOOL allowed = fxfg_layer_gate_keep(&gate, !loss && uniqueLive(gate.layer, CACurrentMediaTime()), sequence)
+                   && id == gate.layer;
+    uint64_t admission = allowed ? gate.lastSequence : 0;
+    os_unfair_lock_unlock(&lock);
+    return admission;
+}
+
+BOOL fxfg_session_authorized(CAMetalLayer *layer) {
+    return fxfg_session_admission_sequence(layer) != 0;
 }
 
 FXFGSessionFrame fxfg_session_frame(CAMetalLayer *layer) {
@@ -82,7 +131,7 @@ void fxfg_session_receipt(FXFGSessionFrame frame, const char *kind, double time)
     os_unfair_lock_lock(&lock);
     for (unsigned i = 0; i < maxLayers; ++i) if (attachments[i].layer == frame.layer) {
         if (pending < maxReceipts) receipts[pending++] = (Receipt){frame, time, kind};
-        else ++loss;
+        else { ++loss; fxfg_layer_gate_revoke(&gate, sequence); }
         break;
     }
     os_unfair_lock_unlock(&lock);
@@ -117,6 +166,7 @@ static void requestVisibility(void) {
                 attachments[i].observedAt = at;
                 attachments[i].visible = visible;
                 attachments[i].foreground = foreground;
+                if (!visible || !foreground) fxfg_layer_gate_revoke(&gate, sequence);
             }
             os_unfair_lock_unlock(&lock);
         }

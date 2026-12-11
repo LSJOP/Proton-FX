@@ -13,6 +13,7 @@ BOOL fxfg_experiment_requested(void);
 BOOL fxfg_offscreen_requested(void);
 
 uint64_t fxfg_offscreen_epoch(void);
+uint64_t fxfg_offscreen_layer_epoch(CAMetalLayer *layer);
 void fxfg_offscreen_record_request(uint64_t epoch);
 void fxfg_offscreen_record_feedback(uint64_t epoch, BOOL midpoint, BOOL fixture, CFTimeInterval time);
 
