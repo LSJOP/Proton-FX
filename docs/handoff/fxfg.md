@@ -354,3 +354,13 @@ worker status remain mandatory after initialization, before any declaration
 of success or game-qualified admission. Never enable FG on the basis of
 this transport/bootstrap evidence. The native game-bound record pipeline
 still requires authenticated live GameStream and same-session normal exit.
+
+The 7954928 development producer binds only native call-72 attach/retire and
+Metal completion/present feedback. It is disabled by default and emits
+bounded, sequence-numbered *unqualified* receipts only on an explicitly
+owned worker transport. Existing control output remains unbound and aggregate
+FPS null outside diagnostics. The consumer requires independently verified
+exact worker, app, HWND/layer and before/after lifetime; lost/replayed batches,
+retired layers, incomplete feedback or an uncertain process exit must not
+admit generation or publish a record. This patch provides no new launcher
+sampling or monitor, and is not the pinned 8775841 comparator artifact.
