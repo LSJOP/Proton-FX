@@ -291,3 +291,29 @@ valid official baseline first, confirm the installed window implementation and
 a suitable EAC-safe same-server observer route, and wire actual lifecycle
 witness collection to the qualified reducer. None of the synthetic tests are
 game ownership or game FPS evidence.
+
+#### Stock baseline under the normal launcher (2026-12-11)
+
+At approximately 09:09 UTC the operator confirmed reaching the bridge after
+starting from the installed signed Stable v1.6.1 launcher. Process provenance
+matched the Stable bundle's networking wrapper, the authorized FX 1.10.1 test
+app/image, and the stock WMTR library (both the exact boot option and the
+mapped library). The effective guest renderer was DXMT, and the host
+recorded Venus → KosmicKrisp, a 120 Hz output and a visible 1920×1080 Metal
+layer. After the operator handed over the running session, a brief movement
+and opening the game menu both worked. The stock log confirmed AppID 553850
+focused and began official tracking. Normal exit was not confirmed.
+
+The earlier standalone worker/direct Steam URI trial did not reproduce the
+normal launch route; its runtime errors do not establish root cause for the
+actual launcher or the custom-WMTR running-session failure. This is a functional
+baseline, not a frame-rate acceptance: FX's stock scanout estimate is not
+game-scoped DXMT presentedTime evidence. No original or final actual present
+FPS is claimed. No diagnostic helper or experimental library was loaded,
+and no Guest or official FX settings were changed. Official Metal HUD was not
+enabled: FX 1.10.1 warns of VM crashes with the actually running KosmicKrisp
+path even when the HUD is hidden.
+
+The custom-disabled comparison still needs the same normal launch path with
+a reversible per-process WMTR selection, not a repeated direct Steam URI.
+The session reducer must remain inactive for an unbound stream.
