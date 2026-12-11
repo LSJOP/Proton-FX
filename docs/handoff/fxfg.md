@@ -485,4 +485,9 @@ Require exactly one known launcher executable with the same UID, mount/net/user
 namespaces and full Steam AppID scope as the actual game. Recheck PID, start
 ticks, same owner and uniqueness between daemon snapshots. Never activate a
 service or execute a helper merely because a connection name exists. This is
-not live HWND, rendering or performance acceptance.
+not live HWND, rendering or performance acceptance. The owner can feed
+`python3 scripts/fxfg_guest_service_probe.py` into `python3 -I -B -`
+on the existing independently authenticated, process-scoped Guest transport.
+It makes one bounded attempt while the title is in playable foreground, writes
+no Guest files, and returns only a categorical result. A refusal or timeout
+ends that D-Bus experiment; never use it as permission to start a new service.
