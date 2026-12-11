@@ -1,3 +1,4 @@
+#import "FXFGSessionReceipts.h"
 #import "FXFGOffscreen.h"
 #import "FXFGNativeFixture.h"
 #import "FXFGImageInput.h"
@@ -271,6 +272,11 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         [target returnSlot:NO];
         return YES;
     }
+    const FXFGSessionFrame streamFrame = fxfg_session_frame(state.layer);
+    if (streamFrame.layer) [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
+        if (done.status == MTLCommandBufferStatusCompleted)
+            fxfg_session_receipt(streamFrame,"render",done.GPUEndTime);
+    }];
     fxfg_trace_source(buffer,state.layer,"source_begin");
     fxfg_trace_event(buffer,"source_submit",target.loan.slot,1);
     [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
@@ -304,6 +310,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                     latestGeneratedAt:generated ? midpoint : 0 generatedTargetAt:generated ? midpoint : 0 realTargetAt:realAt
                     feedback:^(BOOL mid,double time) {
                         fxfg_trace_event(buffer,mid ? "generated_feedback" : "real_feedback",time,realAt);
+                        fxfg_session_receipt(streamFrame,mid ? "generated" : "real",time);
                         static atomic_uint zeroReal;
                         if (!mid) {
                             if (time>0 && isfinite(time)) atomic_store(&zeroReal,0);

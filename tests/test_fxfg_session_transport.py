@@ -49,6 +49,33 @@ class TransportTests(unittest.TestCase):
             self.assertFalse(transport.exit(GuestExit("boot", 100, 200, "exit", 12)))
             self.assertFalse((root / "last-game.json").exists())
 
+    def test_worker_batches_feed_real_transport_but_not_identity(self):
+        with TemporaryDirectory() as p:
+            root = Path(p).resolve()
+            pipe = SessionTransport(root, worker_pid=17)
+            window, _ = self.sample(pipe)
+            def batch(sequence, opened, closed, frames):
+                return {"scope": "unqualified_wmtr_receipts", "sequence": sequence, "loss": 0,
+                        "opened_at": opened, "closed_at": closed, "layers": [{"hwnd": 345, "layer": 7}],
+                        "frames": frames}
+            left = batch(2, 10, 11, [{"layer": 7, "frame": 1, "kind": "render", "time": 10.7}])
+            right = batch(3, 11, 12, [{"layer": 7, "frame": 1, "kind": "real", "time": 11.1},
+                                       {"layer": 9, "frame": 1, "kind": "generated", "time": 11.05}])
+            for pid, first, second in [
+                (18, left, right),
+                (17, left, right | {"sequence": 4}),
+                (17, left, right | {"loss": 1}),
+                (17, left, right | {"layers": [{"hwnd": 346, "layer": 7}]}),
+            ]:
+                rates, admitted = pipe.submit_wmtr_batches(window, verified_worker_pid=pid, snapshots=[first, second])
+                self.assertFalse(admitted)
+                self.assertIsNone(rates["final_presented_fps"])
+            rates, admitted = pipe.submit_wmtr_batches(window, verified_worker_pid=17, snapshots=[left, right])
+            self.assertFalse(admitted)
+            self.assertAlmostEqual(rates["final_presented_fps"], 1/1.5)
+            self.assertEqual(rates["generated_presented_fps"], 0)
+            self.assertTrue(pipe.exit(GuestExit("boot", 100, 200, "exit", 12)))
+
     def underlying_gate(self, transport):
         for i in range(6):
             at = 10 + 2 * i

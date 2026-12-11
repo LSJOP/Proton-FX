@@ -28,10 +28,12 @@ class SessionTransport:
         self._worker_pid = worker_pid
         self._session = GameSession()
         self._binding = None
+        self._hwnd = None
         self._binding_interval = None
         self._closed = False
         self._admission = None
         self._admitted_at = None
+        self._last_batch = None
 
     def _revoke(self):
         self._admission = self._admitted_at = None
@@ -41,6 +43,7 @@ class SessionTransport:
             return None
         identity = qualify(before, after, layers, worker_pid=self._worker_pid, max_round_trip=2.0)
         self._binding = identity
+        self._hwnd = before.hwnd if identity else None
         self._binding_interval = ((before.observed_at, after.observed_at) if identity else None)
         # Require a fresh baseline following an uncertain or different binding.
         if identity is None or (self._session.identity is not None and self._session.identity != identity):
@@ -79,6 +82,62 @@ class SessionTransport:
             self._admission = object()
             self._admitted_at = later
         return rates, baseline
+
+    def submit_wmtr_batches(self, window, *, verified_worker_pid, snapshots):
+        """Consume actual owned-worker receipts, not legacy FX counters.
+
+        The caller's process/endpoint lease must independently establish
+        verified_worker_pid. Batches never carry authority (focus, AppID,
+        authenticated marks); those belong exclusively to bind().
+        """
+        def refuse():
+            self._revoke()
+            self._last_batch = None
+            return self._session.ingest(None, ())
+
+        if (self._closed or self._binding is None or verified_worker_pid != self._worker_pid
+                or not isinstance(window, EvidenceWindow) or window.identity != self._binding
+                or not isinstance(snapshots, (tuple, list)) or not 1 <= len(snapshots) <= 16):
+            return refuse()
+        prepared = []
+        previous = self._last_batch
+        first_open = last_close = None
+        for snapshot in snapshots:
+            if type(snapshot) is not dict or snapshot.get("scope") != "unqualified_wmtr_receipts":
+                return refuse()
+            sequence, loss = snapshot.get("sequence"), snapshot.get("loss")
+            opened, closed = snapshot.get("opened_at"), snapshot.get("closed_at")
+            layers, frames = snapshot.get("layers"), snapshot.get("frames")
+            if (type(sequence) is not int or sequence <= 1 or type(loss) is not int or loss
+                    or not finite(opened) or not finite(closed) or not 0 < opened < closed
+                    or closed - opened > 1 or type(layers) is not list or len(layers) > 32
+                    or type(frames) is not list or len(frames) > 2048
+                    or any(type(layer) is not dict for layer in layers)):
+                return refuse()
+            if previous and (sequence != previous[0] + 1 or opened != previous[1]):
+                return refuse()
+            matching = [layer for layer in layers if layer.get("layer") == self._binding.layer_stream]
+            if (len(matching) != 1 or type(matching[0].get("hwnd")) is not int
+                    or matching[0]["hwnd"] != self._hwnd):
+                return refuse()
+            previous = (sequence, closed)
+            first_open = opened if first_open is None else first_open
+            last_close = closed
+            for data in frames:
+                if type(data) is not dict:
+                    return refuse()
+                if data.get("layer") != self._binding.layer_stream:
+                    continue
+                frame, kind, when = data.get("frame"), data.get("kind"), data.get("time")
+                if (type(frame) is not int or frame < 1 or kind not in ("render", "real", "generated")
+                        or not finite(when) or len(prepared) >= 4096):
+                    return refuse()
+                if window.start <= when < window.end:
+                    prepared.append(Feedback(self._binding, frame, kind, when))
+        if first_open > window.start or last_close < window.end:
+            return refuse()
+        self._last_batch = previous
+        return self.submit(window, prepared)
 
     def current_enable_admission(self):
         """An in-process, single-use capability, never persisted or serialized."""

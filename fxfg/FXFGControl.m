@@ -1,3 +1,4 @@
+#import "FXFGSessionReceipts.h"
 #import "FXFGControl.h"
 #import "FXFGVendor.h"
 #import "FXFGPresenter.h"
@@ -81,6 +82,16 @@ void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired, id<MTLCom
     const char *imageMode = getenv("PROTON_FX_FXFG_IMAGE");
     BOOL image = imageMode && !strcmp(imageMode,"1");
     BOOL diagnostic = atomic_load_explicit(&acquiredMode, memory_order_relaxed) || image;
+    const FXFGSessionFrame streamFrame = fxfg_session_frame(drawable.layer);
+    if (streamFrame.layer) {
+        [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
+            if (done.status == MTLCommandBufferStatusCompleted)
+                fxfg_session_receipt(streamFrame,"render",done.GPUEndTime);
+        }];
+        [drawable addPresentedHandler:^(id<MTLDrawable> shown) {
+            fxfg_session_receipt(streamFrame,"real",shown.presentedTime);
+        }];
+    }
     if (!(epoch & 1) && !diagnostic) return;
     const BOOL traceStock = !acquired && (epoch & 1) && atomic_load_explicit(&fixtureTrace, memory_order_relaxed);
     if (traceStock) atomic_fetch_add_explicit(&tracedStockSubmissions, 1, memory_order_relaxed);
@@ -266,6 +277,8 @@ void fxfg_control_start(void) {
                 }
                 qualified[@"host_aggregate_fps"]=aggregate;
                 qualified[@"fps_scope"]=@"unbound";
+                NSDictionary *sessionReceipts = fxfg_session_drain();
+                if (sessionReceipts) qualified[@"wmtr_session_receipts"] = sessionReceipts;
                 qualified[@"game_stream_id"]=NSNull.null;
                 qualified[@"original_render_fps"]=NSNull.null;
                 qualified[@"game_fps_valid"]=@NO;

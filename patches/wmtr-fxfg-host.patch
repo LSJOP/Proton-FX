@@ -1,28 +1,34 @@
 --- a/wmtr/src/wmtr_host.m
 +++ b/wmtr/src/wmtr_host.m
-@@ -31,0 +32,8 @@
+@@ -31,0 +32,9 @@
 +#ifdef FXFG_HOST
 +#include "FXFGControl.h"
++#include "FXFGSessionReceipts.h"
 +#include "FXFGOffscreen.h"
 +#include "FXFGSceneTrace.h"
 +extern const void *const *fxfg_vendor_table(void);
 +_Static_assert(WMTR_NCALLS == 147, "FXFG vendor table size");
 +#define wmtr_impl_funcs (h->fxfg_impl)
 +#else
-@@ -32,0 +41 @@
+@@ -32,0 +42 @@
 +#endif
-@@ -130,0 +140,4 @@
+@@ -130,0 +141,4 @@
 +#ifdef FXFG_HOST
 +  const void *const *fxfg_impl;
 +  FXFGSceneTrace fxfg_trace;
 +#endif
-@@ -788,0 +802,3 @@
+@@ -788,0 +803,3 @@
 +#ifdef FXFG_HOST
 +  ((impl_fn)fxfg_vendor_table()[137])(&p);
 +#else
-@@ -789,0 +806 @@
+@@ -789,0 +807 @@
 +#endif
-@@ -1114,0 +1132,12 @@
+@@ -1057,0 +1076,4 @@
++#ifdef FXFG_HOST
++    if (p->ret_view && layer)
++      fxfg_session_attach(p->hwnd, p->ret_view, (CAMetalLayer *)layer);
++#endif
+@@ -1114,0 +1137,12 @@
 +#ifdef FXFG_HOST
 +    double fxfg_duration = call == 48 ? ((struct unixcall_generic_obj_obj_double_noret *)params)->arg1 : 0;
 +    id target = (id)((struct unixcall_generic_obj_obj_noret *)params)->arg;
@@ -35,14 +41,14 @@
 +      return STATUS_SUCCESS;
 +    }
 +#endif
-@@ -1119,0 +1149,6 @@
+@@ -1119,0 +1154,6 @@
 +#ifdef FXFG_HOST
 +    id<CAMetalDrawable> drawable = (id)((struct unixcall_generic_obj_obj_noret *)params)->arg;
 +    BOOL adopted = fxfg_try_acquired_present(cb, drawable, duration, call == 48);
 +    fxfg_observe_present(drawable, adopted, cb);
 +    if (adopted) return STATUS_SUCCESS;
 +#endif
-@@ -1121 +1156,18 @@
+@@ -1121 +1161,18 @@
 -  NTSTATUS st = f(params);
 +  NTSTATUS st;
 +#ifdef FXFG_HOST
@@ -62,14 +68,18 @@
 +      call == 47 || call == 48 || call == 58 || call == 129) && fxfg_scene_trace_active(&h->fxfg_trace))
 +    fxfg_scene_observe(&h->fxfg_trace, call, params, r->payload_size);
 +#endif
-@@ -1477,0 +1530,5 @@
+@@ -1477,0 +1535,5 @@
 +#ifdef FXFG_HOST
 +  const void *const *fxfg_impl = fxfg_vendor_table();
 +  if (!fxfg_impl) return NULL;
 +  fxfg_control_start();
 +#endif
-@@ -1484,0 +1542,4 @@
+@@ -1484,0 +1547,4 @@
 +#ifdef FXFG_HOST
 +  h->fxfg_impl = fxfg_impl;
 +  fxfg_scene_trace_start(&h->fxfg_trace);
++#endif
+@@ -1734,0 +1801,3 @@
++#ifdef FXFG_HOST
++  fxfg_session_detach(v);
 +#endif
