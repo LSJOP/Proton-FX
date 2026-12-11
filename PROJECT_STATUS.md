@@ -73,6 +73,38 @@ The previous failed retest ended at 7.95 original + 3.98 generated = 11.93 posit
 
 See the [P0 investigation and evidence limits](docs/handoff/fxfg.md#sustained-output-p0-investigation--2026-12-11). Private evidence is under `.local/evidence/fxfg-p0`. Valid baseline gating and a bounded capture spanning the first sustained anomaly are still required before another regression. Five stable minutes, fast-camera quality and actual game hard cuts remain open. Eligibility to enable real frame generation remains held; Stable remains v0.3.2, with no Release or HD2FXNative changes.
 
+### Official FX 1.10.1 WMTR bridge control · 2026-12-12
+
+The signed stock FX worker loaded the original WMTR only (no FXFG). The
+original test image, JE/DXMT route, 1920×1080 mode and 120 Hz display were
+used. The recorded VM budgets matched without changes. The launcher
+entry point and exact camera position differ from the custom OFF test.
+Official FX reported a 6-second loading-transition gap, then reached the
+visible bridge. Later, on the bridge, an active control-rate window
+(3,600.5/s, 19:19:20Z) preceded a mixed window, then three complete zero
+GPU-control/ring windows. The official watchdog measured 20.0 seconds idle;
+official frame statistics reported a longest interval of 20,170 ms. Control
+activity resumed, and a directed move visibly changed player position.
+The stock scanout counters were zero even in healthy DXMT windows and were
+not used as native-presentation evidence.
+
+The same Guest process and Gamescope window survived. The main thread was
+observed sleeping in poll with no CPU-tick progress during the sampled
+middle of the gap; other threads continued making CPU progress. That thread
+was not verified to be the render thread. Guest VirtIO-queue tracepoints were
+inaccessible to the verified Guest account, no escalation was used, and its
+DRM fdinfo did not expose per-process counters. No direct DXMT Present or
+WineMetal submit witness was obtained in the stock control. The short
+interruption therefore does not require FXFG; the data do not identify the
+first stalled upstream component or establish the cause of the earlier
+120-second OFF interruption or historical ON slowdown. No second complete
+zero-control window was observed in the monitored 145 seconds from
+19:19:49.513 to 19:22:14.747Z (30 complete control windows, around 259
+seconds total game-process exposure). This is not proof it cannot recur.
+The in-game exit confirmation returned the Guest to Steam and the game
+process stopped, but FX attributed the tracked end to shutdown, not normal
+exit. Do not count this run as a normal-exit acceptance.
+
 ## v0.3.3 integration · 2026-12-04
 
 The DEV candidate combines the DXMT terminal-status payload, the WMTR scalar-reply Unix client, and the corrected RF build from `3f72021`. It retains Stable v0.3.2's Wine ELF `bfa778ffa5ff…`. The private assembly under `.local/artifacts/v033-renderer-candidate/combined` passed all 53 component checks. The candidate RF is `25cadf08…` (source tree `e60c8150…`), and the x86-64 WMTR Unix library is `958e4609…`. The WMTR CI job validated the same patch. The local Clang cross-build was checked separately for its required exports and glibc ABI. [RF regression CI](https://github.com/LSJOP/Proton-FX/actions/runs/47296426115) · [WMTR CI](https://github.com/LSJOP/Proton-FX/actions/runs/47236294261)
