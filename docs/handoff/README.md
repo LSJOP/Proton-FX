@@ -1,5 +1,9 @@
 # Handoff
 
+## HELLDIVERS 2 bridge transition
+
+- See the [DEV captures and Wine comparison](../../PROJECT_STATUS.md#helldivers-2-bridge-transition--2026-12-12). The stock renderer stayed CPU-active while DXMT workers slept during the reproducible exterior pause. The adaptive address-wake experiments passed the Wine sync suite and produced no measured reduction in the exterior gap. The reported 1–2 s interior stall and any shared root cause with the FXFG investigation remain open.
+
 ## v0.3.3 integration
 
 - Start from the [current integration record](../../PROJECT_STATUS.md#v033-integration--2026-12-04). The checked private DEV assembly is `.local/artifacts/v033-renderer-candidate/combined`. It uses the corrected RF from `.local/artifacts/rf-vex-fixed-payload`. The [candidate stager](../../scripts/stage_compatible_candidate.py) verifies the base tool, renderer checksums and RF patch provenance before promoting a private staged copy.

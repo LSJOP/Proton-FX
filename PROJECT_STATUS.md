@@ -1,5 +1,43 @@
 # Project status
 
+## HELLDIVERS 2 bridge transition · 2026-12-12
+
+The first DEV capture used game build 27243501, the historical Proton-JE 11.0-20261014-3 DX11/DXMT tool and signed FX 1.9.17 with its original WMTR. Steam required a game update from 26568081. The loaded D3D11 and WineMetal hashes begin `139a2752b292` and `187eb37633f1`. The run used the existing 8-vCPU, 10-GiB online DEV profile at 120 Hz with FXFG off. EAC returned 301. Movement and Acquisitions worked, the Guest's stereo sink produced a non-silent signal, and the title returned to Steam after its normal window-close request. Steam recorded wrapper exit 0 and Cloud sync disabled at launch and exit.
+
+| Scene in the captured FX window | Longest between drawable submissions observed in the callbacks | Longest between presenting Metal command completions | Longest between positive drawable presentations |
+| --- | ---: | ---: | ---: |
+| Exterior ship loading | 9,198.6 ms | 9,316.6 ms | 9,485.1 ms |
+| Interior arrival animation through the first bridge HUD | 102.5 ms | 81.7 ms | 103.0 ms |
+
+During 88 Guest samples inside the exterior pause, the busiest `renderer` thread was runnable in every sample and accumulated 8.67 s of CPU. The DXMT encoding and completion threads were in futex waits without measurable CPU progress. The long interval was already visible in the host’s drawable-submission observations. The window capture independently showed the exterior ship held on screen. The stock VirtIO tracepoint controls were unavailable to the ordinary DEV user. Thread wait snapshots do not identify the futex owner or establish which game operation occupied the renderer.
+
+The earlier stock 1.10.1 control's [6.026 s load and 20.170 s bridge intervals](https://github.com/LSJOP/Proton-FX/commit/ff120a2) and the custom-WMTR OFF interruption of at least 120 s remain separate observations. The stock raw log also reported a 1.678 s WMTR completion interval before the exterior loading interval. It lacks a matching scene capture. The first new DEV run measured 1.788 s between the first presenting completions, before recurring positive display callbacks. The recorded interior animation reached the bridge without a 1–2 s interval. These observations do not establish a common cause.
+
+A second launch with FEX library naming reproduced the exterior pause at 9,602.1 ms between observed submissions, 9,760.2 ms between completing command buffers, and 9,773.5 ms between positive presentations. The subsequent interior interval peaked at 39.8 ms of display time. The busy renderer was runnable in all 92 in-gap samples and used 9.06 s of CPU. The other observed renderer workers and the DXMT encode and finish threads were asleep. Of 891 user-mode samples from the busy renderer, 769 resolved to Wine `ntdll.dll` translated ranges, 65 to a Wine mapping without a module name and 57 to no named range. The profiler changes observability and does not supply a performance comparison.
+
+A third launch with FEX block naming reproduced a 9,988.6 ms exterior presentation interval. The block profile assigned 172 samples to `RtlWakeAddressSingle` and 72 to `RtlWakeAddressAll` out of 899 render-thread samples in the gap. The FEX block map reports overlapping ranges. Another 531 samples were ambiguous and 124 did not resolve to either export or another unique `ntdll.dll` symbol. Disassembly of the loaded control PE shows a shared 256-bucket address-wait table and repeated locked compare-exchange in the wake path. That identifies a measured hot path upstream of the encoder. It does not quantify how much of the pause a change to that path can remove.
+
+The development candidate backports the first three patches from [Wine MR 10829](https://gitlab.winehq.org/wine/wine/-/merge_requests/10829) onto Proton-JE Wine `d360cd46`. The uncontended lock keeps a single compare-exchange, while the contended path reads before retrying and yields after a bounded spin. Both address-waiting and waking use the same mixed address hash and 1,024 buckets. The original wait and wake ordering stays in place. [CI](https://github.com/LSJOP/Proton-FX/actions/runs/48864228802) built both x86-64 PE modules and ran the Wine sync suite against each with 441 checks, zero failures and one existing expected failure each. DEV evidence is stored under the ignored `.local/evidence/bridge-transition` directory.
+
+The first matched build pair used the same isolated JE tool and title prefix. Loaded module hashes confirmed that the CI control `98ecce0e…` and three-patch candidate `bb41f71d…` differed in the PE module, with D3D11, DXGI, the Wine Unix module and WineMetal matching. The exterior submit gap moved from 9,253.4 to 9,367.6 ms and the completion gap from 9,312.4 to 9,486.6 ms. The control's positive presentation interval was 9,517.8 ms. The candidate's foreground presentation stream stopped before the transition and resumed after it, preventing a display comparison. Both reached the bridge through Steam and exited with wrapper status 0. The candidate provided stereo audio at the Guest sink. This pair establishes no improvement. The candidate's stationary bridge camera pointed in a different direction, so its bridge FPS is not comparable.
+
+The release-store follow-up uses the existing compare-exchange primitive on lock acquisition and backports Wine's release store on unlock. The first attempt to apply the upstream change verbatim failed to build because the locked Wine headers do not provide `InterlockedCompareExchangeAcquire`. The adapted source keeps the control's compare-exchange and changes only the unlock operation compared with the three-patch candidate.
+
+The adapted release-store build and its control passed the same 441-check sync suite. All section hashes matched between the two builds of the unmodified CI control. The adapted PE preserved the control's 1,467 export ordinals and names. [Release-store CI](https://github.com/LSJOP/Proton-FX/actions/runs/48867908628)
+
+The final pair tested the adapted candidate `a614a886…` first and the CI control `39379a7a…` second on one authenticated online DEV boot, on game build 27243501. FX had expanded the DEV filesystem during a preceding reboot, so this pair supplies the comparison on the expanded disk. The PE module was the only changed loaded component among the checked Wine, WineMetal and DXMT modules.
+
+| Longest interval | CI control | Adapted candidate |
+| --- | ---: | ---: |
+| Exterior drawable submission observed in the callbacks | 8,947.4 ms | 9,177.4 ms |
+| Exterior presenting Metal command completion | 9,047.5 ms | 9,298.8 ms |
+| Exterior positive drawable presentation | 9,218.3 ms | 9,444.7 ms |
+| Cut into the interior and arrival window | 148.9 ms in the observed control window | 206.0 ms through the first bridge HUD |
+
+The two launches chose different interior arrival shots. The adapted candidate showed a brief pink/orange flash in one 10 Hz host capture at the cut. The adjacent captures were normal. The control showed a different shot and cannot establish whether the change caused the flash. The adapted candidate passed EAC 301, reached the bridge, accepted movement and Acquisitions, had a non-silent stereo sink, and returned to Steam with wrapper exit 0 and Cloud disabled. The original 1–2 s interior stall remained unreproduced. The adaptive lock and release store did not shorten the reproducible exterior stall in these pairs. Keep the backport as a DEV experiment. The cause of the original interior pause and its relationship to the 20 s and 120 s interruptions remain open.
+
+The stationary 30 s bridge windows measured 71.92 versus 72.35 average presented FPS, P99 of 15.01 versus 16.55 ms and maxima of 21.47 versus 50.71 ms for control versus adapted candidate. The run order, camera details and foreground interruptions vary. This pair does not establish frame-time parity and the longer candidate tail is not a qualified regression estimate.
+
 ## v0.3.3 integration · 2026-12-04
 
 The DEV candidate combines the DXMT terminal-status payload, the WMTR scalar-reply Unix client, and the corrected RF build from `3f72021`. It retains Stable v0.3.2's Wine ELF `bfa778ffa5ff…`. The private assembly under `.local/artifacts/v033-renderer-candidate/combined` passed all 53 component checks. The candidate RF is `25cadf08…` (source tree `e60c8150…`), and the x86-64 WMTR Unix library is `958e4609…`. The WMTR CI job validated the same patch. The local Clang cross-build was checked separately for its required exports and glibc ABI. [RF regression CI](https://github.com/LSJOP/Proton-FX/actions/runs/47296426115) · [WMTR CI](https://github.com/LSJOP/Proton-FX/actions/runs/47236294261)
