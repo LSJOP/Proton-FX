@@ -39,6 +39,14 @@ let incomplete optional statistics, an unanswered handoff or a checkpoint stop
 independent work. Reuse valid evidence and choose a different verifiable
 implementation when the current route cannot be made to work.
 
+Dot owns FXFG window binding, source/presentation interruption that affects
+interpolation, stable playback and the accepted internal component handoff.
+Codex separately owns the final animation hitch before bridge entry. Share
+relevant diagnostic evidence and verified fixes without duplicating that
+specialty or occupying the same FX instance, disk or test ports. Resume from
+the last verified checkpoint and continue until the exact component passes
+the core gate; a passing CI job or progress report is not the finish line.
+
 At version close, update the current summary in Project Status and its existing handoff where needed. Update ROADMAP or CHANGELOG only for changes to milestones or release notes.
 
 ## FXFG Beta handoff
