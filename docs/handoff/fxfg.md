@@ -302,7 +302,14 @@ mapped library). The effective guest renderer was DXMT, and the host
 recorded Venus → KosmicKrisp, a 120 Hz output and a visible 1920×1080 Metal
 layer. After the operator handed over the running session, a brief movement
 and opening the game menu both worked. The stock log confirmed AppID 553850
-focused and began official tracking. Normal exit was not confirmed.
+focused and began official tracking. The operator then closed the game from
+its normal UI; the same FX log inode recorded AppID 553850 ending as `exit`,
+and the matching official JSON row persisted at 09:17:36 UTC (618 s process
+runtime, 591 s FX-tracked play). FX's own reported aggregate was 100.2 average,
+101.3 median, 65.0 1% low FPS and 2.5 hitches/min. These are official statistics,
+not a substitute for game-bound raw/generated/final display counters. The
+sample does not include minimum/maximum FPS. Stock FX remained open and was
+not stopped merely to collect the report.
 
 The earlier standalone worker/direct Steam URI trial did not reproduce the
 normal launch route; its runtime errors do not establish root cause for the
