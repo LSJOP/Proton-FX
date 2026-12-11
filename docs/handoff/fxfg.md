@@ -30,6 +30,16 @@ be inspected. This is diagnostic only; it does not change presentation.
 Core normal-exit verification can be performed without emitting a last-game
 statistics record.
 
+For DEV only, the exact DXMT create/release observer now has an isolated
+AMD64 Wine PE/UnixLib pair and a bounded same-account Unix datagram receiver.
+It compares the same WMTR create result with the Host attachment using an
+ephemeral opaque tag; missing evidence, overflow, retirement or reuse leaves
+original rendering in place. The paired native PE and UnixLib compile, and
+the local lifecycle/HELLO fixture passes. The actual Wine loader and Steam
+Runtime private descriptor handoff are unverified. The next qualification
+is a non-game window in the bound Wine instance, before another title run or
+changing the control from OFF. This probe is outside the shipped files.
+
 ## Beta.8 early launcher integration contract (no accepted package)
 
 Runtime version `0.1.0-beta.1` is independent of the launcher and Proton-FX
