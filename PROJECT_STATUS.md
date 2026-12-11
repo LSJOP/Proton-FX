@@ -35,6 +35,40 @@ A later OFF interval had 3,426 callbacks and 2,850 positives. These are
 host-wide observations with uncontrolled focus; callback delivery alone
 neither proves a visible original frame nor assigns cause to FXFG or stock FX.
 
+### Owned FX 1.10.1 bridge capture, FXFG OFF · 2026-12-12
+
+The exact arm64 fixture from [ad9baa1 CI](https://github.com/LSJOP/Proton-FX/actions/runs/48845783063)
+loaded into the signed test FX with the unchanged official WMTR executor as its
+vendor backend. Official Steam launched AppID 553850 once and reached the
+bridge on JE/DXMT. The authenticated game process had a selected Gamescope XID
+and the expected live DXMT/WineMetal mappings; the host observed one visible
+foreground native layer and positive stock presentations. The single scoped
+D-Bus probe found no verified service. This is separate Guest and Host
+evidence, not proof that those identities are joined; the production admission
+remained closed and generated presentations stayed zero.
+
+The triggered bounded trace classified a sustained WMTR source-submission
+stall. Its 7,762 recorded pre-stall frames each had a stock source submit, GPU
+completion and feedback event. The same run later had about 120 seconds with
+no new native frame receipts, zero WMTR Present request rate and no receipt
+loss. A shorter OFF gap also coincided with an FX watchdog report of GPU idle
+while the Guest was alive. Enabled interpolation was not necessary for the
+observed stop. This does not explain why work stopped reaching WMTR, exonerate
+shared render code, establish the historical ON-stall cause, or provide a
+valid continuous baseline or five-minute acceptance. FX reported 259 seconds
+of runtime / 241 played, ended by shutdown, not normal game exit. The signed
+FX supervisor performed an orderly Guest shutdown. The disk and port were
+released, stock WMTR integrity checked unchanged, and temporary control and
+authentication helpers were not left active.
+
+The mapped Guest WineMetal Unix module matched the official DXMT layer bytes
+and contains the optional WMTR per-process trace. The variable was absent in
+this run; the stock trace has no narrow filter. Do not run unbounded trace for
+performance evidence or bypass FX's supported launch controls. Investigate a
+bounded create/release identity witness in an isolated DEV compatibility tool
+before another title run. Test ambiguous, replaced and same-handle
+cross-process cases first. Compare scoped aliases, not raw process pointers.
+
 The previous failed retest ended at 7.95 original + 3.98 generated = 11.93 positive callbacks/s, with 724 missed deadlines, 14 motion timeout/missing results and 2 busy admissions. Those remain historical pre-fix observations; no performance improvement is claimed. Image-level generation stays default off. Both P0 sessions unloaded the temporary override and passed official signature, WMTR digest, saved configuration and closed-image restoration checks. The post-fix game required Steam orderly shutdown after ignoring standard window close.
 
 See the [P0 investigation and evidence limits](docs/handoff/fxfg.md#sustained-output-p0-investigation--2026-12-11). Private evidence is under `.local/evidence/fxfg-p0`. Valid baseline gating and a bounded capture spanning the first sustained anomaly are still required before another regression. Five stable minutes, fast-camera quality and actual game hard cuts remain open. Eligibility to enable real frame generation remains held; Stable remains v0.3.2, with no Release or HD2FXNative changes.
