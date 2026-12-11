@@ -9,6 +9,7 @@ NS_ASSUME_NONNULL_BEGIN
                                     pair:(FXFGOffscreenColors)pair
                                     rate:(unsigned)rate
                             realTargetAt:(CFTimeInterval *)realTarget;
+- (CFTimeInterval)timingAdvance;
 - (void)observeRealPresentedAt:(CFTimeInterval)presented requestedAt:(CFTimeInterval)requested;
 @end
 NS_ASSUME_NONNULL_END

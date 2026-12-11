@@ -7,6 +7,8 @@
 // The controlled object/depth values are from tests/fxfg_gpu.m. A single
 // fullscreen render pass writes the synthetic color/depth/motion on the FX
 // offscreen target; no compute write compatibility or pixel readback needed.
+static const CFTimeInterval fixtureRefreshPeriod = 1.0 / 120.0;
+
 static NSString *const oracle =
 @"#include <metal_stdlib>\n"
  "using namespace metal;\n"
@@ -121,16 +123,22 @@ static id<MTLTexture> fixtureTexture(id<MTLTexture> like, MTLPixelFormat format)
     };
     return scene;
 }
+- (CFTimeInterval)timingAdvance {
+    // Leave more of the measured refresh period for the compositor once
+    // the display phase is known.
+    return isfinite(atomic_load_explicit(&_phaseCorrection, memory_order_relaxed))
+        ? fixtureRefreshPeriod / 4 : 0;
+}
+
 - (void)observeRealPresentedAt:(CFTimeInterval)presented requestedAt:(CFTimeInterval)requested {
     // The controlled oracle runs on the verified 120 Hz screen. Align the
     // request to the actual scanout phase once during warmup. Request inside
     // the target refresh period to avoid landing on a compositor boundary.
-    const double refreshPeriod = 1.0 / 120.0;
     if (!isfinite(presented) || !isfinite(requested) || requested <= 0 ||
-        fabs(presented - requested) > 2 * refreshPeriod) return;
+        fabs(presented - requested) > 2 * fixtureRefreshPeriod) return;
     double expected = atomic_load_explicit(&_phaseCorrection, memory_order_relaxed);
     if (isfinite(expected)) return;
-    const double correction = remainder(presented - requested - refreshPeriod / 4, refreshPeriod);
+    const double correction = remainder(presented - requested - fixtureRefreshPeriod / 4, fixtureRefreshPeriod);
     if (atomic_compare_exchange_strong_explicit(&_phaseCorrection, &expected, correction,
                                                 memory_order_relaxed, memory_order_relaxed))
         fprintf(stderr, "FXFG_FIXTURE_CLOCK calibrated phase_ms=%.3f\n", correction * 1000);

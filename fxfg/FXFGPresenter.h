@@ -33,13 +33,13 @@ NS_ASSUME_NONNULL_BEGIN
     frameInterval:(CFTimeInterval)interval latestGeneratedAt:(CFTimeInterval)deadline
          feedback:(void (^)(BOOL generated, CFTimeInterval presentedTime))feedback
        completion:(void (^)(BOOL rendered))completion;
-// A nonzero absolute endpoint and its midpoint use the same host clock.
+// Absolute targets and the admission deadline use the same host clock.
 // With no endpoint, the original frame retains minimum-duration pacing.
 - (BOOL)offerReal:(id<MTLTexture>)real
         generated:(nullable id<MTLTexture>)generated
             after:(id<MTLCommandBuffer>)producer
     frameInterval:(CFTimeInterval)interval latestGeneratedAt:(CFTimeInterval)deadline
-  realTargetAt:(CFTimeInterval)realAt
+  generatedTargetAt:(CFTimeInterval)generatedAt realTargetAt:(CFTimeInterval)realAt
          feedback:(void (^)(BOOL generated, CFTimeInterval presentedTime))feedback
        completion:(void (^)(BOOL rendered))completion;
 @end
