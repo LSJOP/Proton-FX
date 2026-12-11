@@ -1,6 +1,6 @@
 # FXFG · WMTR host MetalFX
 
-Current image-level results are in the [input and image handoff](fxfg-real-input.md#image-mode-live-acceptance). A real bridge run recorded 4,542 displayed image-level MetalFX frames and validated off/on plus normal exit. Its short sample measured 119.65 displayed FPS with seven omitted midpoints. The [native-window handoff](fxfg-native-candidate.md#current-playable-fx-instance-results) retains the earlier controlled 60→120 pass and unresolved 30→60 timing gap.
+Current Beta acceptance is **held** at runtime candidate `ac56406`. The focused retest reproduced low callback throughput and missed midpoint deadlines, so the five-minute and quality gates remain open. See the [Beta acceptance report](#image-level-beta-acceptance--2026-12-11). The earlier 119.65 FPS result remains historical evidence for `d169aad`.
 
 `dev/fxfg` starts from Proton-FX integration commit `0132029`. Stable remains v0.3.2. FXFG builds a private ARM64 executor for the signed FX 1.9.17 worker, with the default presentation path intact. The branch provides a native MetalFX encoder, real-drawable feedback and runtime controls. A producer has yet to bind the required scene inputs to the HELLDIVERS 2 swapchain. Dual presentation is pending.
 
@@ -122,3 +122,53 @@ See the [official API and source-reuse audit](fxfg-official-api.md) for the Appl
 See [verified-input integration and remaining gates](fxfg-real-input.md) for the handoff to the current FXFGPresenter.
 
 See the [native double-buffer and controlled FX layer handoff](fxfg-native-candidate.md) for the current integration.
+
+
+## Image-level Beta acceptance · 2026-12-11
+
+**Decision — hold launcher integration and Beta promotion.** The current runtime candidate is `ac56406`. Its [CI](https://github.com/LSJOP/Proton-FX/actions/runs/48737829294) passed portable checks, ARM64 compilation and host ABI validation. The exact CI artifact was loaded in the signed FX 1.10.1 test app on the currently selected playable SteamOS image. The existing Steam tool, DX11/DXMT, SSH identity, online session, VM resources and 4K/120 Hz display were reused.
+
+### Changes and isolated validation
+
+- VideoToolbox has an independent deadline fallback after the producing GPU command completes. A delayed provider cannot withhold the original indefinitely. Late completion is discarded once the interval has been delivered. Staging remains single-flight until the provider drains.
+- Refused or busy image offers no longer advance the fixed presentation clock. Accepted targets are bounded to at most three 60 Hz source intervals ahead of the current host clock.
+- The existing status schema now distinguishes image generation, fallback and waiting states, includes per-reason cumulative fallback counters, and records stock feedback while disabled. Unavailable positive feedback yields null displayed FPS. The existing control helper accepts the process-scoped control directory from the environment.
+- `tests/fxfg_image_flight.c` passed simulated source failure, cut, timeout, delayed callback and exactly-once completion checks. These are isolated policy checks. A real GPU crash was not induced. The existing image shader policy checks remain valid because their shader inputs and thresholds were unchanged.
+
+### Live observations
+
+| Check | Evidence and outcome |
+| --- | --- |
+| Disabled bridge baseline | One status window recorded 91.71 positive original callbacks/s and 95.70 Present requests/s. Startup also exhibited missing feedback and host aggregate counts above physical refresh. Treat the baseline as a callback sample with this attribution limit. |
+| Enabled candidate | Retest recorded 1,675 positive original and 1,073 generated callbacks. Its last sampled rates were 7.95 original, 3.98 generated and 11.93 total callbacks/s. This fails the expected steady generated-output behavior. |
+| Fallbacks | Retest counted 724 missed presentation deadlines, 14 motion timeout/missing results and 2 busy motion admissions. Source GPU failure, encode failure and presenter command failure counters stayed zero. No Metal command-buffer fault was reported. |
+| Slow/fast camera and occlusion | Initial Guest mouse injection did not reliably produce a fast camera sweep. Native mouse capture produced changed camera views and near-character occlusion. Enabled and disabled captures both showed some near-character softness. Attribution of interpolation-specific ghosting is unresolved. Fast-camera quality is not accepted. |
+| HUD and menus | Text remained legible in sampled stationary and movement frames. Later menu input did not produce a timely confirmed menu transition during the throughput collapse. Animated-menu and static-protection quality acceptance is incomplete. |
+| Actual hard cut | No genuine game hard cut was successfully qualified. The scene-cut counter stayed zero. The earlier GPU hard-cut fixture remains isolated evidence. |
+| Dynamic control | Both sessions accepted the existing on/off control and drained on shutdown. A complete stable off/on cycle during a five-minute accepted window remains open. |
+| Five-minute run | Retest was stopped after about 125 seconds under the sustained abnormal-output rule. Five continuous minutes were not accepted. |
+| Exit and recovery | The first session required Steam shutdown after the game ignored ordinary close. The retest accepted normal window close, removed the game process and returned focus to Steam. Both owned FX workers exited. Official bundle signature, original WMTR digest, saved configuration, image closure and disabled controls passed restoration checks. |
+
+The first attempt (`efc5779`) also lost stable presentation. A host sample showed the WMTR executor waiting for work, without an observed blocked FXFG presenter stack. This does not establish the owner of the game-side stop. The bounded-clock change removed a concrete scheduling flaw, but the retest reproduced the output degradation. Do not attribute the remaining stop to VideoToolbox, MetalFX, FEX, memory pressure or the game without additional owning evidence.
+
+Private evidence is under `.local/evidence/fxfg-beta`, with the final retest under `retry`. Relevant entries include `summary.json`, `retry/summary.json`, `status.jsonl`, `retry/status.jsonl`, `stall-sample.txt`, native on/off recordings and extracted frames, `retry/exit-status.log` and `restoration.json`. Screenshots and host recordings establish sampled visible behavior, with recording overhead present in the first attempt. The retest avoided video recording.
+
+### Host integration contract
+
+This contract describes the development candidate. Promotion remains gated by the live failures above.
+
+| Area | Interface |
+| --- | --- |
+| Compatibility | Native ARM64, macOS 26+, supported MetalFX device. Exact signed FX 1.10.1, source pin `62e3371f3ae2aaa0af12dec304e5cc14e105c345`, WMTR ABI 1 and 147-call vendor table. Image mode currently accepts 1920×1080 color input. Other extents require explicit support validation. |
+| Load | Start the existing signed worker with `--wmtr-lib /absolute/path/libwmtr_host.dylib`. Set `PROTON_FX_FXFG_VENDOR` to the official app's unchanged `Contents/Frameworks/libwmtr_host.dylib`. Verify artifact source, manifest hashes, signatures and FX identity with the existing preflight. |
+| Mode | Process-only `PROTON_FX_FXFG_IMAGE=1`, `PROTON_FX_FXFG_OFFSCREEN_REAL=1`, `PROTON_FX_FXFG_INPUT_LIBRARY=/absolute/path/FXFGInputs.metallib`, `WMTR_DRAWABLES=3`. Constant depth 0.5, nominal near/far 0.1/100 and 60-degree FOV are image approximations. They carry no true scene provenance. |
+| Control | `PROTON_FX_FXFG_CONTROL` names an absolute, private, user-owned directory. Start its `enabled` file at exactly `0` followed by newline. Existing `scripts/fxfg_control.py on`, `off` and `status` use that same environment variable. Writes are atomic renames. Default remains off. |
+| Support and activity | Schema 1 `supported` describes MetalFX device support. `requested` is the requested switch. `active` requires recent positive generated callbacks. `image_approximation_generation`, `image_fallback`, `waiting_for_present`, `unsupported` and `disabled` distinguish current observations. Global support alone does not confirm usable extent, format or shader library. |
+| Rates | `real_presented_fps`, `image_generated_presented_fps` and `final_presented_fps` use positive callback counts over the sampling interval. `presentation_feedback_available=false` produces null original/final FPS. `wmtr_present_requests_per_second` is a request rate. Counters are host-wide, so integrations must preserve this attribution limit until one game stream is explicitly bound. |
+| Failure reporting | `image_fallback_counts` contains cumulative `motion_busy`, `motion_timeout_or_missing`, `scene_cut`, `source_gpu_failed`, `encode_failed`, `present_failed`, `present_deadline_missed` and `unsupported_extent_or_format`. `image_last_fallback` is the last observed reason, not a guarantee that it is still active. |
+| Disable and unload | Publish off, allow the outstanding source/presenter loan to drain, then stop the owned FX supervisor. Unloading the override occurs at worker exit. A subsequent ordinary launch uses the official WMTR. Saved app settings do not select the candidate. |
+| Stale worker | The control helper validates schema, timestamp age and worker PID. A stale or absent status yields `worker_unavailable`. |
+
+### Remaining acceptance work
+
+The next investigation must identify why the real game stops delivering stable source/presentation work during these sessions and why available midpoint time is repeatedly consumed by drawable acquisition. Before more gameplay, retain exact frame admission, source GPU completion, drawable acquisition and presentation targets around the failing interval. Then repeat only the affected game scenario. Confirm single-stream FPS attribution, fast-camera and occlusion quality, animated menus, actual hard cuts/history reset and five stable minutes before offering the component for HD2FXNative integration. Stable remains v0.3.2 and no release was published.

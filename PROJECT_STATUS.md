@@ -1,14 +1,12 @@
 # Project status
 
-## FXFG image-level game generation · 2026-12-11
+## FXFG Beta acceptance held · 2026-12-11
 
-Default-off image mode `d169aad` reached the HELLDIVERS 2 bridge on the current playable FX image with the existing Steam, JE, DX11/DXMT and EAC 301 route. The host borrowed WMTR's two color allocations, estimated motion through VideoToolbox, registered backward vectors and used MetalFX with explicitly approximate constant depth/camera inputs. The scene-input provenance gate remains intact.
+Runtime candidate `ac56406` adds bounded image-motion fallback, exactly-once delivery, per-reason telemetry, disabled-mode feedback and bounded presentation targets. [CI](https://github.com/LSJOP/Proton-FX/actions/runs/48737829294) passed. Two sessions reused the current playable signed FX 1.10.1 instance, image and existing Steam/DX11/DXMT configuration.
 
-The live run recorded 4,542 positive generated drawable callbacks. A 34.42-second window measured 59.93 original + 59.72 generated = 119.65 displayed FPS, seven omitted midpoints and zero out-of-order generated frames. Screenshots and menu/input checks showed visible bridge and HUD output. Disabling stopped image generation and re-enabling resumed it. Normal window close returned to Steam. These observations cover short bridge operation and basic visual checks. Hard-cut protection passed a new GPU policy fixture, while a genuine game hard cut and production GPU failure were not induced.
+Beta acceptance failed. The focused retest stopped after about 125 seconds with declining output and missed presentation deadlines. It recorded 1,675 positive original and 1,073 generated callbacks, ending at a sampled 7.95 + 3.98 = 11.93 callbacks/s. It counted 724 missed presentation deadlines, 14 motion timeout/missing results and 2 busy admissions. Five stable minutes, fast-camera quality, actual game hard cuts and single-stream FPS attribution remain open. The prior 119.65 FPS result describes the earlier short `d169aad` session.
 
-Follow-up `f08637c` corrects image-mode status/FPS reporting and refuses presentation after failed producer GPU work. This follow-up has syntax/build validation and requires its own live status/failure verification. Private receipts, source/build manifest, screenshots and restoration checks are under `.local/evidence/fxfg-image`. The signed official app, WMTR hash and saved preferences matched their original state after cleanup. [Image-mode CI](https://github.com/LSJOP/Proton-FX/actions/runs/48733397794) · [Follow-up CI](https://github.com/LSJOP/Proton-FX/actions/runs/48734103322) · [Input and image handoff](docs/handoff/fxfg-real-input.md)
-
-The controlled 60→120 native-window path remains accepted from `09f1606`. The earlier 30→60 timing gap remains open and was outside this run. Scene-guided game generation still needs actual projection/HUD binding. Stable remains v0.3.2.
+Isolated policy tests passed source failure, cut, timeout, late callback and single-delivery checks. The first game close needed Steam shutdown. The retest closed normally to Steam, both owned FX workers exited, and official signature, WMTR digest, saved configuration and closed image checks passed. The [Beta acceptance report and integration contract](docs/handoff/fxfg.md#image-level-beta-acceptance--2026-12-11) records evidence and limits. Private evidence is under `.local/evidence/fxfg-beta`. Launcher integration is held. Stable remains v0.3.2.
 
 ## v0.3.3 integration · 2026-12-04
 
