@@ -112,6 +112,7 @@ BOOL fxfg_offscreen_colors(id object, FXFGOffscreenColors *colors) {
 }
 
 id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
+    fxfg_observe_acquire_call();
     static char key;
     if (!objc_getAssociatedObject(layer, &key) && !fxfg_offscreen_requested()) {
         fixtureTrace(FXFGTraceStockAcquire, "stock_acquire", 0, 0, 0, NO, NO, NO, NO);

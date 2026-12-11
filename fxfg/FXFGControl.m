@@ -11,7 +11,15 @@
 // Odd epochs are enabled. A late drawable callback cannot count in a subsequent enabled session.
 static atomic_uint_fast64_t requestEpoch;
 static atomic_uint_fast64_t sourceSubmissions, realPresented, temporalCalls, adopted, declined;
-static atomic_bool acquiredMode, offscreenMode;
+static atomic_bool acquiredMode, offscreenMode, fixtureTrace;
+static atomic_uint_fast64_t tracedAcquireCalls, tracedStockSubmissions;
+static atomic_uint_fast64_t tracedStockCallbacks, tracedStockPositive;
+
+void fxfg_observe_acquire_call(void) {
+    if (atomic_load_explicit(&fixtureTrace, memory_order_relaxed) &&
+        (atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1))
+        atomic_fetch_add_explicit(&tracedAcquireCalls, 1, memory_order_relaxed);
+}
 static atomic_uint_fast64_t gameMidpoints, fixtureMidpoints;
 
 uint64_t fxfg_offscreen_epoch(void) {
@@ -53,6 +61,8 @@ void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired) {
     uint64_t epoch = atomic_load_explicit(&requestEpoch, memory_order_relaxed);
     BOOL diagnostic = atomic_load_explicit(&acquiredMode, memory_order_relaxed);
     if (!(epoch & 1) && !diagnostic) return;
+    const BOOL traceStock = !acquired && (epoch & 1) && atomic_load_explicit(&fixtureTrace, memory_order_relaxed);
+    if (traceStock) atomic_fetch_add_explicit(&tracedStockSubmissions, 1, memory_order_relaxed);
     if (epoch & 1) atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
     [drawable addPresentedHandler:^(id<MTLDrawable> presented) {
         BOOL shown = presented.presentedTime > 0;
@@ -61,7 +71,12 @@ void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired) {
             if (shown)
                 atomic_fetch_add_explicit(acquired ? &acquiredShown : &stockShown, 1, memory_order_relaxed);
         }
-        if (shown && (epoch & 1) && atomic_load_explicit(&requestEpoch, memory_order_relaxed) == epoch)
+        const BOOL inEpoch = (epoch & 1) && atomic_load_explicit(&requestEpoch, memory_order_relaxed) == epoch;
+        if (traceStock && inEpoch) {
+            atomic_fetch_add_explicit(&tracedStockCallbacks, 1, memory_order_relaxed);
+            if (shown) atomic_fetch_add_explicit(&tracedStockPositive, 1, memory_order_relaxed);
+        }
+        if (shown && inEpoch)
             atomic_fetch_add_explicit(&realPresented, 1, memory_order_relaxed);
     }];
 }
@@ -99,6 +114,9 @@ void fxfg_control_start(void) {
         atomic_store_explicit(&acquiredMode, mode && strcmp(mode, "1") == 0, memory_order_relaxed);
         const char *offscreen = getenv("PROTON_FX_FXFG_OFFSCREEN_REAL");
         atomic_store_explicit(&offscreenMode, offscreen && strcmp(offscreen, "1") == 0, memory_order_relaxed);
+        const char *trace = getenv("PROTON_FX_FXFG_FIXTURE_TRACE");
+        const BOOL traceEnabled = trace && strcmp(trace, "1") == 0;
+        atomic_store_explicit(&fixtureTrace, traceEnabled, memory_order_relaxed);
         static dispatch_source_t timer;
         timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
                                        dispatch_queue_create("Proton-FX.FXFG.control", DISPATCH_QUEUE_SERIAL));
@@ -169,6 +187,19 @@ void fxfg_control_start(void) {
                     @"fixture_generated_presented_fps": elapsed > 0 ? @(recentFixture / elapsed) : NSNull.null,
                     @"temporal_scale_calls_in_sample": @(recentTemporal)
                 };
+                if (traceEnabled) {
+                    NSMutableDictionary *tracedStatus = [status mutableCopy];
+                    tracedStatus[@"fixture_trace"] = @{
+                        @"control_epoch": @(atomic_load_explicit(&requestEpoch, memory_order_relaxed)),
+                        @"offscreen_epoch": @(fxfg_offscreen_epoch()),
+                        @"offscreen_mode_enabled": @(atomic_load_explicit(&offscreenMode, memory_order_relaxed)),
+                        @"armed_acquires_total": @(atomic_load_explicit(&tracedAcquireCalls, memory_order_relaxed)),
+                        @"armed_stock_submissions_total": @(atomic_load_explicit(&tracedStockSubmissions, memory_order_relaxed)),
+                        @"armed_stock_callbacks_total": @(atomic_load_explicit(&tracedStockCallbacks, memory_order_relaxed)),
+                        @"armed_stock_positive_total": @(atomic_load_explicit(&tracedStockPositive, memory_order_relaxed))
+                    };
+                    status = tracedStatus;
+                }
                 NSData *json = [NSJSONSerialization dataWithJSONObject:status options:NSJSONWritingSortedKeys error:nil];
                 [json writeToFile:statusPath options:NSDataWritingAtomic error:nil];
             }
