@@ -1,6 +1,7 @@
 #import "FXFGPresenter.h"
+#ifdef FXFG_HOST
 #import "FXFGControl.h"
-extern void fxfg_image_record_fallback(FXFGImageFallback reason) __attribute__((weak_import));
+#endif
 #import <QuartzCore/QuartzCore.h>
 #include <math.h>
 #include <stdatomic.h>
@@ -15,8 +16,10 @@ typedef enum {
 } FXFGMidpointStage;
 
 static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
-    if (stage != FXFGMidpointSubmitted && getenv("PROTON_FX_FXFG_IMAGE") && fxfg_image_record_fallback)
+#ifdef FXFG_HOST
+    if (stage != FXFGMidpointSubmitted && getenv("PROTON_FX_FXFG_IMAGE"))
         fxfg_image_record_fallback(FXFGImageDeadlineMissed);
+#endif
     static dispatch_once_t once;
     static BOOL enabled;
     static atomic_uint seen;
