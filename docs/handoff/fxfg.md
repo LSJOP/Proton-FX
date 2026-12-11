@@ -262,3 +262,32 @@ missing actual-presentation counts. Window occupancy and FPS valid seconds
 remain separate from game runtime. This is tested with portable fixtures only:
 the authenticated lifecycle-to-layer producer and host/launcher connection are
 not yet live, so no installation or game acceptance is claimed.
+
+#### Window identity proof-of-concept (no deployment)
+
+The launcher Thin JE release `proton-je-11.0-20261014-3` pins the
+[Wine window implementation at `d360cd46`](https://github.com/jegglest/wine/blob/d360cd46d58bf6d2601dba414e0f84ad3ec0bd98/dlls/winex11.drv/window.c).
+Wine installs the actual X11 whole-window ID as `__wine_x11_whole_window` on
+the Wine HWND, removes it on X window teardown, and publishes Linux `getpid()`
+as X11 `_NET_WM_PID`. The latter is not the Windows window-owner PID.
+FX's WMTR call 72 receives the HWND and returns the new layer; stock focus only
+toggles visibility for all game layers and is not an ownership signal.
+
+The prototype `scripts/fxfg_window_identity.c` uses only the read-only
+`EnumWindows`, `GetPropW` and `GetWindowThreadProcessId` window metadata APIs
+and performs no process discovery by memory inspection, no hooks and no
+injection. It returns a match only for one live top-level window with the exact
+given XID, and rechecks the property and PID before returning. The portable
+join `scripts/fxfg_window_binding.py` requires the authenticated Gaming Mode
+AppID and XID, the process's Linux PID/start, an independently verified same
+Wine server witness, and one exact current WMTR HWND/layer in the chosen worker.
+It rejects multiple attached layers even if one is hidden, and completes the
+join only inside two consistent Guest observations bracketing the host layer
+snapshot.
+
+Cross-compiled the helper through the existing local LLVM-mingw toolchain with
+strict warnings. It has **not** been deployed or run. Still needed: establish a
+valid official baseline first, confirm the installed window implementation and
+a suitable EAC-safe same-server observer route, and wire actual lifecycle
+witness collection to the qualified reducer. None of the synthetic tests are
+game ownership or game FPS evidence.
