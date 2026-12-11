@@ -324,3 +324,33 @@ path even when the HUD is hidden.
 The custom-disabled comparison still needs the same normal launch path with
 a reversible per-process WMTR selection, not a repeated direct Steam URI.
 The session reducer must remain inactive for an unbound stream.
+
+#### Same-route custom-OFF admission checkpoint (2026-12-11)
+
+The accepted stock baseline was not repeated. The private onsite comparator
+reused the v1.6.1 Stable scoped armed DX11 plan and verified the exact
+publisher-signed FX bundle, existing image/active profile and mutation
+generation, unmodified stock WMTR vendor, and the ad-hoc-signed ARM64
+candidate from the existing CI at 8775841. Its only process launch changes
+were the explicit candidate WMTR operand plus private OFF control and
+pinned original vendor environment.
+
+A bounded clean boot of that candidate mapped the exact custom WMTR in the
+authorized signed disk holder, opened the expected owned forward and showed
+DXMT in the current boot log. Original vendor mapping and current PID's
+ABI/OFF status were not observed before the early gate expired, so the game
+was not dispatched and no custom game baseline can be accepted. The
+existing WMTR source initializes the vendor table and control in context
+creation; early admission is therefore potentially circular and does not
+prove any problem with game startup itself. The idle test VM was restored to
+powered-off stock state via its official normal SteamOS shutdown, with no
+worker/forward/image holder remaining.
+
+The next comparator splits static-OFF dispatch from mandatory live
+vendor/ABI/OFF acceptance. Strict loopback image-scoped SSH, signed worker,
+candidate mapping, exact boot DXMT, and an explicit private zero request
+remain mandatory before Steam. Both real vendor mapping and fresh owned
+worker status remain mandatory after initialization, before any declaration
+of success or game-qualified admission. Never enable FG on the basis of
+this transport/bootstrap evidence. The native game-bound record pipeline
+still requires authenticated live GameStream and same-session normal exit.
