@@ -63,6 +63,24 @@ then. The signed DEV worker shut down, the image was released, and the stock
 WMTR digest was unchanged. Private receipts are under
 `.local/evidence/fxfg-window-wire`.
 
+### DEV paired transport confirmed; exact real window still pending
+
+Using the verified offline DEV image and existing non-game prefix, the
+official Steam Runtime entry ran the exact Wine companion from an approved
+canonical fixture path. Explicit FD inheritance for only the isolated
+fixture produced the authenticated synthetic create and release packets
+and a normal child exit. The old harness still checked an absent stdout
+banner; do not call the overall fixture passed or repeat solely for a
+banner. No real DX11 window association, MetalFX, or game run is claimed.
+The runtime-only workaround is not a production design requirement.
+
+Next verify a real DX11 swapchain attach and release against the exact
+native layer. Keep verified runtime facts and false starts separate. The
+pre-bridge stall research uses matched camera/scene, existing caches and
+first-missing-stage evidence. Vulkan first-effect behavior is not proof
+for DXMT waits or seconds-long stalls. Code, compile and controlled
+fixtures are never substitutes for five minutes of real-game acceptance.
+
 ## Beta.8 early launcher integration contract (no accepted package)
 
 Runtime version `0.1.0-beta.1` is independent of the launcher and Proton-FX
