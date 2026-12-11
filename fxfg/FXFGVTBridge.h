@@ -15,7 +15,7 @@ API_AVAILABLE(macos(26.0))
 @property(nonatomic, readonly) double deadline;
 @end
 
-typedef void (^FXFGVTReady)(FXFGVTField * _Nullable field);
+typedef void (^FXFGVTReady)(FXFGVTField * _Nullable field) API_AVAILABLE(macos(26.0));
 
 // Bounded single-flight bridge. Call from the ordered color producer owner;
 // it never commits the producer or waits. It is deliberately not wired into

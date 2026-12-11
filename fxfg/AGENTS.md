@@ -5,7 +5,7 @@
 3. Implement only the missing bridge or capability. Pin source, preserve notices, and document why preceding choices do not fit.
 
 Keep scene-input MetalFX, image-pair estimation, and direct Metal warp experiments distinct.
-An approximate-input fixture only may test approximations explicitly labeled as such.
+The explicitly authorized, default-off image experiment may use constant depth and approximate camera parameters, labeled as image approximations.
 Never mark approximations as engine inputs or enable them in the game path by implication.
 Preserve stock presentation on missing or late evidence. Do not use screen capture,
 independent windows, or modify game/EAC. Build/test the affected component through existing CI.

@@ -20,7 +20,7 @@ void fxfg_observe_acquire_call(void) {
         (atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1))
         atomic_fetch_add_explicit(&tracedAcquireCalls, 1, memory_order_relaxed);
 }
-static atomic_uint_fast64_t gameMidpoints, fixtureMidpoints;
+static atomic_uint_fast64_t gameMidpoints, fixtureMidpoints, imageMidpoints;
 
 BOOL fxfg_experiment_requested(void) {
     return (atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1) != 0;
@@ -38,7 +38,8 @@ void fxfg_offscreen_record_request(uint64_t epoch) {
 
 void fxfg_offscreen_record_feedback(uint64_t epoch, BOOL midpoint, BOOL fixture, CFTimeInterval time) {
     if (!isfinite(time) || time <= 0 || !epoch || epoch != fxfg_offscreen_epoch()) return;
-    atomic_uint_fast64_t *target = midpoint ? (fixture ? &fixtureMidpoints : &gameMidpoints) : &realPresented;
+    const char *image=getenv("PROTON_FX_FXFG_IMAGE");
+    atomic_uint_fast64_t *target = midpoint ? (fixture ? &fixtureMidpoints : image && !strcmp(image,"1") ? &imageMidpoints : &gameMidpoints) : &realPresented;
     atomic_fetch_add_explicit(target, 1, memory_order_relaxed);
 }
 
@@ -185,6 +186,7 @@ void fxfg_control_start(void) {
                     @"acquired_real_positive": @(atomic_load_explicit(&acquiredShown, memory_order_relaxed)),
                     @"stock_real_callbacks": @(atomic_load_explicit(&stockCallbacks, memory_order_relaxed)),
                     @"stock_real_positive": @(atomic_load_explicit(&stockShown, memory_order_relaxed)),
+                    @"image_generated_presentations": @(atomic_load_explicit(&imageMidpoints,memory_order_relaxed)),
                     @"generated_presentations": @(generated),
                     @"generated_presented_fps": elapsed > 0 ? @(recentGame / elapsed) : NSNull.null,
                     @"fixture_generated_presentations": @(fixture),

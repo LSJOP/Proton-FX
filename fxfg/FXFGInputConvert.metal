@@ -83,3 +83,27 @@ kernel void fxfg_register_vt_grid(
     const float2 vector=grid.read(uint2(chosen)).xy*scale;
     result.write(half4(half2(vector),0.0h,1.0h),p);
 }
+
+// Sparse aggregate only. Pixels remain GPU resident.
+kernel void fxfg_image_compare(texture2d<float,access::read> a [[texture(0)]],
+ texture2d<float,access::read> b [[texture(1)]], device atomic_uint *changed [[buffer(0)]], uint2 p [[thread_position_in_grid]]) {
+ if(any(p>=uint2(64))) return;
+ uint2 at=min(uint2((float2(p)+.5)/64*float2(a.get_width(),a.get_height())),uint2(a.get_width()-1,a.get_height()-1));
+ float3 delta=abs(a.read(at).rgb-b.read(at).rgb);
+ if (!all(isfinite(delta)) || max(delta.r,max(delta.g,delta.b))>.25)
+    atomic_fetch_add_explicit(changed,1,memory_order_relaxed);
+}
+vertex float4 fxfg_image_vs(uint i [[vertex_id]]) {
+ return float4(i==1 ? 3 : -1,i==2 ? 3 : -1,0,1);
+}
+fragment half4 fxfg_image_protect(float4 position [[position]],
+ texture2d<half,access::read> a [[texture(0)]], texture2d<half,access::read> b [[texture(1)]],
+ texture2d<half,access::read> generated [[texture(2)]]) {
+ uint2 p=uint2(position.xy); half change=0;
+ for(int y=-2;y<=2;++y) for(int x=-2;x<=2;++x) {
+   uint2 at=uint2(clamp(int2(p)+int2(x,y),int2(0),int2(b.get_width()-1,b.get_height()-1)));
+   half3 d=abs(a.read(at).rgb-b.read(at).rgb); change=max(change,max(d.r,max(d.g,d.b)));
+ }
+ half4 g=generated.read(p);
+ return change<.025h || !all(isfinite(g)) ? b.read(p) : g;
+}

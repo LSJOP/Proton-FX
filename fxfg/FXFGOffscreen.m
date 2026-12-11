@@ -1,5 +1,6 @@
 #import "FXFGOffscreen.h"
 #import "FXFGNativeFixture.h"
+#import "FXFGImageInput.h"
 #import <QuartzCore/QuartzCore.h>
 #import "FXFGControl.h"
 #import "FXFGPresenter.h"
@@ -74,6 +75,8 @@ static void fixtureDecisionTrace(BOOL hasScene, BOOL hasPrevious, BOOL sameQueue
 @property(nonatomic, strong) id<MTLLibrary> inputLibrary;
 @property(nonatomic, strong) FXFGNativeFixture *fixture;
 @property(nonatomic) BOOL fixtureUnavailable;
+@property(nonatomic,strong) FXFGImageInput *image API_AVAILABLE(macos(26.0));
+@property(nonatomic) double imageClock;
 @property(nonatomic) NSUInteger inputDepthWidth, inputDepthHeight;
 @property(nonatomic) BOOL failed;
 @property(nonatomic) uint64_t generation, epoch;
@@ -266,6 +269,37 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         return YES;
     }
     id<MTLTexture> real = target.texture;
+    const char *imageMode=getenv("PROTON_FX_FXFG_IMAGE");
+    if (@available(macOS 26.0,*)) if (imageMode && !strcmp(imageMode,"1") && !scene &&
+        target.loan.hasPrevious && real.width==1920 && real.height==1080) {
+        if (!state.image) state.image=[[FXFGImageInput alloc] initWithQueue:buffer.commandQueue color:real];
+        const double dt=1.0/60.0, now=CACurrentMediaTime();
+        if (!state.imageClock || state.imageClock<now) state.imageClock=now+3*dt;
+        else state.imageClock+=dt;
+        const double realAt=state.imageClock, midpoint=realAt-dt/2;
+        const uint64_t epoch=state.epoch, frame=target.loan.serial;
+        BOOL staged=[state.image encodeOn:buffer previous:state.textures[1-target.loan.slot] current:real
+            pair:(FXFGOffscreenColors){stamp(target,true),stamp(target,false)} deadline:midpoint
+            completion:^(id<MTLCommandBuffer> cb,id<MTLTexture> generated) {
+                if (epoch!=fxfg_offscreen_epoch()) generated=nil;
+                fxfg_offscreen_record_request(epoch);
+                BOOL accepted=[state.presenter offerReal:real generated:generated after:cb frameInterval:dt
+                    latestGeneratedAt:generated ? midpoint : 0 generatedTargetAt:generated ? midpoint : 0 realTargetAt:realAt
+                    feedback:^(BOOL mid,double time) {
+                        if(time>0 && isfinite(time)) {
+                            fxfg_offscreen_record_feedback(epoch,mid,NO,time);
+                            fprintf(stderr,"FXFG_IMAGE_RECEIPT %llu,%s,%.9f\n",(unsigned long long)frame,mid ? "generated" : "real",time);
+                        }
+                    } completion:^(BOOL rendered) {
+                        state.failed=!rendered; state.lastQueue=rendered ? buffer.commandQueue : nil;
+                        [target returnSlot:rendered];
+                    }];
+                if (!accepted) [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
+                    (void)done; state.failed=YES; [target returnSlot:NO];
+                }];
+            }];
+        if (staged) return YES;
+    }
     const char *mode = getenv("PROTON_FX_FXFG_FIXTURE_RATE");
     const unsigned rate = !mode ? 0 : !strcmp(mode,"30") ? 30 : !strcmp(mode,"60") ? 60 : 0;
     fixtureTrace(FXFGTraceOffscreenSubmit, "offscreen_submit", real.width, real.height,
