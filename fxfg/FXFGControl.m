@@ -130,6 +130,7 @@ void fxfg_control_start(void) {
         __block uint64_t lastSource = 0, lastReal = 0, lastTemporal = 0;
         __block uint64_t recentSource = 0, recentReal = 0, recentTemporal = 0;
         __block uint64_t lastGame = 0, lastFixture = 0, recentGame = 0, recentFixture = 0;
+        __block uint64_t lastImage = 0, recentImage = 0;
         __block double elapsed = 0;
         dispatch_source_set_event_handler(timer, ^{
             @autoreleasepool {
@@ -144,21 +145,23 @@ void fxfg_control_start(void) {
                 uint64_t temporal = atomic_load_explicit(&temporalCalls, memory_order_relaxed);
                 uint64_t generated = atomic_load_explicit(&gameMidpoints, memory_order_relaxed);
                 uint64_t fixture = atomic_load_explicit(&fixtureMidpoints, memory_order_relaxed);
+                uint64_t image = atomic_load_explicit(&imageMidpoints, memory_order_relaxed);
                 if (!want || !wasEnabled) {
                     start = now;
                     lastSource = source;
                     lastReal = real;
                     lastTemporal = temporal;
                     elapsed = 0;
-                    lastGame = generated; lastFixture = fixture;
-                    recentGame = recentFixture = recentSource = recentReal = recentTemporal = 0;
+                    lastGame = generated; lastFixture = fixture; lastImage = image;
+                    recentImage = recentGame = recentFixture = recentSource = recentReal = recentTemporal = 0;
                 } else if (now - start >= 1) {
                     elapsed = now - start;
                     recentSource = source - lastSource;
                     recentReal = real - lastReal;
                     recentTemporal = temporal - lastTemporal;
+                    recentImage = image - lastImage;
                     recentGame = generated - lastGame; recentFixture = fixture - lastFixture;
-                    lastGame = generated; lastFixture = fixture;
+                    lastGame = generated; lastFixture = fixture; lastImage = image;
                     start = now;
                     lastSource = source;
                     lastReal = real;
@@ -169,6 +172,7 @@ void fxfg_control_start(void) {
                 if (want) {
                     if (!supported) state = @"unsupported";
                     else if (recentFixture) state = @"controlled_fixture";
+                    else if (recentImage) state = @"image_approximation_generation";
                     else if (recentGame) state = @"verified_scene_generation";
                     else if (!recentSource) state = @"waiting_for_present";
                     else if (!recentTemporal) state = @"missing_temporal_inputs";
@@ -176,17 +180,18 @@ void fxfg_control_start(void) {
                 }
                 NSDictionary *status = @{
                     @"schema": @1, @"worker_pid": @(getpid()), @"updated_at": @([NSDate date].timeIntervalSince1970),
-                    @"requested": @(want), @"supported": @(supported), @"active": @(want && wasEnabled && recentGame > 0), @"state": state, @"fx_version": @"1.10.1",
+                    @"requested": @(want), @"supported": @(supported), @"active": @(want && wasEnabled && (recentGame + recentImage) > 0), @"state": state, @"fx_version": @"1.10.1",
                     @"wmtr_present_requests_per_second": elapsed > 0 ? @(recentSource / elapsed) : NSNull.null,
                     @"real_presented_fps": elapsed > 0 ? @(recentReal / elapsed) : NSNull.null,
-                    @"final_presented_fps": elapsed > 0 ? @((recentReal + recentGame + recentFixture) / elapsed) : NSNull.null,
+                    @"final_presented_fps": elapsed > 0 ? @((recentReal + recentGame + recentFixture + recentImage) / elapsed) : NSNull.null,
                     @"acquired_real_submissions": @(atomic_load_explicit(&adopted, memory_order_relaxed)),
                     @"acquired_real_fallbacks": @(atomic_load_explicit(&declined, memory_order_relaxed)),
                     @"acquired_real_callbacks": @(atomic_load_explicit(&acquiredCallbacks, memory_order_relaxed)),
                     @"acquired_real_positive": @(atomic_load_explicit(&acquiredShown, memory_order_relaxed)),
                     @"stock_real_callbacks": @(atomic_load_explicit(&stockCallbacks, memory_order_relaxed)),
                     @"stock_real_positive": @(atomic_load_explicit(&stockShown, memory_order_relaxed)),
-                    @"image_generated_presentations": @(atomic_load_explicit(&imageMidpoints,memory_order_relaxed)),
+                    @"image_generated_presentations": @(image),
+                    @"image_generated_presented_fps": elapsed > 0 ? @(recentImage / elapsed) : NSNull.null,
                     @"generated_presentations": @(generated),
                     @"generated_presented_fps": elapsed > 0 ? @(recentGame / elapsed) : NSNull.null,
                     @"fixture_generated_presentations": @(fixture),

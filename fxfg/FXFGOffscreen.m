@@ -281,6 +281,12 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         BOOL staged=[state.image encodeOn:buffer previous:state.textures[1-target.loan.slot] current:real
             pair:(FXFGOffscreenColors){stamp(target,true),stamp(target,false)} deadline:midpoint
             completion:^(id<MTLCommandBuffer> cb,id<MTLTexture> generated) {
+                if (buffer.status!=MTLCommandBufferStatusCompleted) {
+                    [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
+                        (void)done; state.failed=YES; [target returnSlot:NO];
+                    }];
+                    return;
+                }
                 if (epoch!=fxfg_offscreen_epoch()) generated=nil;
                 fxfg_offscreen_record_request(epoch);
                 BOOL accepted=[state.presenter offerReal:real generated:generated after:cb frameInterval:dt
