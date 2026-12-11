@@ -43,7 +43,7 @@ void fxfg_scene_trace_start(FXFGSceneTrace *trace) {
 
 BOOL fxfg_scene_trace_active(FXFGSceneTrace *trace) {
     if (trace->armed) {
-        if (!fxfg_offscreen_epoch()) return NO;
+        if (!fxfg_experiment_requested()) return NO;
         if (!trace->attempted) claimTrace(trace);
     }
     return trace->remaining != 0;
@@ -137,6 +137,22 @@ void fxfg_scene_observe(FXFGSceneTrace *trace, uint16_t call, const void *payloa
     if (!fxfg_scene_trace_active(trace)) return;
     if (call == 36 || call == 37 || call == 38) {
         recordBindings(trace, call, payload, size);
+        return;
+    }
+    if (call == 58 && size >= sizeof(struct unixcall_mtlcommandbuffer_temporal_scale)) {
+        const struct unixcall_mtlcommandbuffer_temporal_scale *params = payload;
+        const struct WMTFXTemporalScalerProps *props = params->props.ptr;
+        if (!inPayload(payload, size, props, sizeof(*props))) return;
+        id<MTLCommandBuffer> cb = (__bridge id)(void *)params->cmdbuf;
+        --trace->remaining;
+        fprintf(stderr, "fxfg-scene temporal ctx=%llu cb=%llu queue=%llu scaler=%llu "
+                "color=%llu depth=%llu motion=%llu output=%llu width=%u height=%u "
+                "depth_reversed=%d reset=%d motion_scale_x=%g motion_scale_y=%g jitter_x=%g jitter_y=%g\n",
+                trace->context, identity(cb), identity(cb.commandQueue), identity((__bridge id)(void *)params->scaler),
+                allocationID((__bridge id)(void *)params->color), allocationID((__bridge id)(void *)params->depth),
+                allocationID((__bridge id)(void *)params->motion), allocationID((__bridge id)(void *)params->output),
+                props->input_content_width, props->input_content_height, props->depth_reversed, props->reset,
+                props->motion_vector_scale_x, props->motion_vector_scale_y, props->jitter_offset_x, props->jitter_offset_y);
         return;
     }
     if (call == 12 && size >= sizeof(struct unixcall_generic_obj_noret)) {

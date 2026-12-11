@@ -59,7 +59,7 @@
 +#ifdef FXFG_HOST
 +  if (st == STATUS_SUCCESS && call == 58) fxfg_observe_temporal_scale();
 +  if (st == STATUS_SUCCESS && (call == 12 || (call >= 30 && call <= 33) || (call >= 36 && call <= 38) ||
-+      call == 47 || call == 48 || call == 129) && fxfg_scene_trace_active(&h->fxfg_trace))
++      call == 47 || call == 48 || call == 58 || call == 129) && fxfg_scene_trace_active(&h->fxfg_trace))
 +    fxfg_scene_observe(&h->fxfg_trace, call, params, r->payload_size);
 +#endif
 @@ -1477,0 +1530,5 @@

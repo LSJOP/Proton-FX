@@ -308,7 +308,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         ? scene.interval.currentPresentation-scene.interval.previousPresentation : duration;
     fxfg_offscreen_record_request(epoch);
     BOOL accepted = [state.presenter offerReal:real generated:generated after:buffer
-        frameInterval:interval latestGeneratedAt:generated ? decision.generatedAt : 0 fixtureRealAt:fixtureRealAt
+        frameInterval:interval latestGeneratedAt:generated ? decision.generatedAt : 0 realTargetAt:fixture ? fixtureRealAt : generated ? decision.realAt : 0
         feedback:^(BOOL midpoint, CFTimeInterval time) {
             fxfg_offscreen_record_feedback(epoch, midpoint, fixture, time);
             if (fixture) fprintf(stderr, "FXFG_RECEIPT fixture-%d-%u-%llu,%llu,%s,%.9f\n",

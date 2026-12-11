@@ -22,6 +22,10 @@ void fxfg_observe_acquire_call(void) {
 }
 static atomic_uint_fast64_t gameMidpoints, fixtureMidpoints;
 
+BOOL fxfg_experiment_requested(void) {
+    return (atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1) != 0;
+}
+
 uint64_t fxfg_offscreen_epoch(void) {
     const uint64_t epoch = atomic_load_explicit(&requestEpoch, memory_order_relaxed);
     return atomic_load_explicit(&offscreenMode, memory_order_relaxed) && (epoch & 1) ? epoch : 0;

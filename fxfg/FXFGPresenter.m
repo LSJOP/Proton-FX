@@ -101,12 +101,12 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
  latestGeneratedAt:(CFTimeInterval)deadline
          feedback:(void (^)(BOOL, CFTimeInterval))feedback completion:(void (^)(BOOL))completion {
     return [self offerReal:real generated:generated after:producer frameInterval:interval
-        latestGeneratedAt:deadline fixtureRealAt:0 feedback:feedback completion:completion];
+        latestGeneratedAt:deadline realTargetAt:0 feedback:feedback completion:completion];
 }
 
 - (BOOL)offerReal:(id<MTLTexture>)real generated:(id<MTLTexture>)generated
             after:(id<MTLCommandBuffer>)producer frameInterval:(CFTimeInterval)interval
- latestGeneratedAt:(CFTimeInterval)deadline fixtureRealAt:(CFTimeInterval)realAt
+ latestGeneratedAt:(CFTimeInterval)deadline realTargetAt:(CFTimeInterval)realAt
          feedback:(void (^)(BOOL, CFTimeInterval))feedback completion:(void (^)(BOOL))completion {
     CAMetalLayer *layer = _layer;
     if (!layer || !real || producer.device != _queue.device || !isfinite(interval) ||
@@ -123,7 +123,7 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
         dispatch_async(self->_presentThread, ^{
             @autoreleasepool {
                 BOOL submitted = ready && [self presentReal:real onLayer:layer generated:generated
-                                                  interval:interval deadline:deadline fixtureRealAt:realAt feedback:feedback];
+                                                  interval:interval deadline:deadline realTargetAt:realAt feedback:feedback];
                 NSArray<dispatch_block_t> *callbacks;
                 @synchronized(self) {
                     self->_busy = NO;
@@ -139,7 +139,7 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
 }
 
 - (BOOL)presentReal:(id<MTLTexture>)real onLayer:(CAMetalLayer *)layer generated:(id<MTLTexture>)generated
-           interval:(CFTimeInterval)interval deadline:(CFTimeInterval)deadline fixtureRealAt:(CFTimeInterval)realAt
+           interval:(CFTimeInterval)interval deadline:(CFTimeInterval)deadline realTargetAt:(CFTimeInterval)realAt
            feedback:(void (^)(BOOL, CFTimeInterval))feedback {
     if (layer.hidden || !layer.allowsNextDrawableTimeout || layer.framebufferOnly ||
         layer.presentsWithTransaction || layer.maximumDrawableCount != 3 ||
