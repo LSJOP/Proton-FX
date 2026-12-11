@@ -250,6 +250,21 @@ void fxfg_control_start(void) {
                     };
                     status = tracedStatus;
                 }
+                // Legacy counters aggregate all host layers. Preserve them for diagnostics,
+                // but never expose them as qualified game FPS to a launcher.
+                NSMutableDictionary *qualified=[status mutableCopy];
+                NSMutableDictionary *aggregate=[NSMutableDictionary dictionary];
+                for (NSString *key in @[@"real_presented_fps",@"final_presented_fps",
+                        @"image_generated_presented_fps",@"generated_presented_fps",@"fixture_generated_presented_fps"]) {
+                    aggregate[key]=status[key] ?: NSNull.null;
+                    qualified[key]=NSNull.null;
+                }
+                qualified[@"host_aggregate_fps"]=aggregate;
+                qualified[@"fps_scope"]=@"unbound";
+                qualified[@"game_stream_id"]=NSNull.null;
+                qualified[@"original_render_fps"]=NSNull.null;
+                qualified[@"game_fps_valid"]=@NO;
+                status=qualified;
                 NSData *json = [NSJSONSerialization dataWithJSONObject:status options:NSJSONWritingSortedKeys error:nil];
                 [json writeToFile:statusPath options:NSDataWritingAtomic error:nil];
             }
