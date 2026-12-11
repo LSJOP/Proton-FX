@@ -36,22 +36,78 @@ Runtime version `0.1.0-beta.1` is independent of the launcher and Proton-FX
 core. Reserve the component-only tag `fxfg-v0.1.0-beta.1`; do not create a tag
 or public release for this handoff. The package root contains
 `libwmtr_host.dylib` and `FXFGInputs.metallib`, plus required runtime-owned
-resources and license notices. Inventory every delivered regular file with
-`path`, `sha256` and `bytes`. Reject traversal, link entries and unexpected
-files. Do not package the installed FX vendor library.
+resources and license notices. Preserve the input build's
+`FG-Metal-LICENSE.txt` and `FG-Metal-SOURCE.md`, and include all applicable
+notices and locked-source/build correspondence identified in the repository
+[third-party review](../../THIRD_PARTY_NOTICES.md) before authorizing distribution.
+Inventory every delivered regular file with `path`, `sha256` and `bytes`. Reject
+traversal, link entries and unexpected files. Do not package the installed FX
+vendor library; the executor loads that independently from the verified
+installed FX App.
 
-Reuse the launcher schema-1 Beta component feed draft at
-[launcher b5ae5e2](https://github.com/LSJOP/helldivers2-fx-launcher/blob/b5ae5e2/docs/handoff/beta-metalfx-ui.md#independent-component-architecture-checkpoint).
-Its revision, expiry, channel, revocations and exact selected manifest are
-covered by a detached Ed25519 signature over the original UTF-8 JSON bytes
-(the detached response is base64). Pin the raw public key and feed identity
-outside the feed; verify the inventory, archive size and digest before
-activation. Do not accept divergent bytes for an already-accepted revision.
-Before production, agree exact expiry encoding, the signed archive asset
-fields and the worker/session evidence fields with the launcher owner.
-No verified production FXFG signing identity or feed URL is available;
-the Proton-FX core SSH release signer and fixture keys must not be used in
-their place. Keep production loading disabled.
+### Feed wire profile and trust
+
+Use the [launcher schema-1 draft at b5ae5e2](https://github.com/LSJOP/helldivers2-fx-launcher/blob/b5ae5e2/native-app/Services/FXGamePerformance.swift)
+as the compatibility baseline. The following wire profile is the component
+owner's input for launcher integration. The launcher transaction draft on the same branch is still uncommitted. Its
+current typed fields inform the proposed additions below; confirm an identical
+fixture from committed launcher code before enabling production.
+
+| Object | Wire contract |
+|---|---|
+| Feed | `schema: 1`, `channel: "beta"`, integer `revision`, numeric `expires` in seconds since 2001-01-01T00:00:00Z (launcher default Swift `JSONDecoder` Date), `revoked` as an array of exact component version strings, and `component` as the selected manifest or `null`. Require an explicit expiry and a nonnegative, monotonically increasing revision; same revision is idempotent only if it has the same SHA-256 of signed feed bytes. Do not reset the monotonic floor on rollback. |
+| Selected manifest | `schema: 1`, `version: "0.1.0-beta.1"` for the first component, `channel: "beta"`, full 40-hex `sourceCommit`, exact `fxVersion` / `fxBuild` / `officialWMTRSHA256`, integer `wmtrABI` / `controlSchema`, `minimumMacOS`, `architecture: "arm64"`, `protonMode`, `graphicsMode`, `acceptance` and `files`. Match the launcher's current `fxBuild` reader, exact `CFBundleVersion` (currently `1.10.1`); pin `SteamacGitCommit` and full upstream commit independently in the accepted compatibility evidence. Proposed required additive `fxGitCommit` records the exact installed `SteamacGitCommit` string (`62e3371f3a` for the observed FX App); require both plus the official WMTR SHA-256 at activation once the launcher implements this field. Do not substitute the 10-hex value for `fxBuild` against the current consumer. Use the accepted Proton/graphics identifiers as consumed by the launcher. |
+| Signed acceptance | Require all current launcher flags: `realGame`, `p0Fixed`, `fiveMinutes`, `targetWindow`, `basicQuality`, `dynamicControl`, `safeFallback`, `officialRestore`, `launcherIndependent`. Proposed fields below must not substitute for acceptance evidence. |
+| Network payload locator, additive launcher draft | Signed manifest `payloadBaseURL` points to the immutable component version directory on an independently approved HTTPS endpoint. Fetch each exact `files[].path` from that base, with bounded `bytes` and matching `sha256`; reject missing locator for network installation, escapes, and redirects outside the allowed service/path policy. This is not an archive URL or a reference to core Latest. The same files can be transported together for the internal handoff using one immutable CI artifact ID and an independently recorded archive digest. |
+| Signature transport | Detached signature over the original UTF-8 feed bytes, with no JSON reserialization; the configured feed URL plus `.sig` returns base64 of the exact 64 signature bytes. Verify with an independently pinned 32-byte raw Ed25519 public key. Pin endpoint and key out of band (never bootstrap either from the feed). Persist verified bytes, signature, accepted revision and digest for later selection verification. |
+
+Use a separately reviewed FXFG-only Ed25519 key, with a fingerprint
+`SHA256(raw 32-byte public key)` in the approval/receipt. It is not the core
+`proton-fx-release` SSH signer, nor an Apple code-signing identity, nor a
+fixture key. No verified FXFG production key or feed is configured yet.
+The launcher's production fields remain disabled; exercise only non-shipping
+fixtures until counterpart verification and protected custody are in place.
+
+#### Isolated custody and publication plan (not provisioned)
+
+1. Reserve a component-only protected signing environment in the owner
+   account, separate from the existing `compatible-stable` environment and
+   secret. Scope the signer to one reviewed FXFG signing job/ref only:
+   no PR/unreviewed source execution or consumption of arbitrary scripts,
+   no logs or artifacts containing private bytes, read-only repository
+   permissions and no feed-write credentials in the signer. Before generating
+   a key, verify an owner-approved encrypted offline recovery destination and
+   a recovery/rotation procedure. Never place the key in either repository or
+   use generic repository secrets. An offline owner-held signer may replace
+   CI custody if protected secret storage is unavailable; it must produce
+   the identical raw Ed25519 signatures. Provisioning alone does not imply
+   publishing or pinning the root.
+2. Publish only the public key, its fingerprint, audited fixture and signed
+   receipt through the agreed handoff; the launcher verifies them and pins
+   the key/endpoint out-of-band. A signing job can operate with the exact
+   frozen runtime package and evidence without a running launcher project.
+   The launcher can integrate later from immutable handoff bytes without
+   access to the key or an online runtime process. No network installation
+   configuration is required to verify an internally delivered bundle.
+3. For future authorized public updates, propose a dedicated protected
+   Proton-FX `fxfg-feed` ref, with an exact pinned path such as
+   `https://raw.githubusercontent.com/LSJOP/Proton-FX/fxfg-feed/beta/manifest.json`.
+   Store payload files under a separate immutable version/commit path; never
+   overwrite them. Verify those bytes first, then publish manifest and
+   `.sig` together in one commit using a distinct constrained publisher.
+   Pin feed URL and validate resolved URLs; cache/CDN reads can straddle
+   revisions, so a mismatched pair fails closed and can be retried later
+   without changing the current component. The public-repository raw ref and
+   public asset URLs are themselves publication: do not create or push them
+   prior to authorization. No change to core Latest, Stable, main or
+   `dev/core` is needed. If raw immutable delivery does not support the
+   payload size, agree a separate approved immutable payload backend and
+   fixture before activating the feed.
+4. Withdrawal uses a newer signed revision and deny-list, never a revision
+   reset. If the key is compromised, disable or replace the launcher pin
+   through its signed update channel or equivalent authenticated owner
+   decision; do not authorize a new key from the compromised feed. A
+   component rollback cannot rewrite the pinned trust root.
 
 Current candidate scope, not a compatibility claim: arm64, signed FX 1.10.1
 (`SteamacGitCommit` prefix `62e3371f3a`, upstream commit
@@ -67,17 +123,38 @@ candidate flags are `PROTON_FX_FXFG_IMAGE=1`, `PROTON_FX_FXFG_OFFSCREEN_REAL=1`,
 `PROTON_FX_FXFG_INPUT_LIBRARY=<absolute-version-dir>/FXFGInputs.metallib` and
 `WMTR_DRAWABLES=3`; these are fixture inputs until the exact runtime passes.
 
-The [control contract](#hd2fxnative-control-contract-and-rollback) uses an
-atomic `enabled` file and fresh atomic schema-1 `status.json`. Before controlling
-or displaying it, match the FX worker's PID and lifetime, image and target
-generation. Worker-level status alone does not prove a game window. Reopening
-the launcher reacquires only that verified worker. OFF and failures fall back
-to originals inside the worker, without a resident launcher or forced restart.
-Keep immutable versions outside the signed App, with serialized lease and
-pointer changes and never overwrite a leased version. Keep current, previous
-and bundled candidates; choose only a non-revoked, compatible, verified
-candidate for rollback. Otherwise select stock and, where supported, safely
-request originals from a currently running revoked candidate.
+### Local control, worker matching and recovery
+
+The [existing control](#hd2fxnative-control-contract-and-rollback) accepts only
+an atomic `enabled` file containing `1\n` or `0\n` in an absolute owner-only
+0700 directory. Missing/invalid means off. The runtime atomically writes
+schema-1 `status.json`; use exact `worker_pid`, Unix `updated_at` no older than
+three seconds, `requested`, `supported`, `active`, `state`, verified vendor
+dispatch details and the current fallback indication. Distinguish requested
+from actually generating. A diagnostic last fallback is not a live state.
+
+A production reattachment record must bind component version/digest, worker
+PID plus start identity, FX app/build and selected image to the same private
+control directory; a live game target additionally needs the verified AppID,
+process/session and native layer generation from the runtime, invalidated
+on replacement, resize when applicable, exit or ambiguity. These are required
+semantics; exact additive target/status fields await the implementation and
+shared fixture. Worker-level status alone never proves the game window; do not
+use `host_aggregate_fps` for game FPS. A stock worker is never hot-replaced.
+OFF and failures drain FXFG and preserve stock presents without a resident
+launcher or forced restart.
+
+Serialize version activation/pointer changes with lifecycle leases. Keep
+immutable side-by-side versions outside the signed App, and keep current,
+previous and bundled candidates. Verify version and file tree against the
+exact signed selected manifest immediately before launch. An update can stage
+while a different version is leased but must not overwrite or delete anything
+leased, or hot-swap a live worker. On expiry, revocation, signature or
+compatibility failure, select only an eligible candidate backed by current
+trusted signed policy; otherwise use stock. Never treat a revoked current
+version as a rollback candidate. Where a currently running revoked worker can
+be matched exactly, request original frames safely without restarting FX.
+The launcher keeps its readiness independent of update transport failure.
 
 The final acceptance receipt is one immutable package plus its signature/key
 ID, digest, source commit, build and matching core acceptance evidence. This
