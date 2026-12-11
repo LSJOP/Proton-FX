@@ -238,3 +238,27 @@ The official stats source was checked: WMTR's frame export timestamps command-bu
 Private evidence: `.local/evidence/fxfg-p0-official/{route-mismatch.json,prelaunch-supervisor.log,worker.log,restoration.json}` and `.local/evidence/fxfg-p0-official-dxmt/{supervisor.log,worker.log,guest-failure.txt,restoration.json}`. Both workers exited and official signature, WMTR digest, saved settings, closed disk, disabled controls and removed temporary SSH helper checks passed. The installed app and saved HUD/driver settings were preserved.
 
 Still required: a usable official DXMT game baseline, then custom-off/enabled comparison; verified AppID/window/layer/lifecycle join; qualified four-rate samples and atomic exit summary; official monitor interface/actual display; five-minute quality and fallback acceptance. Beta integration remains blocked.
+
+### Game-metric reducer and official launch parity · 2026-12-11
+
+The failed official comparison's detached Steam URI is not the launcher's
+normal already-configured entry. The launcher restores the armed, identity-bound
+DX11 host profile with the installed official WMTR, waits for Steam and verifies
+the existing graphics/tool route before dispatching `steam -applaunch 553850`.
+The independent messages under `compatdata/0` do not identify the Helldivers
+prefix or prove a cause. Reuse the already-configured path without authorizing
+repair, deployment, a resource override or other Guest configuration changes.
+
+`scripts/fxfg_session.py` is the portable reducer for verified evidence windows.
+It requires explicit AppID, Guest boot/PID/start, focused XID, host worker, layer
+stream and layer generation evidence; continuity, focus and visibility are not
+inferred from Present traffic or texture dimensions. Its reducer feeds the
+existing baseline gate with independently sourced render GPU completion and
+positive actual presentation feedback after the identity check. Unknown or
+ambiguous values remain null. A matched genuine process exit may atomically
+publish schema 1 `last-game.json` in the existing private control directory.
+Min/max are over qualified windows, and raw FX/scanout estimates do not fill
+missing actual-presentation counts. Window occupancy and FPS valid seconds
+remain separate from game runtime. This is tested with portable fixtures only:
+the authenticated lifecycle-to-layer producer and host/launcher connection are
+not yet live, so no installation or game acceptance is claimed.
