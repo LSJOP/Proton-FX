@@ -7,6 +7,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable FXFGOffscreenScene *)encodeOn:(id<MTLCommandBuffer>)buffer
                                    color:(id<MTLTexture>)color
                                     pair:(FXFGOffscreenColors)pair
-                                    rate:(unsigned)rate;
+                                    rate:(unsigned)rate
+                            realTargetAt:(CFTimeInterval *)realTarget;
 @end
 NS_ASSUME_NONNULL_END

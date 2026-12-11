@@ -274,6 +274,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         fixtureTrace(FXFGTraceFixtureSize, "fixture_extent_mismatch", real.width, real.height,
             (unsigned)real.pixelFormat, NO, YES, NO, NO);
     BOOL fixture = NO;
+    CFTimeInterval fixtureRealAt = 0;
     if (@available(macOS 26.0,*)) fixture = rate && !scene && real.width == 1920 &&
         real.height == 1080 && state.epoch == fxfg_offscreen_epoch();
     if (fixture) {
@@ -286,7 +287,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
             (unsigned)real.pixelFormat, NO, YES, NO, NO);
         scene = [state.fixture encodeOn:buffer color:real
             pair:(FXFGOffscreenColors){.previousColor=stamp(target,true),.currentColor=stamp(target,false)}
-            rate:rate];
+            rate:rate realTargetAt:&fixtureRealAt];
     }
     if (scene.fixture && !fixture) scene = nil;
     FXFGOffscreenScene *retainedScene = scene;
@@ -307,7 +308,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         ? scene.interval.currentPresentation-scene.interval.previousPresentation : duration;
     fxfg_offscreen_record_request(epoch);
     BOOL accepted = [state.presenter offerReal:real generated:generated after:buffer
-        frameInterval:interval latestGeneratedAt:generated ? decision.generatedAt : 0
+        frameInterval:interval latestGeneratedAt:generated ? decision.generatedAt : 0 fixtureRealAt:fixtureRealAt
         feedback:^(BOOL midpoint, CFTimeInterval time) {
             fxfg_offscreen_record_feedback(epoch, midpoint, fixture, time);
             if (fixture) fprintf(stderr, "FXFG_RECEIPT fixture-%d-%u-%llu,%llu,%s,%.9f\n",

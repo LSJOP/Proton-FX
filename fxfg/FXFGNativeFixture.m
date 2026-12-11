@@ -1,5 +1,6 @@
 #import "FXFGNativeFixture.h"
 #import <QuartzCore/QuartzCore.h>
+#include <math.h>
 
 // The controlled object/depth values are from tests/fxfg_gpu.m. A single
 // fullscreen render pass writes the synthetic color/depth/motion on the FX
@@ -33,7 +34,9 @@ static id<MTLTexture> fixtureTexture(id<MTLTexture> like, MTLPixelFormat format)
 @implementation FXFGNativeFixture {
     id<MTLRenderPipelineState> _pipeline;
     id<MTLTexture> _depth, _motion;
-    uint64_t _last;
+    uint64_t _last, _anchorFrame;
+    CFTimeInterval _anchorTime;
+    unsigned _rate;
 }
 - (instancetype)initWithColor:(id<MTLTexture>)color {
     if (!(self=[super init]) || color.width!=1920 || color.height!=1080 ||
@@ -54,7 +57,8 @@ static id<MTLTexture> fixtureTexture(id<MTLTexture> like, MTLPixelFormat format)
     return _pipeline && _depth && _motion ? self : nil;
 }
 - (FXFGOffscreenScene *)encodeOn:(id<MTLCommandBuffer>)buffer color:(id<MTLTexture>)color
-                            pair:(FXFGOffscreenColors)pair rate:(unsigned)rate {
+                            pair:(FXFGOffscreenColors)pair rate:(unsigned)rate realTargetAt:(CFTimeInterval *)realTarget {
+    *realTarget = 0;
     if ((rate!=30 && rate!=60) || buffer.status!=MTLCommandBufferStatusNotEnqueued ||
         !pair.currentColor.frame || color.width!=_depth.width || color.height!=_depth.height || color.device!=_depth.device)
         return nil;
@@ -73,10 +77,21 @@ static id<MTLTexture> fixtureTexture(id<MTLTexture> like, MTLPixelFormat format)
     [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     [e endEncoding];
 
-    const BOOL continuous = _last && pair.previousColor.frame==_last;
+    const CFTimeInterval now = CACurrentMediaTime(), dt = 1.0 / rate;
+    if (!_anchorFrame || _rate != rate || pair.currentColor.frame < _anchorFrame) {
+        _anchorFrame = pair.currentColor.frame;
+        _anchorTime = now + 1.25 * dt;
+        _rate = rate;
+        _last = 0;
+    }
+    // A controlled test clock on the real display clock. One frame plus a
+    // quarter-frame of playout lead fits the three-drawable pipeline: the
+    // previous midpoint is due before the next producer, leaving two slots
+    // for the new pair. Do not slide the clock on late frames or mask misses.
+    *realTarget = fma((double)(pair.currentColor.frame - _anchorFrame), dt, _anchorTime);
+    const BOOL continuous = _last && pair.previousColor.frame == _last;
     _last = pair.currentColor.frame;
     if (!continuous) return nil;
-    double now = CACurrentMediaTime(), dt = 1.0/rate;
     FXFGTextureStamp depth = pair.currentColor, motion = pair.currentColor;
     depth.allocation = 3; motion.allocation = 4;
     FXFGOffscreenScene *scene = [FXFGOffscreenScene new];
@@ -86,7 +101,7 @@ static id<MTLTexture> fixtureTexture(id<MTLTexture> like, MTLPixelFormat format)
     scene.interval = (FXFGSceneInterval){
         .previousColor=pair.previousColor, .currentColor=pair.currentColor, .depth=depth, .motion=motion,
         .orderedQueue=(uint64_t)(uintptr_t)(__bridge void *)buffer.commandQueue,
-        .previousPresentation=now, .currentPresentation=now+dt, .readyAt=now, .sampleDelta=(float)dt,
+        .previousPresentation=*realTarget-dt, .currentPresentation=*realTarget, .readyAt=CACurrentMediaTime(), .sampleDelta=(float)dt,
         .nearPlane=.1f,.farPlane=100,.verticalFOV=60,.aspectRatio=16.f/9.f,.motionScaleX=1,.motionScaleY=1,
         .orderedTextureAccess=true,.normalizedDepth=true,.motionCurrentToPrevious=true
     };

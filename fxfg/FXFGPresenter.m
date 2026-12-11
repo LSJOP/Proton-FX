@@ -100,9 +100,18 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
             after:(id<MTLCommandBuffer>)producer frameInterval:(CFTimeInterval)interval
  latestGeneratedAt:(CFTimeInterval)deadline
          feedback:(void (^)(BOOL, CFTimeInterval))feedback completion:(void (^)(BOOL))completion {
+    return [self offerReal:real generated:generated after:producer frameInterval:interval
+        latestGeneratedAt:deadline fixtureRealAt:0 feedback:feedback completion:completion];
+}
+
+- (BOOL)offerReal:(id<MTLTexture>)real generated:(id<MTLTexture>)generated
+            after:(id<MTLCommandBuffer>)producer frameInterval:(CFTimeInterval)interval
+ latestGeneratedAt:(CFTimeInterval)deadline fixtureRealAt:(CFTimeInterval)realAt
+         feedback:(void (^)(BOOL, CFTimeInterval))feedback completion:(void (^)(BOOL))completion {
     CAMetalLayer *layer = _layer;
     if (!layer || !real || producer.device != _queue.device || !isfinite(interval) ||
-        !isfinite(deadline) || deadline < 0 || interval < 0 || (generated && interval == 0)) return NO;
+        !isfinite(deadline) || !isfinite(realAt) || deadline < 0 || realAt < 0 || interval < 0 ||
+        (generated && (interval == 0 || (realAt > 0 && !(deadline > 0 && deadline < realAt))))) return NO;
     @synchronized(self) {
         if (_stopped || _busy) return NO;
         _busy = YES;
@@ -114,7 +123,7 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
         dispatch_async(self->_presentThread, ^{
             @autoreleasepool {
                 BOOL submitted = ready && [self presentReal:real onLayer:layer generated:generated
-                                                  interval:interval deadline:deadline feedback:feedback];
+                                                  interval:interval deadline:deadline fixtureRealAt:realAt feedback:feedback];
                 NSArray<dispatch_block_t> *callbacks;
                 @synchronized(self) {
                     self->_busy = NO;
@@ -130,7 +139,7 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
 }
 
 - (BOOL)presentReal:(id<MTLTexture>)real onLayer:(CAMetalLayer *)layer generated:(id<MTLTexture>)generated
-           interval:(CFTimeInterval)interval deadline:(CFTimeInterval)deadline
+           interval:(CFTimeInterval)interval deadline:(CFTimeInterval)deadline fixtureRealAt:(CFTimeInterval)realAt
            feedback:(void (^)(BOOL, CFTimeInterval))feedback {
     if (layer.hidden || !layer.allowsNextDrawableTimeout || layer.framebufferOnly ||
         layer.presentsWithTransaction || layer.maximumDrawableCount != 3 ||
@@ -153,7 +162,10 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
             [midpoint addPresentedHandler:^(id<MTLDrawable> drawable) {
                 feedback(YES, drawable.presentedTime);
             }];
-            [midpointBuffer presentDrawable:midpoint afterMinimumDuration:interval / 2];
+            if (realAt > 0)
+                [midpointBuffer presentDrawable:midpoint atTime:deadline];
+            else
+                [midpointBuffer presentDrawable:midpoint afterMinimumDuration:interval / 2];
             [midpointBuffer commit];
             traceMidpoint(FXFGMidpointSubmitted, deadline);
         } else {
@@ -167,7 +179,12 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
     [realDrawable addPresentedHandler:^(id<MTLDrawable> drawable) {
         feedback(NO, drawable.presentedTime);
     }];
-    if (interval > 0)
+    if (realAt > 0) {
+        if (realAt > CACurrentMediaTime())
+            [realBuffer presentDrawable:realDrawable atTime:realAt];
+        else
+            [realBuffer presentDrawable:realDrawable];
+    } else if (interval > 0)
         [realBuffer presentDrawable:realDrawable afterMinimumDuration:generated ? interval / 2 : interval];
     else
         [realBuffer presentDrawable:realDrawable];
