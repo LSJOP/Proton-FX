@@ -30,6 +30,59 @@ be inspected. This is diagnostic only; it does not change presentation.
 Core normal-exit verification can be performed without emitting a last-game
 statistics record.
 
+## Beta.8 early launcher integration contract (no accepted package)
+
+Runtime version `0.1.0-beta.1` is independent of the launcher and Proton-FX
+core. Reserve the component-only tag `fxfg-v0.1.0-beta.1`; do not create a tag
+or public release for this handoff. The package root contains
+`libwmtr_host.dylib` and `FXFGInputs.metallib`, plus required runtime-owned
+resources and license notices. Inventory every delivered regular file with
+`path`, `sha256` and `bytes`. Reject traversal, link entries and unexpected
+files. Do not package the installed FX vendor library.
+
+Reuse the launcher schema-1 Beta component feed draft at
+[launcher b5ae5e2](https://github.com/LSJOP/helldivers2-fx-launcher/blob/b5ae5e2/docs/handoff/beta-metalfx-ui.md#independent-component-architecture-checkpoint).
+Its revision, expiry, channel, revocations and exact selected manifest are
+covered by a detached Ed25519 signature over the original UTF-8 JSON bytes
+(the detached response is base64). Pin the raw public key and feed identity
+outside the feed; verify the inventory, archive size and digest before
+activation. Do not accept divergent bytes for an already-accepted revision.
+Before production, agree exact expiry encoding, the signed archive asset
+fields and the worker/session evidence fields with the launcher owner.
+No verified production FXFG signing identity or feed URL is available;
+the Proton-FX core SSH release signer and fixture keys must not be used in
+their place. Keep production loading disabled.
+
+Current candidate scope, not a compatibility claim: arm64, signed FX 1.10.1
+(`SteamacGitCommit` prefix `62e3371f3a`, upstream commit
+`62e3371f3ae2aaa0af12dec304e5cc14e105c345`), WMTR ABI 1 with 147 dispatch slots.
+The observed official WMTR SHA-256 is
+`aed321f587d985333e8d783c1baa5e4db2e77ee3a00ee9b251f130e05d4f9933`.
+An accepted receipt must also pin FX app identity, actual macOS/device and
+Proton/graphics route. A stock worker is never hot-replaced. At the next
+explicit eligible start, use `--wmtr-lib <absolute-version-dir>/libwmtr_host.dylib`,
+`PROTON_FX_FXFG_VENDOR` for the verified installed official library and
+`PROTON_FX_FXFG_CONTROL` for a private per-worker directory. Current image
+candidate flags are `PROTON_FX_FXFG_IMAGE=1`, `PROTON_FX_FXFG_OFFSCREEN_REAL=1`,
+`PROTON_FX_FXFG_INPUT_LIBRARY=<absolute-version-dir>/FXFGInputs.metallib` and
+`WMTR_DRAWABLES=3`; these are fixture inputs until the exact runtime passes.
+
+The [control contract](#hd2fxnative-control-contract-and-rollback) uses an
+atomic `enabled` file and fresh atomic schema-1 `status.json`. Before controlling
+or displaying it, match the FX worker's PID and lifetime, image and target
+generation. Worker-level status alone does not prove a game window. Reopening
+the launcher reacquires only that verified worker. OFF and failures fall back
+to originals inside the worker, without a resident launcher or forced restart.
+Keep immutable versions outside the signed App, with serialized lease and
+pointer changes and never overwrite a leased version. Keep current, previous
+and bundled candidates; choose only a non-revoked, compatible, verified
+candidate for rollback. Otherwise select stock and, where supported, safely
+request originals from a currently running revoked candidate.
+
+The final acceptance receipt is one immutable package plus its signature/key
+ID, digest, source commit, build and matching core acceptance evidence. This
+early interface is not such a receipt.
+
 ## Host placement and inputs
 
 DXMT `Present1` enqueues a dedicated presentation chunk. Its presenter acquires a drawable and applies scaling, gamma or HDR conversion on the render queue. WineMetal relays this through VirtIO GPU capset 30. WMTR calls 47 and 48 enqueue presentation on the original command buffer. Call 67 acquires the drawable from the existing game `CAMetalLayer`, attached as an overlay by FX. The FX scanout renderer's spatial super resolution is a different path. Retain the overlay and its window, input and fullscreen ownership for future FXFG presentation. [FX host dispatcher](https://github.com/fxgl/steamac/blob/30db882e366ec0eb0b8ca16524ff43fb26c7eb03/wmtr/src/wmtr_host.m) · [FX loader](https://github.com/fxgl/steamac/blob/30db882e366ec0eb0b8ca16524ff43fb26c7eb03/host/libkrun/patches/0013-rutabaga_gfx-macos-wmtr-context-type-for-remoted-DXM.patch)
