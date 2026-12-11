@@ -412,3 +412,25 @@ read-only Wine XID/HWND reply only after independent same-Wine-server and
 private authenticated channel verification. The x64 Window helper was built
 with the verified cached LLVM-mingw toolchain, but the live joined and exit
 producers have not yet been enabled or deployed. No title process is modified.
+
+In the next 1bfc885 OFF run the verified host build produced actual original
+Metal completions and positive presentedTime callbacks from the visible
+bridge CAMetalLayer. AppKit foreground was observed to change with the native
+FX window. This remains unqualified before the exact HWND join.
+
+On the same owned SteamOS boot, authenticated read-only observations matched
+Gamescope AppID 553850 and its XID on the game Xwayland, a live game PID/start
+in the exact Steam scope, and the unique Wine listener for the same prefix
+device/inode and game namespaces. The real window omits the optional
+STEAM_GAME hint, so a verified absence relies on independent Steam scope
+proof; a conflicting or malformed hint is still refused. The listener may
+not appear in the game's exact cgroup, so a fallback considers only a
+same-uid owner in the same namespaces and exact server directory with the
+pinned Wine command and live owned listening socket. No privileged reads.
+
+The SSH shell is not in the game's runtime namespaces and the game process
+does not expose a usable WINELOADER/WINESERVER shortcut. Do not invoke an
+arbitrary outer-shell Wine or start a second server. The same-server HWND
+query needs a supported existing Steam Runtime launch path, or another
+upstream-verifiable Guest-to-WMTR ownership join. The Win32 helper was not
+run and no generated FPS or Beta integration is claimed.

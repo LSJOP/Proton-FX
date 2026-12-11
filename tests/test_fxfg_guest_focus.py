@@ -41,6 +41,16 @@ class GuestFocusTests(unittest.TestCase):
                     {"reply": reply | {"schema": True}}):
             self.assertIsNone(join_guest_wine_witness(current, **(values | bad)))
 
+    def test_missing_optional_steam_game_atom_still_requires_the_exact_steam_scope(self):
+        for miss in ("not found.", "no such atom on any window."):
+            w = f"STEAM_GAME:  {miss}\n_NET_WM_PID(CARDINAL) = 45\n"
+            focus, _ = self.read(window=w)
+            self.assertEqual(focus.linux_pid, 45)
+            with self.assertRaises(FocusRefused):
+                self.read(window=w, processes=[(123456, "/unrelated.scope", ":1")]*2)
+        with self.assertRaises(FocusRefused):
+            self.read(window="STEAM_GAME(STRING) = 553850\n_NET_WM_PID(CARDINAL) = 45\n")
+
     def test_foreign_window_moved_focus_wrong_display_reused_pid_refused(self):
         for case in (
             {"roots": [self.root, self.root.replace("553850", "769")]},

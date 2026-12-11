@@ -3,7 +3,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
-from fxfg_wineserver_identity import select_listener
+from fxfg_wineserver_identity import select_listener, is_wine_server_command
 
 
 class WineListenerTests(unittest.TestCase):
@@ -23,3 +23,10 @@ class WineListenerTests(unittest.TestCase):
             ("\n".join([self.row(), self.row(inode=714)]), {713, 714}),
         ):
             self.assertIsNone(select_listener(net, owned, "/tmp/.wine-1000/server-8-7/socket"))
+
+
+    def test_recognizes_wine_server_only_as_a_binary_not_a_string_fragment(self):
+        self.assertTrue(is_wine_server_command("wineserver", b""))
+        self.assertTrue(is_wine_server_command("FEXInterpreter", b"/opt/fex/FEXInterpreter\0/tmp/verified/files/bin/wineserver64\0"))
+        self.assertFalse(is_wine_server_command("FEXInterpreter", b"/tmp/real-game\0/opt/wineserver-old\0"))
+        self.assertFalse(is_wine_server_command("any", b"--pretend=/opt/wineserver\0"))

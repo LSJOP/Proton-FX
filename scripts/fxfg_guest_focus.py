@@ -61,7 +61,14 @@ def read_game_focus(boot, game_display, *, xprop, process):
 
     def owner(xid):
         text = xprop(game_display, xid)
-        if _number(text, "STEAM_GAME") != APP_ID:
+        # Real FX Wine windows can omit this optional Gamescope hint. An
+        # explicit foreign or malformed AppID rejects the read. A confirmed
+        # absent hint needs the same foreground AppID, exact XID and the
+        # independently checked live PID in the exact Steam AppID scope.
+        hints = [line for line in text.splitlines() if line.startswith(("STEAM_GAME(", "STEAM_GAME:"))]
+        absent = (len(hints) == 1 and re.fullmatch(
+            r"STEAM_GAME:\s+(?:not found\.|no such atom on any window\.)", hints[0]))
+        if not absent and _number(text, "STEAM_GAME") != APP_ID:
             raise FocusRefused("Xwayland window is not the game")
         return _number(text, "_NET_WM_PID")
 

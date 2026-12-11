@@ -57,13 +57,30 @@ def _namespaces(process):
     return tuple(os.readlink(process / "ns" / space) for space in ("mnt", "net", "user"))
 
 
+def is_wine_server_command(comm, command):
+    names = {"wineserver", "wineserver64"}
+    if comm in names:
+        return True
+    if comm not in ("FEXInterpreter", "FEXLoader", "FEXServer", "exe"):
+        return False
+    try:
+        return any(arg.startswith("/") and PurePosixPath(arg).name in names
+                   for arg in command.decode("utf-8").split("\0")[:8])
+    except UnicodeError:
+        return False
+
+
 def _start(process):
     line = _bounded(process / "stat", 4096).decode("ascii")
     head, sep, tail = line.rpartition(") ")
     cols = tail.split()
-    if (not sep or head not in {process.name + " (wineserver", process.name + " (wineserver64"}
+    if (not sep or not head.startswith(process.name + " (")
             or len(cols) < 20 or cols[0] in ("Z", "X", "x")):
         raise FocusRefused("not a live Wine server")
+    comm = head[len(process.name) + 2:]
+    if not is_wine_server_command(comm, b"") and not is_wine_server_command(
+            comm, _bounded(process / "cmdline", 16384)):
+        raise FocusRefused("not the Wine server runtime")
     return int(cols[19])
 
 
@@ -112,10 +129,21 @@ def verify_wine_server(focus):
     pids = {int(row) for row in listing.splitlines() if row.isdecimal()}
     if focus.linux_pid not in pids or len(pids) > 256:
         raise FocusRefused("Process epoch not in the Steam scope")
+    # The Steam scope verifies the game, not necessarily its long-lived Wine
+    # server. Other same-uid processes are only considered if they own the
+    # exact expected pinned prefix's server directory in the same namespaces.
+    # Check cwd first so unrelated process command lines are never read.
     listeners = []
-    for pid in pids - {focus.linux_pid}:
+    rows = [row for row in proc_root.iterdir() if row.name.isdecimal()]
+    if len(rows) > 2048:
+        raise FocusRefused("Guest process table exceeded bound")
+    for proc in rows:
+        if proc.name == game.name:
+            continue
         try:
-            if result := _server_candidate(proc_root / str(pid), namespaces, server_dir):
+            if proc.stat().st_uid != os.getuid() or os.readlink(proc / "cwd") != str(server_dir):
+                continue
+            if result := _server_candidate(proc, namespaces, server_dir):
                 listeners.append(result)
         except (OSError, ValueError):
             continue
