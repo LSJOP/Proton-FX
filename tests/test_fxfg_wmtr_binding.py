@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from fxfg_guest_focus import FocusedGame
 from fxfg_wmtr_binding import (
     GuestBindingSample, GuestLayerEvent, GuestProcess, NativeLayer, NativeSnapshot,
-    OwnedAttachmentJournal, WorkerIncarnation,
+    OwnedAttachmentJournal, PrivateGuestWire, WorkerIncarnation, native_dev_snapshot, private_wire_tag,
 )
 
 
@@ -15,7 +15,7 @@ WORKER = WorkerIncarnation(423, "a7310880-be4e-4f7e-97b4-a67849d16bc2")
 PROCESS = GuestProcess("0a737198-0337-4a36-9a9a-5a1b692b16a7", 4336, 7449)
 TOKEN = "12" * 32
 NEXT = "34" * 32
-CREATE = GuestLayerEvent(WORKER, PROCESS, 1, 72, TOKEN)
+CREATE = GuestLayerEvent(WORKER, PROCESS, 1, 72, TOKEN, 0x100003)
 RELEASE = replace(CREATE, sequence=2, call=73)
 FOCUS = FocusedGame(PROCESS.boot, 0x100003, PROCESS.pid, PROCESS.start)
 BEFORE = GuestBindingSample(FOCUS, 10, FOCUS.xid, TOKEN, 1)
@@ -120,12 +120,50 @@ class WMTRBindingTests(unittest.TestCase):
         self.assertTrue(j.record(replace(RELEASE, sequence=3, token=NEXT)))
         self.assertIsNone(j.qualify(BEFORE, replace(AFTER, lifecycle_sequence=3), STATUS))
 
+    def test_wire_vector_and_real_status_entry_shape(self):
+        key = bytes(range(32))
+        token = private_wire_tag(key, 7, 89, 101)
+        self.assertEqual(token, "6f98d4e9192a8595a95c439bfb1bc264f1100a7fd6aa64bdc7668a38217d214f")
+        self.assertNotEqual(token, private_wire_tag(key, 7, 89, 102))
+        self.assertNotEqual(token, private_wire_tag(key, 7, 90, 101))
+        self.assertNotEqual(token, private_wire_tag(key, 8, 89, 101))
+        self.assertNotEqual(token, private_wire_tag(bytes(range(1, 33)), 7, 89, 101))
+        for args in ((bytes(32), 7, 89, 101), (key, True, 89, 101),
+                     (key, 7, 0, 101), (key, 7, 89, 2**64)):
+            self.assertIsNone(private_wire_tag(*args))
+
+        row = dict(layer=7, observed_at=10.5, visible=True, foreground=True, dev_attach_tag=token)
+        receipts = dict(scope="unqualified_wmtr_receipts", sequence=4, closed_at=10.6,
+                        layers=[row], dev_attach_tags_valid=True, loss=0, frames=[])
+        worker_status = dict(schema=1, worker_pid=WORKER.pid, worker_nonce=WORKER.nonce,
+                             vendor_dispatch_abi=1, vendor_dispatch_slots=147,
+                             wmtr_session_receipts=receipts)
+        status = native_dev_snapshot(WORKER, worker_status)
+        self.assertEqual(status.layers[0].token, token)
+        j = self.new(create=False)
+        event = PrivateGuestWire(WORKER, PROCESS, 1, 72, FOCUS.xid, 7, 89, 101)
+        self.assertTrue(j.record_private_wire(event, key))
+        self.assertIsNotNone(j.qualify(replace(BEFORE, token=token),
+                                      replace(AFTER, token=token), status))
+        self.assertIsNone(native_dev_snapshot(WORKER, {**worker_status, "worker_nonce": PROCESS.boot}))
+        malformed = {**receipts, "dev_attach_tags_valid": 1}
+        self.assertIsNone(native_dev_snapshot(WORKER, {**worker_status, "wmtr_session_receipts": malformed}))
+        malformed = {**receipts, "layers": [{**row, "dev_attach_tag": 101}]}
+        self.assertIsNone(native_dev_snapshot(WORKER, {**worker_status, "wmtr_session_receipts": malformed}))
+        j2 = self.new(create=False)
+        self.assertTrue(j2.record_private_wire(replace(event, xid=FOCUS.xid + 1), key))
+        self.assertIsNone(j2.qualify(replace(BEFORE, token=token), replace(AFTER, token=token), status))
+        aborted = {**receipts, "sequence": 5, "dev_attach_tags_valid": False}
+        aborted = native_dev_snapshot(WORKER, {**worker_status, "wmtr_session_receipts": aborted})
+        self.assertGreater(aborted.loss, 0)
+        self.assertIsNone(j.qualify(replace(BEFORE, token=token), replace(AFTER, token=token), aborted))
+
     def test_epoch_capacity_fails_closed(self):
         j = self.new(create=False)
         for sequence in range(1, 65):
             token = f"{(sequence + 1) // 2:064x}"
             call = 72 if sequence % 2 else 73
-            self.assertTrue(j.record(GuestLayerEvent(WORKER, PROCESS, sequence, call, token)))
+            self.assertTrue(j.record(GuestLayerEvent(WORKER, PROCESS, sequence, call, token, FOCUS.xid)))
         self.assertFalse(j.record(replace(CREATE, sequence=65)))
         self.assertIsNone(j.qualify(BEFORE, AFTER, STATUS))
 

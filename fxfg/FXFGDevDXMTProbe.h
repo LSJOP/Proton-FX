@@ -18,19 +18,27 @@ struct fxfg_dxmt_window {
     uint32_t xid;
 };
 
+/* These are private in-process diagnostics, never write these wire handles
+ * as status/logs. The trusted owner derives the same opaque tag as Host. */
 struct fxfg_dxmt_provenance {
-    uint32_t xid; /* local diagnostic only; zero means no live evidence */
+    uint32_t xid;
+    uint64_t hwnd, view, layer;
 };
 
+static inline void fxfg_dxmt_clear(struct fxfg_dxmt_provenance *probe)
+{
+    probe->xid = 0;
+    probe->hwnd = probe->view = probe->layer = 0;
+}
 
 static inline enum fxfg_dxmt_category
 fxfg_dxmt_capture_create(struct fxfg_dxmt_provenance *probe, uint32_t self,
                          struct fxfg_dxmt_window before, struct fxfg_dxmt_window after,
-                         bool view_returned, bool layer_returned)
+                         uint64_t hwnd, uint64_t view, uint64_t layer)
 {
     const bool was_live = probe->xid != 0;
-    probe->xid = 0;
-    if (!view_returned || !layer_returned)
+    fxfg_dxmt_clear(probe);
+    if (!hwnd || hwnd > UINT32_MAX || !view || !layer)
         return FXFG_DXMT_CREATE_FAILED;
     if (!self || !before.owner || !after.owner || !before.thread || !after.thread)
         return FXFG_DXMT_ABSENT;
@@ -41,6 +49,9 @@ fxfg_dxmt_capture_create(struct fxfg_dxmt_provenance *probe, uint32_t self,
     if (was_live || before.thread != after.thread || before.xid != after.xid)
         return FXFG_DXMT_CHANGED;
     probe->xid = before.xid;
+    probe->hwnd = hwnd;
+    probe->view = view;
+    probe->layer = layer;
     return FXFG_DXMT_EXACT;
 }
 
@@ -49,7 +60,7 @@ static inline bool
 fxfg_dxmt_capture_release(struct fxfg_dxmt_provenance *probe)
 {
     const bool was_live = probe->xid != 0;
-    probe->xid = 0;
+    fxfg_dxmt_clear(probe);
     return was_live;
 }
 

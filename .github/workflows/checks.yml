@@ -102,6 +102,9 @@ jobs:
           xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror -I fxfg \
             -framework AppKit -framework QuartzCore fxfg/FXFGSessionReceipts.m tests/fxfg_session_receipts.m -o "${RUNNER_TEMP}/fxfg_session_receipts"
           "${RUNNER_TEMP}/fxfg_session_receipts"
+          "${RUNNER_TEMP}/fxfg_session_receipts" --dev-lifecycle
+          xcrun clang -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_dev_dxmt_probe.c -o "${RUNNER_TEMP}/fxfg_dev_dxmt_probe"
+          "${RUNNER_TEMP}/fxfg_dev_dxmt_probe"
       - name: Check drawable ordering and original fallback without GPU execution
         run: |
           xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror -I fxfg \

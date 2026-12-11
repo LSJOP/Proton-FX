@@ -15,23 +15,23 @@ int main(void)
     const struct fxfg_dxmt_window foreign = {17, 19, 31};
     const struct fxfg_dxmt_window absent = {13, 19, 0};
 
-    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, own, true, true) == FXFG_DXMT_EXACT);
-    CHECK(probe.xid == own.xid);
-    CHECK(fxfg_dxmt_capture_release(&probe) && !probe.xid);
+    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, own, 7, 89, 101) == FXFG_DXMT_EXACT);
+    CHECK(probe.xid == own.xid && probe.hwnd == 7 && probe.view == 89 && probe.layer == 101);
+    CHECK(fxfg_dxmt_capture_release(&probe) && !probe.xid && !probe.hwnd && !probe.view && !probe.layer);
     CHECK(!fxfg_dxmt_capture_release(&probe));
     puts("own-stable-create=exact, release=retired");
 
-    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, moved, true, true) == FXFG_DXMT_CHANGED);
-    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, respawned, true, true) == FXFG_DXMT_CHANGED);
-    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, foreign, true, true) == FXFG_DXMT_NOT_OWNED);
-    CHECK(fxfg_dxmt_capture_create(&probe, 13, foreign, own, true, true) == FXFG_DXMT_NOT_OWNED);
-    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, absent, true, true) == FXFG_DXMT_ABSENT);
-    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, own, false, true) == FXFG_DXMT_CREATE_FAILED);
-    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, own, true, false) == FXFG_DXMT_CREATE_FAILED);
-    CHECK(!probe.xid);
-    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, own, true, true) == FXFG_DXMT_EXACT);
-    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, own, true, true) == FXFG_DXMT_CHANGED);
-    CHECK(!probe.xid);
+    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, moved, 7, 89, 101) == FXFG_DXMT_CHANGED);
+    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, respawned, 7, 89, 101) == FXFG_DXMT_CHANGED);
+    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, foreign, 7, 89, 101) == FXFG_DXMT_NOT_OWNED);
+    CHECK(fxfg_dxmt_capture_create(&probe, 13, foreign, own, 7, 89, 101) == FXFG_DXMT_NOT_OWNED);
+    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, absent, 7, 89, 101) == FXFG_DXMT_ABSENT);
+    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, own, 7, 0, 101) == FXFG_DXMT_CREATE_FAILED);
+    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, own, 7, 89, 0) == FXFG_DXMT_CREATE_FAILED);
+    CHECK(!probe.xid && !probe.hwnd && !probe.view && !probe.layer);
+    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, own, 7, 89, 101) == FXFG_DXMT_EXACT);
+    CHECK(fxfg_dxmt_capture_create(&probe, 13, own, own, 7, 89, 101) == FXFG_DXMT_CHANGED);
+    CHECK(!probe.xid && !probe.hwnd && !probe.view && !probe.layer);
     puts("foreign|absent|changed|duplicate|failed-create=refused");
 
 #ifdef _WIN32

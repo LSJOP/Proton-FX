@@ -1,5 +1,6 @@
 #import "FXFGSessionReceipts.h"
 #import "FXFGLayerGate.h"
+#import "FXFGDevLayerTag.h"
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 #include <math.h>
@@ -11,7 +12,8 @@ enum { maxReceipts = 2048, maxLayers = 32 };
 typedef struct {
     uint64_t view, hwnd, layer;
     double observedAt;
-    BOOL visible, foreground;
+    BOOL visible, foreground, tagged;
+    uint8_t devTag[FXFG_DEV_TAG_BYTES];
 } Attachment;
 typedef struct { FXFGSessionFrame frame; double time; const char *kind; } Receipt;
 static Attachment attachments[maxLayers];
@@ -25,6 +27,9 @@ static double openedAt;
 static unsigned pending;
 static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
 static const char layerKey, frameKey;
+static uint8_t devTagKey[FXFG_DEV_TAG_BYTES];
+static BOOL devTagsEnabled;
+static FXFGDevLayerTags devTags;
 
 static BOOL active(void) {
     static dispatch_once_t once;
@@ -32,6 +37,10 @@ static BOOL active(void) {
     dispatch_once(&once, ^{
         const char *flag = getenv("PROTON_FX_FXFG_BOUND_SESSION");
         enabled = flag && strcmp(flag, "1") == 0;
+        // Private, separate from the published worker nonce. No DEV key means
+        // precisely the legacy status shape and no tagging on layer creation.
+        if (enabled) devTagsEnabled = fxfg_dev_layer_key(getenv("PROTON_FX_FXFG_DEV_LAYER_KEY"),
+                                                          devTagKey);
     });
     return enabled;
 }
@@ -43,6 +52,10 @@ void fxfg_session_attach(uint64_t hwnd, uint64_t view, CAMetalLayer *layer, NSVi
     for (unsigned i = 0; i < maxLayers; ++i) if (!attachments[i].view) {
         const uint64_t id = ++nextLayer;
         attachments[i] = (Attachment){.view=view, .hwnd=hwnd, .layer=id};
+        if (devTagsEnabled)
+            attachments[i].tagged = fxfg_dev_layer_tag(&devTags, devTagKey, hwnd, view,
+                                                       (uint64_t)(uintptr_t)layer,
+                                                       attachments[i].devTag);
         nativeViews[i] = nativeView;
         nativeLayers[i] = nativeView ? layer : nil;
         objc_setAssociatedObject(layer, &layerKey, @(id), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -50,6 +63,7 @@ void fxfg_session_attach(uint64_t hwnd, uint64_t view, CAMetalLayer *layer, NSVi
         os_unfair_lock_unlock(&lock);
         return;
     }
+    if (devTagsEnabled) devTags.invalid = true;
     ++loss; // Ambiguous/overflowed attachment state cannot qualify.
     os_unfair_lock_unlock(&lock);
 }
@@ -187,6 +201,7 @@ NSDictionary *fxfg_session_drain(void) {
     memcpy(copy, receipts, n * sizeof *copy);
     pending = 0;
     const uint64_t batch = ++sequence, dropped = loss;
+    const BOOL devTagValid = devTagsEnabled && !devTags.invalid && !dropped;
     const double closed = CACurrentMediaTime();
     const double opened = openedAt;
     openedAt = closed;
@@ -194,13 +209,33 @@ NSDictionary *fxfg_session_drain(void) {
 
     NSMutableArray *layers = [NSMutableArray array];
     NSMutableArray *frames = [NSMutableArray arrayWithCapacity:n];
-    for (unsigned i = 0; i < maxLayers; ++i) if (layerCopy[i].view)
-        [layers addObject:@{@"hwnd": @(layerCopy[i].hwnd), @"layer": @(layerCopy[i].layer),
-                            @"observed_at": @(layerCopy[i].observedAt),
-                            @"visible": @(layerCopy[i].visible), @"foreground": @(layerCopy[i].foreground)}];
+    for (unsigned i = 0; i < maxLayers; ++i) if (layerCopy[i].view) {
+        NSDictionary *row = @{@"hwnd": @(layerCopy[i].hwnd), @"layer": @(layerCopy[i].layer),
+                              @"observed_at": @(layerCopy[i].observedAt),
+                              @"visible": @(layerCopy[i].visible),
+                              @"foreground": @(layerCopy[i].foreground)};
+        if (devTagValid && layerCopy[i].tagged) {
+            char hex[FXFG_DEV_TAG_HEX + 1];
+            const char *digits = "0123456789abcdef";
+            for (unsigned j = 0; j < FXFG_DEV_TAG_BYTES; ++j) {
+                hex[2*j] = digits[layerCopy[i].devTag[j] >> 4];
+                hex[2*j+1] = digits[layerCopy[i].devTag[j] & 15];
+            }
+            hex[FXFG_DEV_TAG_HEX] = '\0';
+            NSMutableDictionary *tagged = [row mutableCopy];
+            tagged[@"dev_attach_tag"] = @(hex);
+            row = tagged;
+        }
+        [layers addObject:row];
+    }
     for (unsigned i = 0; i < n; ++i)
         [frames addObject:@{@"layer": @(copy[i].frame.layer), @"frame": @(copy[i].frame.frame),
                             @"kind": @(copy[i].kind), @"time": @(copy[i].time)}];
-    return @{@"scope": @"unqualified_wmtr_receipts", @"sequence": @(batch), @"loss": @(dropped),
-             @"opened_at": @(opened), @"closed_at": @(closed), @"layers": layers, @"frames": frames};
+    NSDictionary *status = @{@"scope": @"unqualified_wmtr_receipts", @"sequence": @(batch),
+                            @"loss": @(dropped), @"opened_at": @(opened),
+                            @"closed_at": @(closed), @"layers": layers, @"frames": frames};
+    if (!devTagsEnabled) return status;
+    NSMutableDictionary *devStatus = [status mutableCopy];
+    devStatus[@"dev_attach_tags_valid"] = @(devTagValid);
+    return devStatus;
 }
