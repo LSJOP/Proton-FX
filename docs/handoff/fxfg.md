@@ -1,6 +1,6 @@
 # FXFG · WMTR host MetalFX
 
-Current results are recorded in the [native-window handoff](fxfg-native-candidate.md#current-playable-fx-instance-results) and the [game input handoff](fxfg-real-input.md#current-playable-fx-instance--2026-12-11). The controlled 60→120 path passed on the current playable image. The 30→60 timing check and genuine in-game input binding remain open.
+Current image-level results are in the [input and image handoff](fxfg-real-input.md#image-mode-live-acceptance). A real bridge run recorded 4,542 displayed image-level MetalFX frames and validated off/on plus normal exit. Its short sample measured 119.65 displayed FPS with seven omitted midpoints. The [native-window handoff](fxfg-native-candidate.md#current-playable-fx-instance-results) retains the earlier controlled 60→120 pass and unresolved 30→60 timing gap.
 
 `dev/fxfg` starts from Proton-FX integration commit `0132029`. Stable remains v0.3.2. FXFG builds a private ARM64 executor for the signed FX 1.9.17 worker, with the default presentation path intact. The branch provides a native MetalFX encoder, real-drawable feedback and runtime controls. A producer has yet to bind the required scene inputs to the HELLDIVERS 2 swapchain. Dual presentation is pending.
 
