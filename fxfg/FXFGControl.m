@@ -201,14 +201,16 @@ void fxfg_control_start(void) {
                     uint64_t count = atomic_load_explicit(&imageFallbacks[i],memory_order_relaxed);
                     fallbackCounts[labels[i]] = @(count); fallbackTotal += count;
                 }
+                const BOOL presentationFeedback = recentReal > 0 || recentGame + recentFixture + recentImage > 0;
                 NSDictionary *status = @{
                     @"image_fallback_counts": fallbackCounts,
                     @"image_last_fallback": fallbackTotal ? labels[atomic_load_explicit(&lastImageFallback,memory_order_relaxed)] : @"none",
                     @"schema": @1, @"worker_pid": @(getpid()), @"updated_at": @([NSDate date].timeIntervalSince1970),
                     @"requested": @(want), @"supported": @(supported), @"active": @(want && wasEnabled && (recentGame + recentImage) > 0), @"state": state, @"fx_version": @"1.10.1",
                     @"wmtr_present_requests_per_second": elapsed > 0 ? @(recentSource / elapsed) : NSNull.null,
-                    @"real_presented_fps": elapsed > 0 ? @(recentReal / elapsed) : NSNull.null,
-                    @"final_presented_fps": elapsed > 0 ? @((recentReal + recentGame + recentFixture + recentImage) / elapsed) : NSNull.null,
+                    @"presentation_feedback_available": @(presentationFeedback),
+                    @"real_presented_fps": elapsed > 0 && presentationFeedback ? @(recentReal / elapsed) : NSNull.null,
+                    @"final_presented_fps": elapsed > 0 && presentationFeedback ? @((recentReal + recentGame + recentFixture + recentImage) / elapsed) : NSNull.null,
                     @"acquired_real_submissions": @(atomic_load_explicit(&adopted, memory_order_relaxed)),
                     @"acquired_real_fallbacks": @(atomic_load_explicit(&declined, memory_order_relaxed)),
                     @"acquired_real_callbacks": @(atomic_load_explicit(&acquiredCallbacks, memory_order_relaxed)),
