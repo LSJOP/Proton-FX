@@ -1,0 +1,59 @@
+Subject: ntdll: Backport adaptive Wine address waits
+Author: Marc-Aurel Zent <mzent@codeweavers.com>
+Upstream: https://gitlab.winehq.org/wine/wine/-/merge_requests/10829
+Revisions: 986990fba2adc731cafb0ff91b5a548e6c355baf
+           ff2de3be89c66b4960eb5d1a8eef3b2bc868a98b
+           804cd25b774869f3b9c90ec8de6cebfe2ce51eb1
+
+Apply MR 10829 patches 1–3 together on the locked Proton-JE Wine revision.
+Use its adaptive queue lock, 1024 buckets and mixed address bits.
+Retain the control's atomic memory ordering.
+
+diff --git a/dlls/ntdll/sync.c b/dlls/ntdll/sync.c
+
+--- a/dlls/ntdll/sync.c
++++ b/dlls/ntdll/sync.c
+@@ -833,19 +833,38 @@
+     LONG lock;
+ };
+
+-static struct futex_queue futex_queues[256];
++static struct futex_queue futex_queues[1024];
+
+ static struct futex_queue *get_futex_queue( const void *addr )
+ {
+-    ULONG_PTR val = (ULONG_PTR)addr;
+-
+-    return &futex_queues[(val >> 4) % ARRAY_SIZE(futex_queues)];
++    ULONG_PTR val = (ULONG_PTR)addr >> 4;
++
++    /* Mix the bits a bit to avoid collisions on low bits. */
++    val ^= val >> 11;
++    val ^= val >> 22;
++    return &futex_queues[val % ARRAY_SIZE(futex_queues)];
+ }
+
+ static void spin_lock( LONG *lock )
+ {
+-    while (InterlockedCompareExchange( lock, -1, 0 ))
++    unsigned int i;
++
++    if (!InterlockedCompareExchange( lock, -1, 0 ))
++        return;
++
++    for (i = 0; i < 64; i++)
++    {
+         YieldProcessor();
++        if (!ReadNoFence( lock ) && !InterlockedCompareExchange( lock, -1, 0 ))
++            return;
++    }
++
++    for (;;)
++    {
++        NtYieldExecution();
++        if (!ReadNoFence( lock ) && !InterlockedCompareExchange( lock, -1, 0 ))
++            return;
++    }
+ }
+
+ static void spin_unlock( LONG *lock )

@@ -2,6 +2,12 @@ name: Compatible Wine module
 
 on:
   workflow_dispatch:
+    inputs:
+      component:
+        description: Wine experiment to build
+        type: choice
+        options: [timed-waits, address-wake]
+        default: timed-waits
   push:
     branches: [dev/core]
     paths:
@@ -20,7 +26,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.event.repository.private
+    if: ${{ github.event.repository.private && (github.event_name != 'workflow_dispatch' || inputs.component == 'timed-waits') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -84,7 +90,7 @@ jobs:
           retention-days: 30
 
   timed-waits:
-    if: '!github.event.repository.private'
+    if: ${{ !github.event.repository.private && (github.event_name != 'workflow_dispatch' || inputs.component == 'timed-waits') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
@@ -159,5 +165,85 @@ jobs:
           name: wine-delay-candidate
           path: .local/artifacts/wine-delay/
           include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 14
+
+  address-wake:
+    if: github.event_name == 'workflow_dispatch' && inputs.component == 'address-wake'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      JE_TAG: proton-je-11.0-20261014-3
+      JE_SHA256: aa5430696ca39451299e2f007ef652bc030e6419242776343d48947e21827485
+      STEAMRT_SDK: registry.gitlab.steamos.cloud/proton/steamrt4/sdk/x86_64@sha256:6c1789cad862fd8ed9d46d71bbf8752bb7cb2336ab5e9680c0f0e3e7c88d77f1
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          path: .local/cache/proton-je
+          key: proton-je-archive-${{ env.JE_SHA256 }}
+      - name: Build both x86-64 ntdll DLLs and the upstream sync test
+        run: |
+          set -euo pipefail
+          lab="$PWD/.local/build/wine-address-wake"
+          out="$PWD/.local/artifacts/wine-address-wake"
+          patch="$PWD/patches/wine-adaptive-address-wake.patch"
+          revision=$(jq -er .wine.commit manifests/compatible.json)
+          mkdir -p "$lab"/{source,obj} "$out"/{control,candidate}
+          git -C "$lab/source" init -q
+          git -C "$lab/source" fetch --depth 1 https://github.com/jegglest/wine.git "$revision"
+          git -C "$lab/source" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$lab/source" rev-parse HEAD)" = "$revision"
+          printf 'Wine %s\nSDK %s\n' "$revision" "$STEAMRT_SDK" > "$out/source.txt"
+          sha256sum patches/wine-adaptive-address-wake.patch >> "$out/source.txt"
+          docker run --rm -v "$lab:/work" -v "$out:/out" -v "$patch:/backport.patch:ro" \
+            --entrypoint /bin/bash "$STEAMRT_SDK" -euo pipefail -c '
+              cd /work/source
+              ./autogen.sh
+              cd /work/obj
+              CFLAGS="-O2 -g -fwrapv -fno-strict-aliasing -mcmodel=small -march=nocona -mtune=core-avx2" \
+                /work/source/configure --enable-win64 --enable-archs=x86_64,i386 --with-mingw=gcc \
+                > /out/configure.log 2>&1 || { tail -80 /out/configure.log; exit 1; }
+              dll=dlls/ntdll/x86_64-windows/ntdll.dll
+              test_exe=dlls/ntdll/tests/x86_64-windows/ntdll_test.exe
+              make -j"$(nproc)" "$dll" "$test_exe" > /out/control/build.log 2>&1 || { tail -80 /out/control/build.log; exit 1; }
+              install -m755 "$dll" /out/control/ntdll.dll
+              install -m755 "$test_exe" /out/ntdll_test.exe
+              git -c safe.directory=/work/source -C /work/source apply /backport.patch
+              make -j"$(nproc)" "$dll" > /out/candidate/build.log 2>&1 || { tail -80 /out/candidate/build.log; exit 1; }
+              install -m755 "$dll" /out/candidate/ntdll.dll
+            '
+          (cd "$out" && sha256sum control/ntdll.dll candidate/ntdll.dll ntdll_test.exe source.txt > SHA256SUMS)
+      - name: Run Wine sync tests against the pinned Proton-JE runtime
+        run: |
+          set -euo pipefail
+          lab="$PWD/.local/build/wine-address-wake"
+          out="$PWD/.local/artifacts/wine-address-wake"
+          cache="$PWD/.local/cache/proton-je"
+          mkdir -p "$cache"
+          archive="$cache/$JE_TAG.tar.xz"
+          if [ ! -f "$archive" ]; then
+            curl --fail --location --retry 3 "https://github.com/jegglest/proton-je/releases/download/$JE_TAG/$JE_TAG.tar.xz" -o "$archive"
+          fi
+          printf '%s  %s\n' "$JE_SHA256" "$archive" | sha256sum --strict -c
+          tar -xJf "$archive" -C "$lab"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth libfreetype6 libxext6 libxrender1 libxcursor1 libxi6 libvulkan1
+          files="$lab/$JE_TAG/files"
+          export WINEDEBUG=-all WINEDLLOVERRIDES='winemenubuilder.exe=d'
+          export PATH="$files/bin:$PATH"
+          export LD_LIBRARY_PATH="$files/lib64:$files/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+          for variant in control candidate; do
+            export WINEPREFIX="$lab/prefix-$variant"
+            install -m755 "$out/$variant/ntdll.dll" "$files/lib/wine/x86_64-windows/ntdll.dll"
+            xvfb-run -a timeout 120 wine "$out/ntdll_test.exe" sync > "$out/$variant/sync.log" 2>&1 || { tail -80 "$out/$variant/sync.log"; exit 1; }
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: wine-address-wake-candidate
+          path: .local/artifacts/wine-address-wake/
           if-no-files-found: error
           retention-days: 14
