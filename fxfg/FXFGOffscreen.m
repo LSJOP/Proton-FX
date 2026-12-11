@@ -1,6 +1,7 @@
 #import "FXFGOffscreen.h"
 #import "FXFGNativeFixture.h"
 #import "FXFGImageInput.h"
+#import "FXFGTrace.h"
 #import <QuartzCore/QuartzCore.h>
 #import "FXFGControl.h"
 #import "FXFGPresenter.h"
@@ -268,6 +269,11 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         [target returnSlot:NO];
         return YES;
     }
+    fxfg_trace_bind(buffer,state.generation,target.loan.serial);
+    fxfg_trace_event(buffer,"source_submit",target.loan.slot,1);
+    [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
+        fxfg_trace_event(done,"source_gpu_done",done.GPUStartTime,done.GPUEndTime);
+    }];
     id<MTLTexture> real = target.texture;
     const char *imageMode=getenv("PROTON_FX_FXFG_IMAGE");
     if (@available(macOS 26.0,*)) if (imageMode && !strcmp(imageMode,"1") && !scene &&
@@ -295,19 +301,28 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                 BOOL accepted=[state.presenter offerReal:real generated:generated after:cb frameInterval:dt
                     latestGeneratedAt:generated ? midpoint : 0 generatedTargetAt:generated ? midpoint : 0 realTargetAt:realAt
                     feedback:^(BOOL mid,double time) {
+                        fxfg_trace_event(buffer,mid ? "generated_feedback" : "real_feedback",time,realAt);
+                        static atomic_uint zeroReal;
+                        if (!mid) {
+                            if (time>0 && isfinite(time)) atomic_store(&zeroReal,0);
+                            else if (atomic_fetch_add(&zeroReal,1)>=7)
+                                fxfg_trace_dump("eight_zero_real_feedbacks");
+                        }
                         if(time>0 && isfinite(time)) {
                             fxfg_offscreen_record_feedback(epoch,mid,NO,time);
-                            fprintf(stderr,"FXFG_IMAGE_RECEIPT %llu,%s,%.9f\n",(unsigned long long)frame,mid ? "generated" : "real",time);
+                            if (!getenv("PROTON_FX_FXFG_TRACE")) fprintf(stderr,"FXFG_IMAGE_RECEIPT %llu,%s,%.9f\n",(unsigned long long)frame,mid ? "generated" : "real",time);
                         }
                     } completion:^(BOOL rendered) {
                         if (!rendered) fxfg_image_record_fallback(FXFGImagePresentFailed);
                         state.failed=!rendered; state.lastQueue=rendered ? buffer.commandQueue : nil;
+                        fxfg_trace_event(buffer,"loan_return",rendered,0);
                         [target returnSlot:rendered];
                     }];
                 if (!accepted) [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
                     (void)done; state.failed=YES; [target returnSlot:NO];
                 }];
             }];
+        fxfg_trace_event(buffer,staged ? "motion_admitted" : "motion_refused",realAt,midpoint);
         if (staged) { state.imageClock=realAt; return YES; }
     }
     const char *mode = getenv("PROTON_FX_FXFG_FIXTURE_RATE");
@@ -381,6 +396,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
             }
             state.failed = !rendered;
             state.lastQueue = rendered ? buffer.commandQueue : nil;
+            fxfg_trace_event(buffer,"loan_return",rendered,0);
             [target returnSlot:rendered];
         }];
     if (!accepted) {

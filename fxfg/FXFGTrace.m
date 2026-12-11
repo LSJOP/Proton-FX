@@ -1,0 +1,81 @@
+#import "FXFGTrace.h"
+#import <QuartzCore/QuartzCore.h>
+#import <objc/runtime.h>
+#include <os/lock.h>
+#include <stdatomic.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <stdio.h>
+#include <stdlib.h>
+
+typedef struct { uint64_t generation,frame,queue; } Frame;
+typedef struct { uint64_t serial; Frame key; double time,a,b; const char *stage; } Event;
+static Event events[8192];
+static uint64_t serial;
+static os_unfair_lock traceLock=OS_UNFAIR_LOCK_INIT;
+static atomic_uint_fast64_t queueSerial;
+static const char frameKey,queueKey;
+static BOOL enabled(void) {
+    static dispatch_once_t once; static BOOL active;
+    dispatch_once(&once, ^{ const char *p=getenv("PROTON_FX_FXFG_TRACE"); active=p && p[0]=='/'; });
+    return active;
+}
+void fxfg_trace_bind(id<MTLCommandBuffer> buffer,uint64_t generation,uint64_t frame) {
+    if(!enabled() || !buffer) return;
+    id queue=buffer.commandQueue;
+    NSNumber *token=objc_getAssociatedObject(queue,&queueKey);
+    if(!token) @synchronized(queue) {
+        token=objc_getAssociatedObject(queue,&queueKey);
+        if(!token) {
+            token=@(atomic_fetch_add(&queueSerial,1)+1);
+            objc_setAssociatedObject(queue,&queueKey,token,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
+    Frame value={generation,frame,token.unsignedLongLongValue};
+    objc_setAssociatedObject(buffer,&frameKey,[NSData dataWithBytes:&value length:sizeof(value)],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+void fxfg_trace_inherit(id<MTLCommandBuffer> parent,id<MTLCommandBuffer> child) {
+    if(!enabled() || !child) return;
+    NSData *value=objc_getAssociatedObject(parent,&frameKey);
+    if(value) objc_setAssociatedObject(child,&frameKey,value,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+void fxfg_trace_event(id<MTLCommandBuffer> buffer,const char *stage,double a,double b) {
+    if(!enabled()) return;
+    NSData *data=objc_getAssociatedObject(buffer,&frameKey);
+    if(data.length!=sizeof(Frame)) return;
+    Frame frame; [data getBytes:&frame length:sizeof(frame)];
+    Event event={.key=frame,.time=CACurrentMediaTime(),.stage=stage,.a=a,.b=b};
+    os_unfair_lock_lock(&traceLock);
+    event.serial=++serial; events[(serial-1)%8192]=event;
+    os_unfair_lock_unlock(&traceLock);
+}
+void fxfg_trace_dump(const char *reason) {
+    if(!enabled()) return;
+    os_unfair_lock_lock(&traceLock);
+    BOOL warmed=serial && events[(serial-1)%8192].key.frame>=64;
+    os_unfair_lock_unlock(&traceLock);
+    if(!warmed) return;
+    static atomic_bool dumped;
+    if(atomic_exchange(&dumped,true)) return;
+    Event *copy=malloc(sizeof(events)); if(!copy) return;
+    os_unfair_lock_lock(&traceLock);
+    memcpy(copy,events,sizeof(events)); uint64_t end=serial;
+    os_unfair_lock_unlock(&traceLock);
+    NSString *path=@(getenv("PROTON_FX_FXFG_TRACE"));
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
+        int fd=open(path.fileSystemRepresentation,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
+        if(fd>=0) {
+            FILE *file=fdopen(fd,"w");
+            if(file) {
+                fprintf(file,"{\"reason\":\"%s\",\"last_serial\":%llu,\"clock\":\"CACurrentMediaTime\"}\n",reason,end);
+                uint64_t start=end>8192 ? end-8192 : 0;
+                for(uint64_t i=start;i<end;++i) {
+                    Event e=copy[i%8192];
+                    fprintf(file,"{\"serial\":%llu,\"generation\":%llu,\"frame\":%llu,\"queue\":%llu,\"time\":%.9f,\"stage\":\"%s\",\"a\":%.9f,\"b\":%.9f}\n",e.serial,e.key.generation,e.key.frame,e.key.queue,e.time,e.stage,e.a,e.b);
+                }
+                fclose(file);
+            } else close(fd);
+        }
+        free(copy);
+    });
+}

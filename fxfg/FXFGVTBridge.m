@@ -1,4 +1,5 @@
 #import "FXFGVTBridge.h"
+#import "FXFGTrace.h"
 #import <QuartzCore/QuartzCore.h>
 #include <math.h>
 #include <stdatomic.h>
@@ -99,9 +100,11 @@ static BOOL sameStream(FXFGStream a,FXFGStream b) {
                 completion(nil);
                 return;
             }
+            fxfg_trace_event(done,"vt_submit",0,0);
             OSStatus s=[self->_provider submitPrevious:self->_previousSurface.pixelBuffer
                                                 current:self->_currentSurface.pixelBuffer
                                              completion:^(OSStatus status, CVPixelBufferRef motion) {
+                fxfg_trace_event(done,"vt_complete",status,0);
                 FXFGVTField *field=nil;
                 if (!status && motion && deadline > CACurrentMediaTime() &&
                     CVPixelBufferGetWidth(motion)==self->_grid.width &&

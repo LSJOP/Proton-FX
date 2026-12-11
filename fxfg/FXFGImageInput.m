@@ -4,6 +4,7 @@
 #include <math.h>
 #include <stdatomic.h>
 #import "FXFGControl.h"
+#import "FXFGTrace.h"
 #include "FXFGImageFlight.h"
 
 @implementation FXFGImageInput {
@@ -78,6 +79,8 @@
     void (^deliverOriginal)(void) = ^{
         [self->_interpolator invalidateBoundHistory];
         id<MTLCommandBuffer> fallback = [self->_queue commandBuffer];
+        fxfg_trace_inherit(producer,fallback);
+        fxfg_trace_event(producer,"motion_fallback",0,0);
         completion(fallback,nil);
         [fallback commit];
     };
@@ -89,6 +92,7 @@
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(fmax(0,bound-CACurrentMediaTime())*NSEC_PER_SEC)), self->_encoding, ^{
                 FXFGImageAction action=fxfg_image_flight(&flight,NO,done.status==MTLCommandBufferStatusCompleted,NO,NO,CACurrentMediaTime(),bound);
                 if (action==FXFGImageOriginal) {
+                    fxfg_trace_event(done,"motion_deadline",bound,0);
                     fxfg_image_record_fallback(done.status==MTLCommandBufferStatusCompleted ? FXFGImageMotionTimeout : FXFGImageSourceFailed);
                     deliverOriginal();
                 }
@@ -100,6 +104,7 @@
         if (flight.delivered) {
             atomic_store_explicit(&self->_busy,false,memory_order_release); return;
         }
+        fxfg_trace_event(producer,"motion_callback",field!=nil,flight.delivered);
         BOOL cut=*(uint32_t *)self->_changes.contents > 2048;
         FXFGImageAction action=fxfg_image_flight(&flight,YES,producer.status==MTLCommandBufferStatusCompleted,field!=nil,cut,CACurrentMediaTime(),motionDeadline);
         atomic_store_explicit(&self->_busy,false,memory_order_release);
@@ -109,6 +114,8 @@
             deliverOriginal(); return;
         }
         id<MTLCommandBuffer> cb=[self->_queue commandBuffer];
+        fxfg_trace_inherit(producer,cb);
+        fxfg_trace_event(cb,"metalfx_begin",0,0);
         id<MTLTexture> generated=nil;
         if (field && !cut && deadline>CACurrentMediaTime()) {
             FXFGTextureStamp depth=pair.currentColor; depth.allocation=3;
@@ -138,6 +145,10 @@
                 generated=self->_output;
             } else generated=nil;
         }
+        fxfg_trace_event(cb,"metalfx_encoded",generated!=nil,0);
+        [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
+            fxfg_trace_event(done,"metalfx_gpu_done",done.GPUStartTime,done.GPUEndTime);
+        }];
         completion(cb,generated);
         [cb commit];
       });

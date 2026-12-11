@@ -1,6 +1,11 @@
 #import "FXFGPresenter.h"
 #ifdef FXFG_HOST
 #import "FXFGControl.h"
+#import "FXFGTrace.h"
+#else
+#define fxfg_trace_event(...) ((void)0)
+#define fxfg_trace_dump(...) ((void)0)
+#define fxfg_trace_inherit(...) ((void)0)
 #endif
 #import <QuartzCore/QuartzCore.h>
 #include <math.h>
@@ -133,7 +138,7 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
         dispatch_async(self->_presentThread, ^{
             @autoreleasepool {
                 BOOL submitted = ready && [self presentReal:real onLayer:layer generated:generated
-                                                  interval:interval deadline:deadline generatedTargetAt:generatedAt realTargetAt:realAt feedback:feedback];
+                                                  interval:interval deadline:deadline generatedTargetAt:generatedAt realTargetAt:realAt producer:done feedback:feedback];
                 NSArray<dispatch_block_t> *callbacks;
                 @synchronized(self) {
                     self->_busy = NO;
@@ -151,18 +156,28 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
 - (BOOL)presentReal:(id<MTLTexture>)real onLayer:(CAMetalLayer *)layer generated:(id<MTLTexture>)generated
            interval:(CFTimeInterval)interval deadline:(CFTimeInterval)deadline
    generatedTargetAt:(CFTimeInterval)generatedAt realTargetAt:(CFTimeInterval)realAt
-           feedback:(void (^)(BOOL, CFTimeInterval))feedback {
+           producer:(id<MTLCommandBuffer>)producer feedback:(void (^)(BOOL, CFTimeInterval))feedback {
     if (layer.hidden || !layer.allowsNextDrawableTimeout || layer.framebufferOnly ||
         layer.presentsWithTransaction || layer.maximumDrawableCount != 3 ||
         layer.drawableSize.width != real.width || layer.drawableSize.height != real.height) return NO;
     // Preflight the real copy before committing either drawable. The serial queue is
     // the sole acquisition owner and orders the generated frame before its endpoint.
     BOOL eligibleMidpoint = generated && (deadline == 0 || CACurrentMediaTime() < deadline);
+    fxfg_trace_event(producer,"drawable_mid_begin",deadline,realAt);
+    CFTimeInterval acquisition=CACurrentMediaTime();
     id<CAMetalDrawable> midpoint = eligibleMidpoint ? [layer nextDrawable] : nil;
+    fxfg_trace_event(producer,"drawable_mid_end",CACurrentMediaTime()-acquisition,midpoint!=nil);
     if (generated && !midpoint)
         traceMidpoint(eligibleMidpoint ? FXFGMidpointDrawableUnavailable : FXFGMidpointExpiredBeforeDrawable, deadline);
+    fxfg_trace_event(producer,"drawable_real_begin",deadline,realAt);
+    acquisition=CACurrentMediaTime();
     id<CAMetalDrawable> realDrawable = [layer nextDrawable];
+    double waited=CACurrentMediaTime()-acquisition;
+    fxfg_trace_event(producer,"drawable_real_end",waited,realDrawable!=nil);
+    if (waited>.010 && deadline>0 && CACurrentMediaTime()>deadline)
+        fxfg_trace_dump("real_drawable_wait_missed_midpoint");
     id<MTLCommandBuffer> realBuffer = [_queue commandBuffer];
+    fxfg_trace_inherit(producer,realBuffer);
     if (![self encode:real into:realDrawable buffer:realBuffer]) return NO;
     id<MTLCommandBuffer> submittedMidpoint = nil;
     if (midpoint && (deadline == 0 || CACurrentMediaTime() < deadline)) {
@@ -177,6 +192,7 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
                 [midpointBuffer presentDrawable:midpoint atTime:generatedAt];
             else
                 [midpointBuffer presentDrawable:midpoint afterMinimumDuration:interval / 2];
+            fxfg_trace_event(producer,"midpoint_commit",generatedAt,deadline);
             [midpointBuffer commit];
             traceMidpoint(FXFGMidpointSubmitted, deadline);
         } else {
@@ -199,8 +215,10 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
         [realBuffer presentDrawable:realDrawable afterMinimumDuration:generated ? interval / 2 : interval];
     else
         [realBuffer presentDrawable:realDrawable];
+    fxfg_trace_event(producer,"real_commit",realAt,0);
     [realBuffer commit];
     [realBuffer waitUntilCompleted];
+    fxfg_trace_event(producer,"present_gpu_done",realBuffer.GPUStartTime,realBuffer.GPUEndTime);
     return realBuffer.status == MTLCommandBufferStatusCompleted &&
            (!submittedMidpoint || submittedMidpoint.status == MTLCommandBufferStatusCompleted);
 }
