@@ -16,7 +16,28 @@ Use the [acceptance guide](docs/testing/acceptance.md) for scoped probes and liv
 
 Protect production FX, its sessions, preferences, disks and game state, the historical source image and the immutable BASELINE. Before writing to DEV-NATIVE, establish that the authenticated Guest is running on the bound DEV disk and that the affected paths are isolated. Recheck the affected binding when the process, disk, boot or access changes. A disconnected Guest with confirmed isolation can receive components and run experiments.
 
-Use the existing historical CoW clone. Keep writable Steam tools, runtimes, prefixes and game caches isolated. Normal shared system compiler caches are fine. Before going online, verify account authorization, Steam Cloud protection and a viable recovery path. Use the controlled launcher’s `--online` mode for an authorized networked run and match it with `--verify-running --online`. Use official Steam authorization and the game's security checks. Preserve game settings. Judge workload size from live host conditions and avoid VM experiments that could interfere with an active user session.
+Use the existing historical CoW clone. Keep writable Steam tools, runtimes, prefixes and game caches isolated. Normal shared system compiler caches are fine. Before going online, verify account authorization, Steam Cloud protection and a viable recovery path. Use the controlled launcher’s `--online` mode for an authorized networked run and match it with `--verify-running --online`. Use official Steam authorization and the game's security checks. Preserve game settings.
+
+### Standing FXFG development authorization
+
+The repository owner authorizes independent source work, builds and GitHub
+Actions, starting/stopping/restarting the bound test FX, ordinary SteamOS and
+game-window operation, cold/hot launches, bridge checks, graphics/FXFG mode
+changes, diagnosis, internal packaging/signing preparation and Codex handoff.
+Routine decisions and these actions do not require per-step confirmation.
+An unlocked console, recent input, an ordinary foreground app, expected FX
+window activation, or a memory-pressure warning alone does not block testing.
+Do not gate on an idle timer or require a specific desktop state. Account for
+real resource exhaustion and stop only on concrete evidence of risk or a
+conflicting workload. Report the specific evidence and condition when blocked.
+
+Preserve user data, test images and the official environment. Do not interfere
+with another live test, join multiplayer, change VM CPU/RAM/GPU allocation,
+expose secrets, bypass EAC or system safeguards, reduce acceptance thresholds
+or publish an FXFG release/change Stable without explicit authorization. Do not
+let incomplete optional statistics, an unanswered handoff or a checkpoint stop
+independent work. Reuse valid evidence and choose a different verifiable
+implementation when the current route cannot be made to work.
 
 At version close, update the current summary in Project Status and its existing handoff where needed. Update ROADMAP or CHANGELOG only for changes to milestones or release notes.
 

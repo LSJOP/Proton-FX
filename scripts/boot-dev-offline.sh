@@ -114,8 +114,19 @@ if [[ ${1:-} == --preflight ]]; then
     echo "DEV image binding and FX signature verified."
     exit 0
 fi
-if pgrep -x steamac-vm >/dev/null || pgrep -x gvproxy >/dev/null; then
-    echo "FX is active. Defer this VM boot until the host session is idle." >&2
+# Stop for an active FX worker or a held DEV image, not desktop activity.
+if pids=$(/usr/bin/pgrep -x steamac-vm 2>&1); then
+    echo "Cannot start a second DEV VM: existing FX worker PID(s): $pids" >&2
+    exit 1
+elif [[ $? != 1 || -n $pids ]]; then
+    echo "Could not verify whether an FX worker is running." >&2
+    exit 1
+fi
+if disk_holders=$(/usr/sbin/lsof -n -t "$disk" 2>&1); then
+    echo "Cannot boot the bound DEV image: it is held by PID(s): $disk_holders" >&2
+    exit 1
+elif [[ $? != 1 || -n $disk_holders ]]; then
+    echo "Could not verify whether the bound DEV image is in use." >&2
     exit 1
 fi
 umask 077

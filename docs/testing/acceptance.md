@@ -6,6 +6,18 @@ Exercise the affected install, upgrade, relaunch or rollback path when the insta
 
 Confirm the DEV binding and isolation for writes. Use an authenticated serial console or SSH. Before a live Steam run, confirm account authorization, a recovery path and Cloud protection in the signed-in DEV client. Cloud has re-enabled at login in prior runs. Record runtime evidence with the relevant component fingerprints.
 
+## Starting an authorized FXFG test
+
+Use the standing authorization in [AGENTS.md](../../AGENTS.md#standing-fxfg-development-authorization).
+Before launch check the exact FX/image binding, existing processes, open disk
+and required listeners; do not take over another test. Recent input and memory
+pressure readings are diagnostic context, not readiness gates on their own.
+Normal activation of the test FX and operation of its window are authorized.
+If an actual resource or ownership conflict occurs, record the exact
+observation and test condition and stop or restore only the owned session.
+This is separate from proving that the game layer was actually visible and
+presenting during the recorded acceptance interval.
+
 ## FXFG Beta core gate
 
 For HD2FXNative v1.6.1-beta.8, accept the exact FXFG package only after all of the
