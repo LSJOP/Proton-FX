@@ -434,3 +434,11 @@ arbitrary outer-shell Wine or start a second server. The same-server HWND
 query needs a supported existing Steam Runtime launch path, or another
 upstream-verifiable Guest-to-WMTR ownership join. The Win32 helper was not
 run and no generated FPS or Beta integration is claimed.
+
+Valve documents a per-title Steam Runtime launch service in the
+[Proton Linux debugging guide](https://github.com/ValveSoftware/Proton/blob/proton_11.0/docs/DEBUGGING-LINUX.md#getting-shell-inside-of-the-steam-runtime).
+The next read-only check queries the existing App553850 bus owner without
+activating a service or changing Steam launch options. Only the verified
+same-user service executable whose process and mount/net/user namespaces
+match the exact game qualifies. This route is not assumed to be enabled
+on everyone's SteamOS and has not yet been queried inside an owned live run.
