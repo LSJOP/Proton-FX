@@ -11,7 +11,7 @@ import re
 import stat
 import subprocess
 
-from fxfg_guest_focus import APP_ID, FocusedGame, _process
+from fxfg_guest_focus import APP_ID, FocusedGame, _GAME_SCOPE, _process
 from fxfg_wineserver_identity import _namespaces
 
 _ACTOR = re.compile(r"steam-runtime-launcher-service|(?:aarch64-linux-gnu-|x86_64-linux-gnu-)?srt-launcher-service")
@@ -46,6 +46,51 @@ def bind_owner(uid, game_namespaces, *, lookup_owner, lookup_pid, process):
     return Service(owner, pid, started)
 
 
+def bind_unique_owner(uid, game_namespaces, scope, *, list_owners, lookup_pid, process, scope_of):
+    """Only an existing unique name whose actor shares the exact Steam scope."""
+    if not isinstance(scope, str) or not _GAME_SCOPE.fullmatch(scope.rsplit("/", 1)[-1]):
+        raise ServiceRefused("Exact Steam app scope required")
+
+    def candidate():
+        rows = list_owners()
+        if not isinstance(rows, str) or len(rows) > 65536 or rows.count("\n") > 512:
+            raise ServiceRefused("User bus metadata unavailable or too large")
+        matches = []
+        for row in rows.splitlines():
+            fields = row.split(maxsplit=2)
+            if (len(fields) < 2 or not _OWNER.fullmatch(fields[0])
+                    or not re.fullmatch(r"[0-9]{1,10}", fields[1])):
+                continue
+            owner, pid = fields[0], int(fields[1])
+            if pid < 2:
+                continue
+            try:
+                level = scope_of(pid)
+                if level != scope:
+                    continue
+                born, account, ns, executable = process(pid)
+            except (OSError, ServiceRefused):
+                # A disappeared process cannot match a second live bracket.
+                continue
+            if account == uid and ns == game_namespaces and _ACTOR.fullmatch(executable):
+                if type(born) is int and born > 0:
+                    matches.append(Service(owner, pid, born))
+        if len(matches) != 1:
+            raise ServiceRefused("No unique existing Steam launch connection in exact game scope")
+        return matches[0]
+
+    first = candidate()
+    if lookup_pid(first.owner) != first.pid or candidate() != first or lookup_pid(first.owner) != first.pid:
+        raise ServiceRefused("Launcher connection changed during unique-name proof")
+    return first
+
+
+def _scope(pid):
+    rows = (Path("/proc") / str(pid) / "cgroup").read_text().splitlines()
+    scopes = [row[3:] for row in rows if row.startswith("0::")]
+    return scopes[0] if len(scopes) == 1 else None
+
+
 def _metadata(pid):
     root = Path("/proc") / str(pid)
     fields = (root / "stat").read_text().rpartition(") ")[2].split()
@@ -56,7 +101,10 @@ def _metadata(pid):
 
 
 def read_game_service(focus):
-    if not isinstance(focus, FocusedGame) or _process(focus.linux_pid)[0] != focus.linux_start:
+    if not isinstance(focus, FocusedGame):
+        raise ServiceRefused("Game process unverified")
+    process_epoch = _process(focus.linux_pid)
+    if process_epoch[0] != focus.linux_start:
         raise ServiceRefused("Game process epoch changed")
     uid = os.getuid()
     socket = Path(f"/run/user/{uid}/bus")
@@ -66,13 +114,15 @@ def read_game_service(focus):
     game = Path("/proc") / str(focus.linux_pid)
     namespaces = _namespaces(game)
 
-    def call(method, value):
+    def busctl(*args):
         return subprocess.run(["/usr/bin/busctl", f"--address=unix:path={socket}",
-                               "--no-pager", "--timeout=500ms", "call",
-                               "org.freedesktop.DBus", "/org/freedesktop/DBus",
-                               "org.freedesktop.DBus", method, "s", value],
+                               "--no-pager", "--timeout=500ms", *args],
                               check=True, text=True, timeout=.75, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL).stdout.strip()
+
+    def call(method, value):
+        return busctl("call", "org.freedesktop.DBus", "/org/freedesktop/DBus",
+                      "org.freedesktop.DBus", method, "s", value)
 
     def lookup_owner():
         reply = call("GetNameOwner", f"com.steampowered.App{APP_ID}")
@@ -84,10 +134,21 @@ def read_game_service(focus):
         return int(reply.group(1)) if reply else None
 
     try:
-        service = bind_owner(uid, namespaces, lookup_owner=lookup_owner,
-                             lookup_pid=lookup_pid, process=_metadata)
+        name = f"com.steampowered.App{APP_ID}"
+        presence = call("NameHasOwner", name)
+        if presence == "b true":
+            service = bind_owner(uid, namespaces, lookup_owner=lookup_owner,
+                                 lookup_pid=lookup_pid, process=_metadata)
+        elif presence == "b false":
+            service = bind_unique_owner(uid, namespaces, process_epoch[1],
+                                        list_owners=lambda: busctl("--unique", "--no-legend", "list"),
+                                        lookup_pid=lookup_pid, process=_metadata, scope_of=_scope)
+            if call("NameHasOwner", name) != "b false":
+                raise ServiceRefused("Per-title owner appeared during unique-name proof")
+        else:
+            raise ServiceRefused("Malformed D-Bus ownership response")
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         raise ServiceRefused("No verified per-title Steam Runtime service") from error
-    if _process(focus.linux_pid)[0] != focus.linux_start or _namespaces(game) != namespaces:
+    if _process(focus.linux_pid) != process_epoch or _namespaces(game) != namespaces:
         raise ServiceRefused("Game process epoch changed")
     return service

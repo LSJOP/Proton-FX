@@ -451,3 +451,12 @@ callbacks. Numeric booleans, transitions, foreign workers, and callbacks
 outside the batch clock bounds refuse the measurement. This entry is tested
 with synthetic transport fixtures and still awaits the authenticated live
 HWND witness; no new native artifact or deployment was needed.
+
+A read-only match for the well-known per-app Steam Runtime service did not
+qualify on the owned native run. Valve also documents an existing unique
+D-Bus connection name. Try that route only when the named alias has no owner.
+Require exactly one known launcher executable with the same UID, mount/net/user
+namespaces and full Steam AppID scope as the actual game. Recheck PID, start
+ticks, same owner and uniqueness between daemon snapshots. Never activate a
+service or execute a helper merely because a connection name exists. This is
+not live HWND, rendering or performance acceptance.
