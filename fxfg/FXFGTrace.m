@@ -37,7 +37,10 @@ void fxfg_trace_bind(id<MTLCommandBuffer> buffer,uint64_t generation,uint64_t fr
 void fxfg_trace_inherit(id<MTLCommandBuffer> parent,id<MTLCommandBuffer> child) {
     if(!enabled() || !child) return;
     NSData *value=objc_getAssociatedObject(parent,&frameKey);
-    if(value) objc_setAssociatedObject(child,&frameKey,value,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if(value.length==sizeof(Frame)) {
+        Frame frame; [value getBytes:&frame length:sizeof(frame)];
+        fxfg_trace_bind(child,frame.generation,frame.frame);
+    }
 }
 void fxfg_trace_event(id<MTLCommandBuffer> buffer,const char *stage,double a,double b) {
     if(!enabled()) return;

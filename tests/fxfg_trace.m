@@ -12,7 +12,7 @@ int main(int argc,const char **argv) {
         assert(argc==2);
         setenv("PROTON_FX_FXFG_TRACE",argv[1],1);
         TraceBuffer *source=[TraceBuffer new],*child=[TraceBuffer new];
-        source.commandQueue=[NSObject new];child.commandQueue=source.commandQueue;
+        source.commandQueue=[NSObject new];child.commandQueue=[NSObject new];
         fxfg_trace_bind((id)source,7,64);
         fxfg_trace_inherit((id)source,(id)child);
         for(unsigned i=0;i<9000;++i) fxfg_trace_event((id)child,"test",i,0);
@@ -30,7 +30,7 @@ int main(int argc,const char **argv) {
         for(unsigned i=1;i<=8192;++i) {
             NSDictionary *entry=[NSJSONSerialization JSONObjectWithData:[lines[i] dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
             assert([entry[@"serial"] unsignedIntValue]==i+808);
-            assert([entry[@"queue"] unsignedIntValue]==1);
+            assert([entry[@"queue"] unsignedIntValue]==2);
             assert([entry[@"generation"] unsignedIntValue]==7 && [entry[@"frame"] unsignedIntValue]==64);
         }
         puts("bounded trace rollover, frame/queue inheritance and single dump passed");
