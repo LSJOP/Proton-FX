@@ -1,6 +1,8 @@
 #import "FXFGNativeFixture.h"
 #import <QuartzCore/QuartzCore.h>
 #include <math.h>
+#include <stdatomic.h>
+#include <stdio.h>
 
 // The controlled object/depth values are from tests/fxfg_gpu.m. A single
 // fullscreen render pass writes the synthetic color/depth/motion on the FX
@@ -36,12 +38,14 @@ static id<MTLTexture> fixtureTexture(id<MTLTexture> like, MTLPixelFormat format)
     id<MTLTexture> _depth, _motion;
     uint64_t _last, _anchorFrame;
     CFTimeInterval _anchorTime;
+    _Atomic(double) _phaseCorrection;
     unsigned _rate;
 }
 - (instancetype)initWithColor:(id<MTLTexture>)color {
     if (!(self=[super init]) || color.width!=1920 || color.height!=1080 ||
         (color.pixelFormat!=MTLPixelFormatRGB10A2Unorm && color.pixelFormat!=MTLPixelFormatBGRA8Unorm))
         return nil;
+    atomic_init(&_phaseCorrection, NAN);
     NSError *error = nil;
     id<MTLLibrary> lib = [color.device newLibraryWithSource:oracle options:nil error:&error];
     if (!lib) return nil;
@@ -88,7 +92,9 @@ static id<MTLTexture> fixtureTexture(id<MTLTexture> like, MTLPixelFormat format)
     // quarter-frame of playout lead fits the three-drawable pipeline: the
     // previous midpoint is due before the next producer, leaving two slots
     // for the new pair. Do not slide the clock on late frames or mask misses.
-    *realTarget = fma((double)(pair.currentColor.frame - _anchorFrame), dt, _anchorTime);
+    const double correction = atomic_load_explicit(&_phaseCorrection, memory_order_relaxed);
+    *realTarget = fma((double)(pair.currentColor.frame - _anchorFrame), dt,
+                      _anchorTime + (isfinite(correction) ? correction : 0));
     const BOOL continuous = _last && pair.previousColor.frame == _last;
     _last = pair.currentColor.frame;
     if (!continuous) return nil;
@@ -114,5 +120,19 @@ static id<MTLTexture> fixtureTexture(id<MTLTexture> like, MTLPixelFormat format)
         .configuration=rate,.motionCalibrationVerified=true
     };
     return scene;
+}
+- (void)observeRealPresentedAt:(CFTimeInterval)presented requestedAt:(CFTimeInterval)requested {
+    // The controlled oracle runs on the verified 120 Hz screen. Align the
+    // request to the actual scanout phase once during warmup. Request inside
+    // the target refresh period to avoid landing on a compositor boundary.
+    const double refreshPeriod = 1.0 / 120.0;
+    if (!isfinite(presented) || !isfinite(requested) || requested <= 0 ||
+        fabs(presented - requested) > 2 * refreshPeriod) return;
+    double expected = atomic_load_explicit(&_phaseCorrection, memory_order_relaxed);
+    if (isfinite(expected)) return;
+    const double correction = remainder(presented - requested - refreshPeriod / 4, refreshPeriod);
+    if (atomic_compare_exchange_strong_explicit(&_phaseCorrection, &expected, correction,
+                                                memory_order_relaxed, memory_order_relaxed))
+        fprintf(stderr, "FXFG_FIXTURE_CLOCK calibrated phase_ms=%.3f\n", correction * 1000);
 }
 @end

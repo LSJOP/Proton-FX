@@ -306,14 +306,20 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
     // duration is only the stock scheduling interval, not a camera time source.
     double interval = fixture ? 1.0/rate : generated
         ? scene.interval.currentPresentation-scene.interval.previousPresentation : duration;
+    const double realAt = fixture ? fixtureRealAt : generated ? decision.realAt : 0;
+    FXFGNativeFixture *clock = fixture ? state.fixture : nil;
     fxfg_offscreen_record_request(epoch);
     BOOL accepted = [state.presenter offerReal:real generated:generated after:buffer
-        frameInterval:interval latestGeneratedAt:generated ? decision.generatedAt : 0 realTargetAt:fixture ? fixtureRealAt : generated ? decision.realAt : 0
+        frameInterval:interval latestGeneratedAt:generated ? decision.generatedAt : 0 realTargetAt:realAt
         feedback:^(BOOL midpoint, CFTimeInterval time) {
             fxfg_offscreen_record_feedback(epoch, midpoint, fixture, time);
-            if (fixture) fprintf(stderr, "FXFG_RECEIPT fixture-%d-%u-%llu,%llu,%s,%.9f\n",
-                getpid(),rate,(unsigned long long)generation,(unsigned long long)frame,
-                midpoint ? "generated" : "real",time);
+            if (fixture) {
+                if (!midpoint && epoch == fxfg_offscreen_epoch())
+                    [clock observeRealPresentedAt:time requestedAt:realAt];
+                fprintf(stderr, "FXFG_RECEIPT fixture-%d-%u-%llu,%llu,%s,%.9f\n",
+                    getpid(),rate,(unsigned long long)generation,(unsigned long long)frame,
+                    midpoint ? "generated" : "real",time);
+            }
             else if (getenv("WMTR_PRESENT_TRACE")) fprintf(stderr,
                 "FXFG_OFFSCREEN %llu,%llu,%s,%.9f\n",(unsigned long long)generation,
                 (unsigned long long)frame,midpoint ? "generated" : "real",time);
