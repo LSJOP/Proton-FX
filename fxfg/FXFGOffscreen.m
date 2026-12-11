@@ -8,12 +8,40 @@
 #include "FXFGHistory.h"
 #include <math.h>
 #include <stdatomic.h>
+#include <stdio.h>
 #include <unistd.h>
 
 @implementation FXFGOffscreenScene
 @end
 
 static atomic_uint_fast64_t nextGeneration = 1;
+
+// Opt-in fixture diagnostics. Report each boundary at most once per executor;
+// do not log resource identities, raw handles or any scene data.
+typedef enum {
+    FXFGTraceStockAcquire, FXFGTraceRejectedLayer, FXFGTraceOffscreenAcquire,
+    FXFGTraceStockSubmit, FXFGTraceOffscreenSubmit, FXFGTraceFixtureSize,
+    FXFGTraceFixtureInitFailed, FXFGTraceFixtureEnter
+} FXFGFixtureTraceStage;
+
+static void fixtureTrace(FXFGFixtureTraceStage stage, const char *label,
+                         double width, double height, unsigned format,
+                         BOOL hidden, BOOL attached, BOOL framebufferOnly, BOOL transaction) {
+    static dispatch_once_t once;
+    static BOOL enabled;
+    static atomic_uint seen;
+    dispatch_once(&once, ^{
+        const char *value = getenv("PROTON_FX_FXFG_FIXTURE_TRACE");
+        enabled = value && !strcmp(value, "1");
+    });
+    if (!enabled) return;
+    unsigned mask = 1u << stage;
+    if (atomic_load_explicit(&seen, memory_order_relaxed) & mask) return;
+    if (atomic_fetch_or_explicit(&seen, mask, memory_order_relaxed) & mask) return;
+    fprintf(stderr, "FXFG_FIXTURE_TRACE %s size=%.0fx%.0f format=%u hidden=%d attached=%d framebuffer_only=%d transaction=%d\n",
+        label, width, height, format, !!hidden, !!attached, !!framebufferOnly, !!transaction);
+}
+
 
 @interface FXFGOffscreenLayer : NSObject {
 @public
@@ -85,7 +113,10 @@ BOOL fxfg_offscreen_colors(id object, FXFGOffscreenColors *colors) {
 
 id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
     static char key;
-    if (!objc_getAssociatedObject(layer, &key) && !fxfg_offscreen_requested()) return nil;
+    if (!objc_getAssociatedObject(layer, &key) && !fxfg_offscreen_requested()) {
+        fixtureTrace(FXFGTraceStockAcquire, "stock_acquire", 0, 0, 0, NO, NO, NO, NO);
+        return nil;
+    }
     @synchronized(layer) {
         FXFGOffscreenLayer *state = objc_getAssociatedObject(layer, &key);
         if (state && dispatch_semaphore_wait(state.slot, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) {
@@ -100,7 +131,11 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
             isfinite(size.width) && isfinite(size.height) && size.width >= 1 && size.height >= 1 &&
             size.width <= 8192 && size.height <= 8192;
         id<MTLTexture> first = state.textures.firstObject;
-        if (!state && !eligible) return nil;
+        if (!state && !eligible) {
+            fixtureTrace(FXFGTraceRejectedLayer, "rejected_layer", size.width, size.height, (unsigned)layer.pixelFormat,
+                layer.hidden, layer.superlayer != nil, layer.framebufferOnly, layer.presentsWithTransaction);
+            return nil;
+        }
         if (state && (!eligible || state.epoch != epoch || state.failed ||
                       first.width != size.width || first.height != size.height ||
                       first.pixelFormat != layer.pixelFormat || first.device != layer.device)) {
@@ -138,6 +173,8 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
         target.owner = state;
         target.loan = loan;
         *handled = YES;
+        fixtureTrace(FXFGTraceOffscreenAcquire, "offscreen_acquire", size.width, size.height,
+            (unsigned)layer.pixelFormat, NO, YES, NO, NO);
         return target;
     }
 }
@@ -192,7 +229,10 @@ static id<MTLTexture> encodeScene(FXFGOffscreenTarget *t, id<MTLCommandBuffer> b
 
 BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double duration,
                                  FXFGOffscreenScene *scene) {
-    if (![object isKindOfClass:FXFGOffscreenTarget.class]) return NO;
+    if (![object isKindOfClass:FXFGOffscreenTarget.class]) {
+        fixtureTrace(FXFGTraceStockSubmit, "stock_submit", 0, 0, 0, NO, NO, NO, NO);
+        return NO;
+    }
     FXFGOffscreenTarget *target = object;
     FXFGOffscreenLayer *state;
     @synchronized(target) {
@@ -208,6 +248,11 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
     id<MTLTexture> real = target.texture;
     const char *mode = getenv("PROTON_FX_FXFG_FIXTURE_RATE");
     const unsigned rate = !mode ? 0 : !strcmp(mode,"30") ? 30 : !strcmp(mode,"60") ? 60 : 0;
+    fixtureTrace(FXFGTraceOffscreenSubmit, "offscreen_submit", real.width, real.height,
+        (unsigned)real.pixelFormat, NO, YES, NO, NO);
+    if (rate && !scene && (real.width != 1920 || real.height != 1080))
+        fixtureTrace(FXFGTraceFixtureSize, "fixture_extent_mismatch", real.width, real.height,
+            (unsigned)real.pixelFormat, NO, YES, NO, NO);
     BOOL fixture = NO;
     if (@available(macOS 26.0,*)) fixture = rate && !scene && real.width == 1920 &&
         real.height == 1080 && state.epoch == fxfg_offscreen_epoch();
@@ -216,6 +261,9 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
             state.fixture = [[FXFGNativeFixture alloc] initWithColor:real];
             state.fixtureUnavailable = state.fixture == nil;
         }
+        fixtureTrace(state.fixture ? FXFGTraceFixtureEnter : FXFGTraceFixtureInitFailed,
+            state.fixture ? "fixture_enter" : "fixture_init_failed", real.width, real.height,
+            (unsigned)real.pixelFormat, NO, YES, NO, NO);
         scene = [state.fixture encodeOn:buffer color:real
             pair:(FXFGOffscreenColors){.previousColor=stamp(target,true),.currentColor=stamp(target,false)}
             rate:rate];
