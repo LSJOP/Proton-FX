@@ -192,7 +192,7 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
                 }];
                 if (realAt>0) [cb presentDrawable:midpoint atTime:generatedAt];
                 else [cb presentDrawable:midpoint afterMinimumDuration:interval/2];
-                fxfg_trace_event(producer,"midpoint_commit",generatedAt,deadline);
+                fxfg_trace_event(cb,"midpoint_commit",generatedAt,deadline);
                 [cb commit];
                 traceMidpoint(FXFGMidpointSubmitted,deadline);
             } else traceMidpoint(FXFGMidpointCopyOrDeadline,deadline);
@@ -230,10 +230,10 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
         [realBuffer presentDrawable:realDrawable afterMinimumDuration:generated ? interval / 2 : interval];
     else
         [realBuffer presentDrawable:realDrawable];
-    fxfg_trace_event(producer,"real_commit",realAt,0);
+    fxfg_trace_event(realBuffer,"real_commit",realAt,0);
     [realBuffer commit];
     [realBuffer waitUntilCompleted];
-    fxfg_trace_event(producer,"present_gpu_done",realBuffer.GPUStartTime,realBuffer.GPUEndTime);
+    fxfg_trace_event(realBuffer,"present_gpu_done",realBuffer.GPUStartTime,realBuffer.GPUEndTime);
     return realBuffer.status == MTLCommandBufferStatusCompleted &&
            (!submittedMidpoint || submittedMidpoint.status == MTLCommandBufferStatusCompleted);
 }
