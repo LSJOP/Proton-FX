@@ -83,6 +83,8 @@ jobs:
         with:
           path: .local/build/fxfg-source-*/work/cache/dxmt
           key: fxfg-dxmt-source-v2
+      - name: Verify the FXFG delivery wire fixture (ephemeral key only)
+        run: bash tests/test_fxfg_delivery.sh
       - name: Check the pinned development host (compile and ABI exports only)
         run: |
           set -euo pipefail

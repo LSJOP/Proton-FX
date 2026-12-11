@@ -47,11 +47,11 @@ installed FX App.
 
 ### Feed wire profile and trust
 
-Use the [launcher schema-1 draft at b5ae5e2](https://github.com/LSJOP/helldivers2-fx-launcher/blob/b5ae5e2/native-app/Services/FXGamePerformance.swift)
-as the compatibility baseline. The following wire profile is the component
-owner's input for launcher integration. The launcher transaction draft on the same branch is still uncommitted. Its
-current typed fields inform the proposed additions below; confirm an identical
-fixture from committed launcher code before enabling production.
+Use [launcher d734cf1](https://github.com/LSJOP/helldivers2-fx-launcher/blob/d734cf1/native-app/Core/FXFGComponent.swift)
+as the committed compatibility baseline. The launcher implements the Beta
+schema, exact signed inventory, transactions, and worker controls with its
+production trust settings still disabled. The counterpart does not yet check
+the proposed additive `fxGitCommit` or require complete target-layer evidence.
 
 | Object | Wire contract |
 |---|---|
@@ -108,6 +108,30 @@ fixtures until counterpart verification and protected custody are in place.
    through its signed update channel or equivalent authenticated owner
    decision; do not authorize a new key from the compromised feed. A
    component rollback cannot rewrite the pinned trust root.
+
+### Internal delivery entry points
+
+`scripts/fxfg_delivery.swift inventory PAYLOAD` writes the precise inventory
+for a prepared owner-reviewed component directory. Supply the exact launcher
+schema-1 feed (without a public `payloadBaseURL` for a bundled-only delivery).
+`sign FEED PAYLOAD APPROVAL EVIDENCE PINNED_PUBLIC_KEY PRIVATE_KEY SIG_OUT`
+signs the original feed bytes after verifying that the payload matches its
+inventoried bytes and a separately approved acceptance record matches its
+feed, component, evidence and pinned signing identity. The approval JSON
+must contain `evidenceSHA256`, `feedSHA256`, `sourceCommit`,
+`componentVersion` and `signingKeySHA256`. Approval is an operational
+responsibility of the runtime/release owners: the helper checks binding, not
+the truth of gameplay evidence. Signing inputs are raw CryptoKit Ed25519
+representations. Invoke signing only in the authorized isolated signer;
+do not commit or archive a private key or approval credentials.
+`verify FEED PAYLOAD SIG PINNED_PUBLIC_KEY` independently verifies that
+same detached signature and same staged bytes. The helper does not publish
+or activate anything.
+
+The Mac fixture `bash tests/test_fxfg_delivery.sh` uses an ephemeral test-only
+key. Set `FXFG_LAUNCHER_COMPONENT_SOURCE` to the absolute path to the matching
+launcher's `Core/FXFGComponent.swift` for a check against its actual parser
+and tree verifier. Source/fixture success is not in-game component acceptance.
 
 Current candidate scope, not a compatibility claim: arm64, signed FX 1.10.1
 (`SteamacGitCommit` prefix `62e3371f3a`, upstream commit

@@ -1,0 +1,162 @@
+#!/usr/bin/env swift
+import CryptoKit
+import Foundation
+
+// Package/sign/verify the launcher's raw Ed25519 wire format. A release or
+// signing job must establish the truth of the acceptance record independently.
+struct DeliveryError: Error, CustomStringConvertible {
+    let description: String
+    init(_ description: String) { self.description = description }
+}
+func require(_ condition: Bool, _ message: String) throws {
+    guard condition else { throw DeliveryError(message) }
+}
+func hash(_ bytes: Data) -> String {
+    SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+}
+struct Inventory: Codable, Equatable {
+    let path, sha256: String
+    let bytes: Int64
+}
+struct Acceptance: Codable {
+    let realGame, p0Fixed, fiveMinutes, targetWindow, basicQuality, dynamicControl, safeFallback, officialRestore, launcherIndependent: Bool
+    var passed: Bool { realGame && p0Fixed && fiveMinutes && targetWindow && basicQuality && dynamicControl && safeFallback && officialRestore && launcherIndependent }
+}
+struct Manifest: Codable {
+    let schema: Int
+    let version, channel, sourceCommit, fxVersion, fxBuild, fxGitCommit, officialWMTRSHA256: String
+    let wmtrABI, controlSchema: Int
+    let minimumMacOS, architecture, protonMode, graphicsMode: String
+    let acceptance: Acceptance
+    let files: [Inventory]
+    let payloadBaseURL: URL?
+}
+struct Feed: Codable {
+    let schema, revision: Int
+    let channel: String
+    let expires: Date
+    let revoked: [String]
+    let component: Manifest?
+}
+struct Approval: Decodable {
+    let evidenceSHA256, feedSHA256, sourceCommit, componentVersion, signingKeySHA256: String
+}
+let fm = FileManager.default
+let required = Set(["libwmtr_host.dylib", "FXFGInputs.metallib", "FG-Metal-LICENSE.txt", "FG-Metal-SOURCE.md"])
+let maxFile = Int64(256 * 1024 * 1024)
+let maxTotal = Int64(512 * 1024 * 1024)
+func hex(_ value: String, _ length: Int) -> Bool {
+    value.count == length && value.utf8.count == length &&
+        value.utf8.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+}
+func safePath(_ path: String) -> Bool {
+    !path.isEmpty && !path.contains(":") && !path.contains("\\") &&
+        path.utf8.allSatisfy { (32...126).contains($0) } &&
+        path.split(separator: "/", omittingEmptySubsequences: false).allSatisfy { !$0.isEmpty && $0 != "." && $0 != ".." }
+}
+func file(_ path: String) -> URL { URL(fileURLWithPath: path).standardizedFileURL }
+func load(_ url: URL, max: Int64) throws -> Data {
+    let attr = try fm.attributesOfItem(atPath: url.path)
+    try require(attr[.type] as? FileAttributeType == .typeRegular, "expected regular file")
+    let n = (attr[.size] as? NSNumber)?.int64Value ?? -1
+    try require(n > 0 && n <= max, "file exceeds size limit or is empty")
+    let data = try Data(contentsOf: url, options: .mappedIfSafe)
+    try require(data.count == n, "file size changed during read")
+    return data
+}
+func inventory(_ root: URL) throws -> [Inventory] {
+    let rootAttr = try fm.attributesOfItem(atPath: root.path)
+    try require(rootAttr[.type] as? FileAttributeType == .typeDirectory &&
+        root.resolvingSymlinksInPath().standardizedFileURL.path == root.path,
+        "payload root must be a real directory")
+    guard let walker = fm.enumerator(at: root, includingPropertiesForKeys: nil, options: [.producesRelativePathURLs]) else {
+        throw DeliveryError("cannot enumerate payload")
+    }
+    var result: [Inventory] = []
+    var normalized = Set<String>()
+    var total: Int64 = 0
+    for case let url as URL in walker {
+        let path = url.relativePath
+        try require(safePath(path) && normalized.insert(path.lowercased()).inserted, "unsafe or case-colliding payload path")
+        let entry = root.appendingPathComponent(path)
+        let attr = try fm.attributesOfItem(atPath: entry.path)
+        if attr[.type] as? FileAttributeType == .typeDirectory { continue }
+        try require((attr[.referenceCount] as? NSNumber)?.intValue == 1, "links not allowed in payload")
+        let n = (attr[.size] as? NSNumber)?.int64Value ?? -1
+        try require(n > 0 && n <= maxFile && total <= maxTotal - n && result.count < 128, "payload exceeds limits")
+        let data = try load(entry, max: maxFile)
+        result.append(.init(path: path, sha256: hash(data), bytes: Int64(data.count)))
+        total += n
+    }
+    try require(required.isSubset(of: Set(result.map(\.path))), "required FXFG runtime files/notices missing")
+    return result.sorted { $0.path < $1.path }
+}
+func decodeFeed(_ envelope: Data, root: URL) throws -> Feed {
+    let feed = try JSONDecoder().decode(Feed.self, from: envelope)
+    try require(feed.schema == 1 && feed.channel == "beta" && feed.revision >= 0 && feed.expires > Date(), "invalid or expired Beta feed")
+    guard let m = feed.component else { throw DeliveryError("component delivery requires selected manifest") }
+    try require(m.schema == 1 && m.channel == feed.channel && m.controlSchema == 1 && m.wmtrABI == 1 &&
+        m.architecture == "arm64" && !m.fxVersion.isEmpty && !m.fxBuild.isEmpty &&
+        !m.minimumMacOS.isEmpty && !m.protonMode.isEmpty && !m.graphicsMode.isEmpty &&
+        m.version.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$"#, options: .regularExpression) != nil &&
+        hex(m.sourceCommit, 40) && hex(m.fxGitCommit, 10) && hex(m.officialWMTRSHA256, 64) &&
+        !feed.revoked.contains(m.version) && m.acceptance.passed, "component manifest is incompatible, revoked or not accepted")
+    if let base = m.payloadBaseURL {
+        try require(base.scheme == "https" && base.host == "raw.githubusercontent.com" &&
+            base.user == nil && base.password == nil && base.query == nil && base.fragment == nil &&
+            base.pathComponents.count >= 5 && Array(base.pathComponents.prefix(3)) == ["/", "LSJOP", "Proton-FX"] &&
+            hex(base.pathComponents[3], 40), "payload URL must pin an immutable Proton-FX commit on the approved origin")
+    }
+    let actual = try inventory(root)
+    try require(actual == m.files.sorted(by: { $0.path < $1.path }), "payload differs from exact signed inventory")
+    return feed
+}
+func signature(_ path: String) throws -> Data {
+    let data = try load(file(path), max: 128)
+    guard let s = Data(base64Encoded: data), s.count == 64 else { throw DeliveryError("invalid detached signature") }
+    return s
+}
+func main(_ arguments: [String]) throws {
+    switch arguments.first {
+    case "inventory" where arguments.count == 2:
+        let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        FileHandle.standardOutput.write(try enc.encode(inventory(file(arguments[1]))))
+        FileHandle.standardOutput.write(Data([10]))
+    case "sign" where arguments.count == 8:
+        let feed = try load(file(arguments[1]), max: 2 * 1024 * 1024)
+        let component = try decodeFeed(feed, root: file(arguments[2])).component!
+        let approval = try JSONDecoder().decode(Approval.self, from: load(file(arguments[3]), max: 64 * 1024))
+        let evidence = try load(file(arguments[4]), max: 16 * 1024 * 1024)
+        let pinned = try Curve25519.Signing.PublicKey(rawRepresentation: load(file(arguments[5]), max: 32))
+        try require(approval.evidenceSHA256 == hash(evidence) && approval.feedSHA256 == hash(feed) &&
+            approval.sourceCommit == component.sourceCommit && approval.componentVersion == component.version &&
+            approval.signingKeySHA256 == hash(pinned.rawRepresentation), "approval does not match feed, evidence or trusted key")
+        let keyURL = file(arguments[6])
+        let keyAttr = try fm.attributesOfItem(atPath: keyURL.path)
+        let mode = (keyAttr[.posixPermissions] as? NSNumber)?.intValue ?? 0o777
+        try require(mode & 0o077 == 0 && keyAttr[.type] as? FileAttributeType == .typeRegular, "signing key must be private owner-only regular file")
+        let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: load(keyURL, max: 32))
+        try require(privateKey.publicKey.rawRepresentation == pinned.rawRepresentation, "signing key differs from pinned FXFG identity")
+        let sig = try privateKey.signature(for: feed)
+        try sig.base64EncodedData().write(to: file(arguments[7]), options: .withoutOverwriting)
+    case "verify" where arguments.count == 5:
+        let feed = try load(file(arguments[1]), max: 2 * 1024 * 1024)
+        let sig = try signature(arguments[3])
+        let pinned = try Curve25519.Signing.PublicKey(rawRepresentation: load(file(arguments[4]), max: 32))
+        try require(pinned.isValidSignature(sig, for: feed), "signature does not match pinned FXFG key and original feed bytes")
+        let verified = try decodeFeed(feed, root: file(arguments[2]))
+        print("Verified FXFG \(verified.component!.version) revision \(verified.revision), feed SHA-256 \(hash(feed))")
+    default:
+        throw DeliveryError("usage: fxfg_delivery.swift inventory PAYLOAD | sign FEED PAYLOAD APPROVAL EVIDENCE PINNED_PUBLIC_KEY PRIVATE_KEY SIG_OUT | verify FEED PAYLOAD SIG PINNED_PUBLIC_KEY")
+    }
+}
+do {
+    try main(Array(CommandLine.arguments.dropFirst()))
+} catch let error as DeliveryError {
+    FileHandle.standardError.write(Data((error.description + "\n").utf8))
+    exit(1)
+} catch {
+    // External errors can expose private signer paths. Keep workflow logs generic.
+    FileHandle.standardError.write(Data("FXFG delivery operation failed\n".utf8))
+    exit(1)
+}
