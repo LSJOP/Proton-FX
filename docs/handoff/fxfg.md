@@ -40,6 +40,29 @@ Runtime private descriptor handoff are unverified. The next qualification
 is a non-game window in the bound Wine instance, before another title run or
 changing the control from OFF. This probe is outside the shipped files.
 
+### DEV loader transport check · 2026-12-12
+
+The signed FX 1.10.1 offline DEV image passed the host/Guest binding checks
+(no network route, SSH or virtiofs host share). An isolated transport-only
+canary and the existing x86-64 PE/UnixLib pair were staged in the Guest's
+private runtime tmpfs with matching SHA-256. No target window or host claim
+was created, and FXFG stayed off.
+
+Two launch boundaries were reproduced. The installed Runtime 4
+`_v2-entry-point` rejects `--pass-fd` as an unrecognized option. Its bundled
+native ARM64 `pressure-vessel-wrap` advertises and accepts `--pass-fd=FD`; with
+the existing FEX/runtime inputs and no variable directory it stops before
+Wine with `Cannot copy runtime without variable directory`. The synthetic
+receiver collected zero records (launcher exit 1). This is a launcher setup
+refusal, not evidence that Wine rejected the pair or that the frame path
+failed. Next, qualify the FD in the native wrapper and reuse the already
+prepared Runtime 4 variable directory or an existing scoped launcher
+interface without duplicating the runtime. Prove Wine's real create/release
+and the exact Host attachment separately. Keep the launch gate off until
+then. The signed DEV worker shut down, the image was released, and the stock
+WMTR digest was unchanged. Private receipts are under
+`.local/evidence/fxfg-window-wire`.
+
 ## Beta.8 early launcher integration contract (no accepted package)
 
 Runtime version `0.1.0-beta.1` is independent of the launcher and Proton-FX
