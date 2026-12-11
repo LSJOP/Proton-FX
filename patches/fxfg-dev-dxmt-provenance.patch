@@ -3,7 +3,7 @@
 @@ -1,4 +1,7 @@
  #include "d3d11_swapchain.hpp"
 +#ifdef FXFG_DEV_DXMT_PROVENANCE
-+#include "FXFGDevDXMTProbe.h"
++#include "FXFGDevDXMTCompanion.h"
 +#endif
  #include "com/com_guid.hpp"
  #include "config/config.hpp"
@@ -18,25 +18,26 @@
      native_view_ = WMT::CreateMetalViewFromHWND((intptr_t)hWnd, pDevice->GetMTLDevice(), layer_weak_);
 +#ifdef FXFG_DEV_DXMT_PROVENANCE
 +    const auto fxfg_after = fxfg_dxmt_sample_own_window((uintptr_t)hWnd);
-+    // This fixture has no live sink or activation authority.
-+    fxfg_dxmt_capture_create(&fxfg_provenance_, GetCurrentProcessId(), fxfg_before,
-+                             fxfg_after, (uintptr_t)hWnd,
-+                             (obj_handle_t)native_view_, (obj_handle_t)layer_weak_);
++    if (fxfg_dxmt_capture_create(&fxfg_provenance_, GetCurrentProcessId(), fxfg_before,
++                                 fxfg_after, (uintptr_t)hWnd,
++                                 (obj_handle_t)native_view_, (obj_handle_t)layer_weak_) == FXFG_DXMT_EXACT)
++      (void)fxfg_dev_dxmt_event(72, &fxfg_provenance_); // never gate normal rendering
 +#endif
 
      if (!native_view_) {
        ERR("Failed to create metal view, it seems like your Wine has no exported symbols needed by DXMT.");
-@@ -208,6 +221,9 @@
+@@ -208,6 +221,10 @@
    };
 
    ~MTLD3D11SwapChain() {
 +#ifdef FXFG_DEV_DXMT_PROVENANCE
++    (void)fxfg_dev_dxmt_event(73, &fxfg_provenance_);
 +    fxfg_dxmt_capture_release(&fxfg_provenance_);
 +#endif
      device_context_->WaitUntilGPUIdle();
      WMT::ReleaseMetalView(native_view_);
      native_view_ = {};
-@@ -1074,6 +1090,9 @@
+@@ -1074,6 +1091,9 @@
    Com<IMTLDXGIDevice> dxgi_device_;
    WMT::Object native_view_;
    WMT::MetalLayer layer_weak_;
