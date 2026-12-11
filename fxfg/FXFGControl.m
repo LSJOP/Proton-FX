@@ -85,7 +85,7 @@ void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired) {
     if ((epoch & 1) || image) atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
     [drawable addPresentedHandler:^(id<MTLDrawable> presented) {
         BOOL shown = isfinite(presented.presentedTime) && presented.presentedTime > 0;
-        if (image && shown) fprintf(stderr,"FXFG_STOCK_RECEIPT %.9f\n",presented.presentedTime);
+        if (image && shown && !getenv("PROTON_FX_FXFG_TRACE")) fprintf(stderr,"FXFG_STOCK_RECEIPT %.9f\n",presented.presentedTime);
         if (diagnostic) {
             atomic_fetch_add_explicit(acquired ? &acquiredCallbacks : &stockCallbacks, 1, memory_order_relaxed);
             if (shown)
