@@ -275,9 +275,9 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         if (!state.image) state.image=[[FXFGImageInput alloc] initWithQueue:buffer.commandQueue color:real];
         if (!state.image) fxfg_image_record_fallback(FXFGImageUnsupported);
         const double dt=1.0/60.0, now=CACurrentMediaTime();
-        if (!state.imageClock || state.imageClock<now) state.imageClock=now+3*dt;
-        else state.imageClock+=dt;
-        const double realAt=state.imageClock, midpoint=realAt-dt/2;
+        // Refused/busy offers must not accumulate future playout latency.
+        const double realAt=fmin(now+3*dt,fmax(now+1.25*dt,state.imageClock+dt));
+        const double midpoint=realAt-dt/2;
         const uint64_t epoch=state.epoch, frame=target.loan.serial;
         BOOL staged=[state.image encodeOn:buffer previous:state.textures[1-target.loan.slot] current:real
             pair:(FXFGOffscreenColors){stamp(target,true),stamp(target,false)} deadline:midpoint
@@ -308,7 +308,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                     (void)done; state.failed=YES; [target returnSlot:NO];
                 }];
             }];
-        if (staged) return YES;
+        if (staged) { state.imageClock=realAt; return YES; }
     }
     const char *mode = getenv("PROTON_FX_FXFG_FIXTURE_RATE");
     const unsigned rate = !mode ? 0 : !strcmp(mode,"30") ? 30 : !strcmp(mode,"60") ? 60 : 0;
