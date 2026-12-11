@@ -105,6 +105,8 @@ jobs:
           "${RUNNER_TEMP}/fxfg_session_receipts" --dev-lifecycle
           xcrun clang -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_dev_dxmt_probe.c -o "${RUNNER_TEMP}/fxfg_dev_dxmt_probe"
           "${RUNNER_TEMP}/fxfg_dev_dxmt_probe"
+          xcrun clang -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_dev_guest_wire.c -o "${RUNNER_TEMP}/fxfg_dev_guest_wire"
+          "${RUNNER_TEMP}/fxfg_dev_guest_wire"
       - name: Check drawable ordering and original fallback without GPU execution
         run: |
           xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror -I fxfg \
