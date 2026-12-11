@@ -8,7 +8,9 @@ Revisions: 986990fba2adc731cafb0ff91b5a548e6c355baf
 
 Apply MR 10829 patches 1–4 together on the locked Proton-JE Wine revision.
 Use its adaptive queue lock, 1024 buckets and mixed address bits.
-Acquire and release the queue lock without an unnecessary locked exchange on unlock.
+Backport the release-store unlock from patch 4. Keep the existing full
+compare-exchange on acquire because this Wine base lacks its acquire-only
+intrinsic. The x86-64 route uses a locked instruction for either form.
 
 diff --git a/dlls/ntdll/sync.c b/dlls/ntdll/sync.c
 --- a/dlls/ntdll/sync.c
@@ -38,20 +40,20 @@ diff --git a/dlls/ntdll/sync.c b/dlls/ntdll/sync.c
 -    while (InterlockedCompareExchange( lock, -1, 0 ))
 +    unsigned int i;
 +
-+    if (!InterlockedCompareExchangeAcquire( lock, -1, 0 ))
++    if (!InterlockedCompareExchange( lock, -1, 0 ))
 +        return;
 +
 +    for (i = 0; i < 64; i++)
 +    {
          YieldProcessor();
-+        if (!ReadNoFence( lock ) && !InterlockedCompareExchangeAcquire( lock, -1, 0 ))
++        if (!ReadNoFence( lock ) && !InterlockedCompareExchange( lock, -1, 0 ))
 +            return;
 +    }
 +
 +    for (;;)
 +    {
 +        NtYieldExecution();
-+        if (!ReadNoFence( lock ) && !InterlockedCompareExchangeAcquire( lock, -1, 0 ))
++        if (!ReadNoFence( lock ) && !InterlockedCompareExchange( lock, -1, 0 ))
 +            return;
 +    }
  }
