@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from fxfg_session import EvidenceWindow, Feedback, GameSession, finite, publish_last_game
-from fxfg_window_binding import qualify
+from fxfg_window_binding import LayerWitness, positive_u32, qualify
 
 
 @dataclass(frozen=True)
@@ -34,6 +34,7 @@ class SessionTransport:
         self._admission = None
         self._admitted_at = None
         self._last_batch = None
+        self._bound_from_native = False
 
     def _revoke(self):
         self._admission = self._admitted_at = None
@@ -42,6 +43,7 @@ class SessionTransport:
         if self._closed:
             return None
         identity = qualify(before, after, layers, worker_pid=self._worker_pid, max_round_trip=2.0)
+        self._bound_from_native = False
         self._binding = identity
         self._hwnd = before.hwnd if identity else None
         self._binding_interval = ((before.observed_at, after.observed_at) if identity else None)
@@ -51,6 +53,35 @@ class SessionTransport:
             self._session.ingest(None, ())
             if identity is not None:
                 self._session.invalid = True
+        return identity
+
+    def bind_worker_snapshot(self, before, after, *, verified_worker_pid, snapshot):
+        """Bind on real AppKit window evidence only after independent worker/Guest proof."""
+        def refuse():
+            return self.bind(None, None, ())
+
+        if (type(verified_worker_pid) is not int or verified_worker_pid != self._worker_pid
+                or type(snapshot) is not dict or snapshot.get("scope") != "unqualified_wmtr_receipts"):
+            return refuse()
+        layers, closed = snapshot.get("layers"), snapshot.get("closed_at")
+        if type(layers) is not list or len(layers) > 32 or not finite(closed) or closed <= 0:
+            return refuse()
+        witnesses = []
+        identities = set()
+        for row in layers:
+            if type(row) is not dict:
+                return refuse()
+            hwnd, generation, at = row.get("hwnd"), row.get("layer"), row.get("observed_at")
+            visible, foreground = row.get("visible"), row.get("foreground")
+            if (not positive_u32(hwnd) or type(generation) is not int or generation <= 0
+                    or generation in identities or not finite(at) or not 0 <= at <= closed
+                    or type(visible) is not bool or type(foreground) is not bool):
+                return refuse()
+            identities.add(generation)
+            witnesses.append(LayerWitness(at, verified_worker_pid, hwnd, generation, generation,
+                                          True, foreground, visible))
+        identity = self.bind(before, after, witnesses)
+        self._bound_from_native = identity is not None
         return identity
 
     def submit(self, window, receipts):
@@ -120,6 +151,13 @@ class SessionTransport:
             if (len(matching) != 1 or type(matching[0].get("hwnd")) is not int
                     or matching[0]["hwnd"] != self._hwnd):
                 return refuse()
+            if self._bound_from_native:
+                native = matching[0]
+                at = native.get("observed_at")
+                if (len([row for row in layers if row.get("hwnd") == self._hwnd]) != 1
+                        or native.get("visible") is not True or native.get("foreground") is not True
+                        or not finite(at) or not 0 <= closed - at <= 0.75):
+                    return refuse()
             previous = (sequence, closed)
             first_open = opened if first_open is None else first_open
             last_close = closed

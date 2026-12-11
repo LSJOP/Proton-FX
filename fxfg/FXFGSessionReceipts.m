@@ -1,4 +1,5 @@
 #import "FXFGSessionReceipts.h"
+#import <AppKit/AppKit.h>
 #import <objc/runtime.h>
 #include <math.h>
 #include <os/lock.h>
@@ -6,9 +7,16 @@
 #include <string.h>
 
 enum { maxReceipts = 2048, maxLayers = 32 };
-typedef struct { uint64_t view, hwnd, layer; } Attachment;
+typedef struct {
+    uint64_t view, hwnd, layer;
+    double observedAt;
+    BOOL visible, foreground;
+} Attachment;
 typedef struct { FXFGSessionFrame frame; double time; const char *kind; } Receipt;
 static Attachment attachments[maxLayers];
+static __weak NSView *nativeViews[maxLayers];
+static __weak CAMetalLayer *nativeLayers[maxLayers];
+static BOOL visibilityPending;
 static Receipt receipts[maxReceipts];
 static uint64_t sequence, nextLayer, loss;
 static double openedAt;
@@ -26,12 +34,14 @@ static BOOL active(void) {
     return enabled;
 }
 
-void fxfg_session_attach(uint64_t hwnd, uint64_t view, CAMetalLayer *layer) {
+void fxfg_session_attach(uint64_t hwnd, uint64_t view, CAMetalLayer *layer, NSView *nativeView) {
     if (!active() || !hwnd || hwnd > UINT32_MAX || !view || !layer) return;
     os_unfair_lock_lock(&lock);
     for (unsigned i = 0; i < maxLayers; ++i) if (!attachments[i].view) {
         const uint64_t id = ++nextLayer;
-        attachments[i] = (Attachment){view, hwnd, id};
+        attachments[i] = (Attachment){.view=view, .hwnd=hwnd, .layer=id};
+        nativeViews[i] = nativeView;
+        nativeLayers[i] = nativeView ? layer : nil;
         objc_setAssociatedObject(layer, &layerKey, @(id), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(layer, &frameKey, @0, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         os_unfair_lock_unlock(&lock);
@@ -45,7 +55,11 @@ void fxfg_session_detach(uint64_t view) {
     if (!active() || !view) return;
     os_unfair_lock_lock(&lock);
     for (unsigned i = 0; i < maxLayers; ++i)
-        if (attachments[i].view == view) attachments[i] = (Attachment){0};
+        if (attachments[i].view == view) {
+            attachments[i] = (Attachment){0};
+            nativeViews[i] = nil;
+            nativeLayers[i] = nil;
+        }
     os_unfair_lock_unlock(&lock);
 }
 
@@ -74,8 +88,47 @@ void fxfg_session_receipt(FXFGSessionFrame frame, const char *kind, double time)
     os_unfair_lock_unlock(&lock);
 }
 
+// Coalesce with the existing status timer. Never block a rendering thread
+// on AppKit or hold the receipt lock while inspecting an NSWindow.
+static void requestVisibility(void) {
+    os_unfair_lock_lock(&lock);
+    const BOOL pending = visibilityPending;
+    visibilityPending = YES;
+    os_unfair_lock_unlock(&lock);
+    if (pending) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        for (unsigned i = 0; i < maxLayers; ++i) {
+            os_unfair_lock_lock(&lock);
+            const uint64_t id = attachments[i].layer;
+            NSView *view = nativeViews[i];
+            CAMetalLayer *layer = nativeLayers[i];
+            os_unfair_lock_unlock(&lock);
+            if (!id || !view || !layer) continue;
+            NSWindow *window = view.window;
+            CALayer *viewLayer = view.layer;
+            const BOOL attachedToView = viewLayer && (layer == viewLayer || layer.superlayer == viewLayer);
+            const BOOL visible = attachedToView && window.isVisible && !window.isMiniaturized
+                && (window.occlusionState & NSWindowOcclusionStateVisible)
+                && !view.isHiddenOrHasHiddenAncestor && !layer.isHidden && !CGRectIsEmpty(layer.bounds);
+            const BOOL foreground = visible && NSApp.isActive && window.isKeyWindow;
+            const double at = CACurrentMediaTime();
+            os_unfair_lock_lock(&lock);
+            if (attachments[i].layer == id) {
+                attachments[i].observedAt = at;
+                attachments[i].visible = visible;
+                attachments[i].foreground = foreground;
+            }
+            os_unfair_lock_unlock(&lock);
+        }
+        os_unfair_lock_lock(&lock);
+        visibilityPending = NO;
+        os_unfair_lock_unlock(&lock);
+    });
+}
+
 NSDictionary *fxfg_session_drain(void) {
     if (!active()) return nil;
+    requestVisibility();
     Attachment layerCopy[maxLayers];
     Receipt copy[maxReceipts];
     os_unfair_lock_lock(&lock);
@@ -92,7 +145,9 @@ NSDictionary *fxfg_session_drain(void) {
     NSMutableArray *layers = [NSMutableArray array];
     NSMutableArray *frames = [NSMutableArray arrayWithCapacity:n];
     for (unsigned i = 0; i < maxLayers; ++i) if (layerCopy[i].view)
-        [layers addObject:@{@"hwnd": @(layerCopy[i].hwnd), @"layer": @(layerCopy[i].layer)}];
+        [layers addObject:@{@"hwnd": @(layerCopy[i].hwnd), @"layer": @(layerCopy[i].layer),
+                            @"observed_at": @(layerCopy[i].observedAt),
+                            @"visible": @(layerCopy[i].visible), @"foreground": @(layerCopy[i].foreground)}];
     for (unsigned i = 0; i < n; ++i)
         [frames addObject:@{@"layer": @(copy[i].frame.layer), @"frame": @(copy[i].frame.frame),
                             @"kind": @(copy[i].kind), @"time": @(copy[i].time)}];

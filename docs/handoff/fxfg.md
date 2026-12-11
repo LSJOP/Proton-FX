@@ -379,3 +379,17 @@ the existing state formula; no gate has been relaxed. A round-trip test of
 the production expression reproduced the failure and passed all eight input
 combinations after the change. This validates the schema fix, not steady
 bridge presentation, game-bound FPS or the Beta connection.
+
+The signed 341b072 candidate was exercised through the configured official
+Steam route. Live strict OFF verification passed: both mapped libraries,
+worker PID, vendor ABI 1/147, and Boolean request/active false, with zero
+generation. The game reached the bridge and opened its in-game menu.
+This does not qualify the continuous game-present stream.
+
+For the next owned bind, the WMTR receipt now carries a coalesced main-thread
+witness from its actual NSView/NSWindow and CAMetalLayer. Only attached,
+non-occluded, active key-window layers are eligible; stale, hidden or
+ambiguous native batches revoke admission. The existing transport can join
+that witness between two independent authenticated Guest observations. This
+does not infer AppID from the host window, read a screen capture, introduce
+a second window, or implement the still-required live Guest identity source.

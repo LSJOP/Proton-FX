@@ -26,7 +26,7 @@
 @@ -1057,0 +1076,4 @@
 +#ifdef FXFG_HOST
 +    if (p->ret_view && layer)
-+      fxfg_session_attach(p->hwnd, p->ret_view, (CAMetalLayer *)layer);
++      fxfg_session_attach(p->hwnd, p->ret_view, (CAMetalLayer *)layer, (NSView *)p->ret_view);
 +#endif
 @@ -1114,0 +1137,12 @@
 +#ifdef FXFG_HOST

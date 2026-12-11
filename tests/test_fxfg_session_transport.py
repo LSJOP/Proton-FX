@@ -76,6 +76,45 @@ class TransportTests(unittest.TestCase):
             self.assertEqual(rates["generated_presented_fps"], 0)
             self.assertTrue(pipe.exit(GuestExit("boot", 100, 200, "exit", 12)))
 
+    def test_verified_worker_native_visibility_qualifies_only_inside_guest_witnesses(self):
+        with TemporaryDirectory() as p:
+            pipe = SessionTransport(Path(p).resolve(), worker_pid=17)
+            before = GuestWitness(10, "boot", "wine", 553850, 553850, 33, 33,
+                                  100, 200, 123, 345, True, True)
+            after = replace(before, observed_at=12)
+            layer = {"hwnd": 345, "layer": 7, "observed_at": 10.8,
+                     "visible": True, "foreground": True}
+            snap = {"scope": "unqualified_wmtr_receipts", "closed_at": 11, "layers": [layer]}
+            for pid, data in (
+                (18, snap), (17, snap | {"scope": "host_aggregate"}),
+                (17, snap | {"layers": [layer, layer | {"layer": 8}]}),
+                (17, snap | {"layers": [layer | {"visible": 1}]}),
+                (17, snap | {"layers": [layer | {"foreground": False}]}),
+                (17, snap | {"layers": [layer | {"observed_at": 9.9}]}),
+                (17, snap | {"layers": [layer | {"observed_at": 11.1}]}),
+            ):
+                self.assertIsNone(pipe.bind_worker_snapshot(before, after, verified_worker_pid=pid, snapshot=data))
+            identity = pipe.bind_worker_snapshot(before, after, verified_worker_pid=17, snapshot=snap)
+            self.assertIsNotNone(identity)
+            self.assertEqual(identity.layer_stream, 7)
+            self.assertEqual(identity.layer_generation, 7)
+            window = EvidenceWindow(identity, 10.5, 11.75, True, True, True, False, True, True)
+            frame = {"layer": 7, "frame": 8, "kind": "real", "time": 10.7}
+            batch = snap | {"sequence": 7, "loss": 0, "opened_at": 10.4, "frames": [frame]}
+            second = batch | {"sequence": 8, "opened_at": 11, "closed_at": 11.8,
+                              "layers": [layer | {"observed_at": 11.6}], "frames": []}
+            for layers in ([layer | {"visible": False}], [layer | {"observed_at": 10.1}],
+                           [layer, layer | {"layer": 8}]):
+                rates, gate = pipe.submit_wmtr_batches(window, verified_worker_pid=17,
+                                                       snapshots=[batch | {"layers": layers}, second])
+                self.assertIsNone(rates["final_presented_fps"])
+                self.assertFalse(gate)
+            rates, gate = pipe.submit_wmtr_batches(window, verified_worker_pid=17, snapshots=[batch, second])
+            self.assertIsNotNone(rates["final_presented_fps"])
+            self.assertFalse(gate)
+            self.assertIsNone(pipe.bind_worker_snapshot(replace(before, focus_app=769), after,
+                                                       verified_worker_pid=17, snapshot=snap))
+
     def underlying_gate(self, transport):
         for i in range(6):
             at = 10 + 2 * i
