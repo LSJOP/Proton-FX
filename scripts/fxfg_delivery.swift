@@ -102,10 +102,17 @@ func decodeFeed(_ envelope: Data, root: URL) throws -> Feed {
         hex(m.sourceCommit, 40) && hex(m.fxGitCommit, 10) && hex(m.officialWMTRSHA256, 64) &&
         !feed.revoked.contains(m.version) && m.acceptance.passed, "component manifest is incompatible, revoked or not accepted")
     if let base = m.payloadBaseURL {
-        try require(base.scheme == "https" && base.host == "raw.githubusercontent.com" &&
-            base.user == nil && base.password == nil && base.query == nil && base.fragment == nil &&
-            base.pathComponents.count >= 5 && Array(base.pathComponents.prefix(3)) == ["/", "LSJOP", "Proton-FX"] &&
-            hex(base.pathComponents[3], 40), "payload URL must pin an immutable Proton-FX commit on the approved origin")
+        let parts = URLComponents(url: base, resolvingAgainstBaseURL: false)
+        let path = parts?.percentEncodedPath ?? ""
+        let trimmed = path.hasSuffix("/") ? String(path.dropLast()) : path
+        let components = trimmed.dropFirst().split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        try require(parts?.scheme == "https" && parts?.host == "raw.githubusercontent.com" &&
+            parts?.port == nil && parts?.user == nil && parts?.password == nil &&
+            parts?.query == nil && parts?.fragment == nil && path.hasPrefix("/") &&
+            !path.contains("%") && components.count >= 4 &&
+            Array(components.prefix(2)) == ["LSJOP", "Proton-FX"] && hex(components[2], 40) &&
+            safePath(components.dropFirst(3).joined(separator: "/")),
+            "payload URL must pin an immutable Proton-FX commit on the approved origin")
     }
     let actual = try inventory(root)
     try require(actual == m.files.sorted(by: { $0.path < $1.path }), "payload differs from exact signed inventory")

@@ -73,6 +73,32 @@ mv lib.saved payload/libwmtr_host.dylib
 printf 'modified' >> payload/libwmtr_host.dylib
 must_fail verify
 sed -i '' 's/modified//' payload/libwmtr_host.dylib
+cp feed.json original-feed.json
+cp approval.json original-approval.json
+mutate_locator() {
+    python3 - "$1" <<'WIRE'
+import hashlib, json, sys
+from pathlib import Path
+p = Path("feed.json")
+f = json.loads(Path("original-feed.json").read_bytes())
+f["component"]["payloadBaseURL"] = sys.argv[1]
+p.write_text(json.dumps(f))
+a = json.loads(Path("original-approval.json").read_bytes())
+a["feedSHA256"] = hashlib.sha256(p.read_bytes()).hexdigest()
+Path("approval.json").write_text(json.dumps(a))
+WIRE
+}
+commit="$(printf '%040d' 0)"
+mutate_locator "https://raw.githubusercontent.com/LSJOP/Proton-FX/$commit/fxfg/0.1.0-fixture.1/"
+sign pinned.sig
+mutate_locator "https://raw.githubusercontent.com:8443/LSJOP/Proton-FX/$commit/fxfg/"
+must_fail sign out-port.sig
+mutate_locator "https://raw.githubusercontent.com/LSJOP/Proton-FX/$commit/%2E%2E/fxfg/"
+must_fail sign out-escape.sig
+mutate_locator "https://raw.githubusercontent.com/LSJOP/Proton-FX/$commit/../fxfg/"
+must_fail sign out-dotdot.sig
+mv original-feed.json feed.json
+mv original-approval.json approval.json
 printf 'replaced proof\n' >> evidence.txt
 must_fail sign rejected.sig
 [[ ! -e rejected.sig ]]
