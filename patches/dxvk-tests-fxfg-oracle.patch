@@ -1,19 +1,53 @@
+diff --git a/d3d11/d3d11_triangle.cpp b/d3d11/d3d11_triangle.cpp
+index 5a7aa63..d906604 100644
 --- a/d3d11/d3d11_triangle.cpp
 +++ b/d3d11/d3d11_triangle.cpp
-@@ -300,0 +301 @@
+@@ -300,0 +301 @@ public:
 +    paceFixture();
-@@ -354 +355 @@
+@@ -354 +355 @@ public:
 -      const HRESULT hr = readBack();
 +      const HRESULT hr = fixtureRate() ? S_OK : readBack();
-@@ -491 +492 @@
+@@ -491 +492 @@ public:
 -    HRESULT hr = m_swapChain->Present(1, 0);
 +    HRESULT hr = m_swapChain->Present(fixtureRate() ? 0 : 1, 0);
-@@ -509,0 +511,27 @@
+@@ -497 +498 @@ public:
+-    if (hr == S_OK)
++    if (hr == S_OK) {
+@@ -498,0 +500,3 @@ public:
++      if (m_presentCount == 1)
++        publishFixtureReady();
++    }
+@@ -509,0 +514,52 @@ public:
 +  static unsigned fixtureRate() {
 +    char rate[4] = {};
 +    if (GetEnvironmentVariableA("FXFG_WINDOW_PROBE_RATE", rate, sizeof(rate)) != 2)
 +      return 0;
 +    return rate[1] == '0' ? rate[0] == '3' ? 30 : rate[0] == '6' ? 60 : 0 : 0;
++  }
++
++
++  // The host must not arm based on a Linux launcher command line or its exit
++  // status. Write a one-use receipt only from inside the actual Windows probe
++  // after its first successful, non-test Present. This is not presentedTime.
++  static void publishFixtureReady() {
++    if (!fixtureRate())
++      return;
++    char nonce[33] = {};
++    if (GetEnvironmentVariableA("FXFG_WINDOW_PROBE_NONCE", nonce, sizeof(nonce)) != 32)
++      return;
++    for (unsigned i = 0; i < 32; i++)
++      if (!((nonce[i] >= 'a' && nonce[i] <= 'f') || (nonce[i] >= '0' && nonce[i] <= '9')))
++        return;
++    const char* name = "fxfg-first-present.ready";
++    HANDLE file = CreateFileA(name, GENERIC_WRITE, 0, nullptr, CREATE_NEW,
++      FILE_ATTRIBUTE_NORMAL, nullptr);
++    if (file == INVALID_HANDLE_VALUE)
++      return;
++    DWORD written = 0;
++    const bool ok = WriteFile(file, nonce, 32, &written, nullptr) && written == 32;
++    CloseHandle(file);
++    if (!ok)
++      DeleteFileA(name);
 +  }
 +
 +  void paceFixture() {
@@ -36,7 +70,7 @@
 +
 +  int64_t m_nextFixtureTick = 0;
 +
-@@ -592,2 +620,2 @@
+@@ -592,2 +648,2 @@ private:
 -  uint32_t                      m_windowSizeW = 1024;
 -  uint32_t                      m_windowSizeH = 600;
 +  uint32_t                      m_windowSizeW = fixtureRate() ? 1920 : 1024;
