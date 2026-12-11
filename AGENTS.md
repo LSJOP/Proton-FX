@@ -1,6 +1,6 @@
 # Proton-FX development
 
-Use four long-running branches: `main` for Stable, `dev/core` for Proton integration, `dev/fxfg` for FXFG integration and Mac GPU validation, and `dev/dot` for cloud research and independently reviewable candidates. Dot opens a PR into the relevant integration branch after comparing the exact branch diff. Dot does not merge or publish releases. Keep source locks and minimal patches in Git and project environments, builds and private evidence under .local. Keep HELLDIVERS 2 FX Launcher separate.
+Use four long-running branches: `main` for Stable, `dev/core` for Proton integration, `dev/fxfg` for FXFG integration and Mac GPU validation, and `dev/dot` for cloud research and independently reviewable candidates. Dot opens a PR into the relevant integration branch after comparing the exact branch diff. Dot does not merge or publish Stable. The explicitly authorized FXFG Beta pre-release may ship only after the exact runtime and launcher acceptance passes. Keep source locks and minimal patches in Git and project environments, builds and private evidence under .local. Keep HELLDIVERS 2 FX Launcher separate.
 
 ## FX runtime binding
 
@@ -23,7 +23,7 @@ Use the existing historical CoW clone. Keep writable Steam tools, runtimes, pref
 The repository owner authorizes independent source work, builds and GitHub
 Actions, starting/stopping/restarting the bound test FX, ordinary SteamOS and
 game-window operation, cold/hot launches, bridge checks, graphics/FXFG mode
-changes, diagnosis, internal packaging/signing preparation and Codex handoff.
+changes, diagnosis, internal packaging, signing preparation and coordinated Beta delivery.
 Routine decisions and these actions do not require per-step confirmation.
 An unlocked console, recent input, an ordinary foreground app, expected FX
 window activation, or a memory-pressure warning alone does not block testing.
@@ -39,13 +39,22 @@ let incomplete optional statistics, an unanswered handoff or a checkpoint stop
 independent work. Reuse valid evidence and choose a different verifiable
 implementation when the current route cannot be made to work.
 
-Dot owns FXFG window binding, source/presentation interruption that affects
-interpolation, stable playback and the accepted internal component handoff.
-Codex separately owns the final animation hitch before bridge entry. Share
-relevant diagnostic evidence and verified fixes without duplicating that
-specialty or occupying the same FX instance, disk or test ports. Resume from
-the last verified checkpoint and continue until the exact component passes
-the core gate; a passing CI job or progress report is not the finish line.
+Dot currently owns the open FXFG runtime (P0), the independent pre-bridge
+stall investigation (P1), and the HD2FXNative Beta integration (P1). Keep
+branches, candidates and acceptance records distinct. Share exact evidence
+and decline to rerun ineffective variants. Isolate the test resources; resume
+unfinished work as soon as ownership allows. A status report or successful CI
+does not finish the task. Use the existing half-hour check and report, without
+creating duplicates. Report verified breakthroughs and real blockers promptly.
+
+Window provenance and communication methods may change. The core gate is
+actual target-window identity, MetalFX 2× for five stable real-game minutes,
+quality including camera movement, occlusion and menus, dynamic on/off, safe
+original-frame fallback, state/control after reopening a nonresident launcher,
+and normal exit with official environment restored. Missing full FPS or HUD
+is not a gate. Separate Valve/Venus and DXMT compile/cache evidence; reuse the
+existing cache and prove the actual synchronous dependency before assigning
+a stall to shaders. Never clear user caches or substitute historical aggregates.
 
 At version close, update the current summary in Project Status and its existing handoff where needed. Update ROADMAP or CHANGELOG only for changes to milestones or release notes.
 
