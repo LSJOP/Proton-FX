@@ -1,29 +1,45 @@
 diff --git a/d3d11/d3d11_triangle.cpp b/d3d11/d3d11_triangle.cpp
-index 5a7aa63..d906604 100644
+index 5a7aa63..829e6a7 100644
 --- a/d3d11/d3d11_triangle.cpp
 +++ b/d3d11/d3d11_triangle.cpp
-@@ -300,0 +301 @@ public:
+@@ -19,0 +20,21 @@
++static unsigned fixtureRate() {
++  char rate[4] = {};
++  if (GetEnvironmentVariableA("FXFG_WINDOW_PROBE_RATE", rate, sizeof(rate)) != 2)
++    return 0;
++  return rate[1] == '0' ? rate[0] == '3' ? 30 : rate[0] == '6' ? 60 : 0 : 0;
++}
++
++// The scoped X11 observer binds only this probe's window; never a game or a
++// generic Wine/Steam window. Ordinary probe modes keep their existing title.
++static std::wstring fixtureWindowTitle() {
++  wchar_t nonce[33] = {};
++  const wchar_t* ordinary = L"D3D11 triangle";
++  if (!fixtureRate() ||
++      GetEnvironmentVariableW(L"FXFG_WINDOW_PROBE_NONCE", nonce, 33) != 32)
++    return ordinary;
++  for (unsigned i = 0; i < 32; i++)
++    if (!((nonce[i] >= L'a' && nonce[i] <= L'f') || (nonce[i] >= L'0' && nonce[i] <= L'9')))
++      return ordinary;
++  return std::wstring(ordinary) + L" [FXFG " + nonce + L"]";
++}
++
+@@ -300,0 +322 @@ public:
 +    paceFixture();
-@@ -354 +355 @@ public:
+@@ -354 +376 @@ public:
 -      const HRESULT hr = readBack();
 +      const HRESULT hr = fixtureRate() ? S_OK : readBack();
-@@ -491 +492 @@ public:
+@@ -491 +513 @@ public:
 -    HRESULT hr = m_swapChain->Present(1, 0);
 +    HRESULT hr = m_swapChain->Present(fixtureRate() ? 0 : 1, 0);
-@@ -497 +498 @@ public:
+@@ -497 +519 @@ public:
 -    if (hr == S_OK)
 +    if (hr == S_OK) {
-@@ -498,0 +500,3 @@ public:
+@@ -498,0 +521,3 @@ public:
 +      if (m_presentCount == 1)
 +        publishFixtureReady();
 +    }
-@@ -509,0 +514,52 @@ public:
-+  static unsigned fixtureRate() {
-+    char rate[4] = {};
-+    if (GetEnvironmentVariableA("FXFG_WINDOW_PROBE_RATE", rate, sizeof(rate)) != 2)
-+      return 0;
-+    return rate[1] == '0' ? rate[0] == '3' ? 30 : rate[0] == '6' ? 60 : 0 : 0;
-+  }
+@@ -509,0 +535,46 @@ public:
 +
 +
 +  // The host must not arm based on a Linux launcher command line or its exit
@@ -70,8 +86,22 @@ index 5a7aa63..d906604 100644
 +
 +  int64_t m_nextFixtureTick = 0;
 +
-@@ -592,2 +648,2 @@ private:
+@@ -592,2 +663,2 @@ private:
 -  uint32_t                      m_windowSizeW = 1024;
 -  uint32_t                      m_windowSizeH = 600;
 +  uint32_t                      m_windowSizeW = fixtureRate() ? 1920 : 1024;
 +  uint32_t                      m_windowSizeH = fixtureRate() ? 1080 : 600;
+@@ -644,2 +715,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
+-  HWND hWnd = CreateWindowExW(0, L"WindowClass", L"D3D11 triangle",
+-    WS_OVERLAPPEDWINDOW, 300, 300, 1024, 600,
++  const std::wstring title = fixtureWindowTitle();
++  const bool controlled = title != L"D3D11 triangle";
++  // ResizeBuffers follows the actual client extent, not the constructor's
++  // swap-chain defaults. Use an exact borderless fixture on the stock Xwayland.
++  HWND hWnd = CreateWindowExW(0, L"WindowClass", title.c_str(),
++    controlled ? WS_POPUP : WS_OVERLAPPEDWINDOW,
++    controlled ? 0 : 300, controlled ? 0 : 300,
++    controlled ? 1920 : 1024, controlled ? 1080 : 600,
+@@ -646,0 +724,2 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
++  if (!hWnd)
++    return 1;
