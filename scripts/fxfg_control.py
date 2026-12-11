@@ -7,7 +7,7 @@ import stat
 import tempfile
 import time
 
-ROOT = (Path(__file__).resolve().parents[1] / ".local").resolve() / "config/fxfg"
+ROOT = Path(os.environ.get("PROTON_FX_FXFG_CONTROL", str((Path(__file__).resolve().parents[1] / ".local").resolve() / "config/fxfg")))
 
 
 def main():

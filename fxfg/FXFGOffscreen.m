@@ -273,6 +273,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
     if (@available(macOS 26.0,*)) if (imageMode && !strcmp(imageMode,"1") && !scene &&
         target.loan.hasPrevious && real.width==1920 && real.height==1080) {
         if (!state.image) state.image=[[FXFGImageInput alloc] initWithQueue:buffer.commandQueue color:real];
+        if (!state.image) fxfg_image_record_fallback(FXFGImageUnsupported);
         const double dt=1.0/60.0, now=CACurrentMediaTime();
         if (!state.imageClock || state.imageClock<now) state.imageClock=now+3*dt;
         else state.imageClock+=dt;
@@ -281,7 +282,9 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         BOOL staged=[state.image encodeOn:buffer previous:state.textures[1-target.loan.slot] current:real
             pair:(FXFGOffscreenColors){stamp(target,true),stamp(target,false)} deadline:midpoint
             completion:^(id<MTLCommandBuffer> cb,id<MTLTexture> generated) {
-                if (buffer.status!=MTLCommandBufferStatusCompleted) {
+                if (!cb || buffer.status!=MTLCommandBufferStatusCompleted) {
+                    fxfg_image_record_fallback(FXFGImageSourceFailed);
+                    if (!cb) { state.failed=YES; [target returnSlot:NO]; return; }
                     [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
                         (void)done; state.failed=YES; [target returnSlot:NO];
                     }];
@@ -297,6 +300,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                             fprintf(stderr,"FXFG_IMAGE_RECEIPT %llu,%s,%.9f\n",(unsigned long long)frame,mid ? "generated" : "real",time);
                         }
                     } completion:^(BOOL rendered) {
+                        if (!rendered) fxfg_image_record_fallback(FXFGImagePresentFailed);
                         state.failed=!rendered; state.lastQueue=rendered ? buffer.commandQueue : nil;
                         [target returnSlot:rendered];
                     }];

@@ -15,3 +15,11 @@ BOOL fxfg_offscreen_requested(void);
 uint64_t fxfg_offscreen_epoch(void);
 void fxfg_offscreen_record_request(uint64_t epoch);
 void fxfg_offscreen_record_feedback(uint64_t epoch, BOOL midpoint, BOOL fixture, CFTimeInterval time);
+
+// Image fallbacks remain separate from verified scene provenance.
+typedef enum {
+    FXFGImageMotionBusy, FXFGImageMotionTimeout, FXFGImageSceneCut,
+    FXFGImageSourceFailed, FXFGImageEncodeFailed, FXFGImagePresentFailed,
+    FXFGImageDeadlineMissed, FXFGImageUnsupported, FXFGImageFallbackCount
+} FXFGImageFallback;
+void fxfg_image_record_fallback(FXFGImageFallback reason);

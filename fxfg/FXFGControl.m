@@ -22,6 +22,18 @@ void fxfg_observe_acquire_call(void) {
 }
 static atomic_uint_fast64_t gameMidpoints, fixtureMidpoints, imageMidpoints;
 
+static atomic_uint_fast64_t imageFallbacks[FXFGImageFallbackCount];
+static atomic_uint lastImageFallback;
+void fxfg_image_record_fallback(FXFGImageFallback reason) {
+    if (reason >= FXFGImageFallbackCount) return;
+    atomic_fetch_add_explicit(&imageFallbacks[reason], 1, memory_order_relaxed);
+    atomic_store_explicit(&lastImageFallback, reason, memory_order_relaxed);
+}
+static NSArray<NSString *> *imageFallbackLabels(void) {
+    return @[@"motion_busy", @"motion_timeout_or_missing", @"scene_cut", @"source_gpu_failed",
+             @"encode_failed", @"present_failed", @"present_deadline_missed", @"unsupported_extent_or_format"];
+}
+
 BOOL fxfg_experiment_requested(void) {
     return (atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1) != 0;
 }
@@ -64,13 +76,16 @@ void fxfg_observe_temporal_scale(void) {
 
 void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired) {
     uint64_t epoch = atomic_load_explicit(&requestEpoch, memory_order_relaxed);
-    BOOL diagnostic = atomic_load_explicit(&acquiredMode, memory_order_relaxed);
+    const char *imageMode = getenv("PROTON_FX_FXFG_IMAGE");
+    BOOL image = imageMode && !strcmp(imageMode,"1");
+    BOOL diagnostic = atomic_load_explicit(&acquiredMode, memory_order_relaxed) || image;
     if (!(epoch & 1) && !diagnostic) return;
     const BOOL traceStock = !acquired && (epoch & 1) && atomic_load_explicit(&fixtureTrace, memory_order_relaxed);
     if (traceStock) atomic_fetch_add_explicit(&tracedStockSubmissions, 1, memory_order_relaxed);
-    if (epoch & 1) atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
+    if ((epoch & 1) || image) atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
     [drawable addPresentedHandler:^(id<MTLDrawable> presented) {
-        BOOL shown = presented.presentedTime > 0;
+        BOOL shown = isfinite(presented.presentedTime) && presented.presentedTime > 0;
+        if (image && shown) fprintf(stderr,"FXFG_STOCK_RECEIPT %.9f\n",presented.presentedTime);
         if (diagnostic) {
             atomic_fetch_add_explicit(acquired ? &acquiredCallbacks : &stockCallbacks, 1, memory_order_relaxed);
             if (shown)
@@ -81,7 +96,7 @@ void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired) {
             atomic_fetch_add_explicit(&tracedStockCallbacks, 1, memory_order_relaxed);
             if (shown) atomic_fetch_add_explicit(&tracedStockPositive, 1, memory_order_relaxed);
         }
-        if (shown && inEpoch)
+        if (shown && (inEpoch || (image && atomic_load_explicit(&requestEpoch, memory_order_relaxed) == epoch)))
             atomic_fetch_add_explicit(&realPresented, 1, memory_order_relaxed);
     }];
 }
@@ -146,7 +161,7 @@ void fxfg_control_start(void) {
                 uint64_t generated = atomic_load_explicit(&gameMidpoints, memory_order_relaxed);
                 uint64_t fixture = atomic_load_explicit(&fixtureMidpoints, memory_order_relaxed);
                 uint64_t image = atomic_load_explicit(&imageMidpoints, memory_order_relaxed);
-                if (!want || !wasEnabled) {
+                if (wasEnabled != (want && supported)) {
                     start = now;
                     lastSource = source;
                     lastReal = real;
@@ -175,10 +190,20 @@ void fxfg_control_start(void) {
                     else if (recentImage) state = @"image_approximation_generation";
                     else if (recentGame) state = @"verified_scene_generation";
                     else if (!recentSource) state = @"waiting_for_present";
+                    else if (getenv("PROTON_FX_FXFG_IMAGE")) state = @"image_fallback";
                     else if (!recentTemporal) state = @"missing_temporal_inputs";
                     else state = @"missing_frame_binding";
                 }
+                NSMutableDictionary *fallbackCounts = [NSMutableDictionary dictionary];
+                uint64_t fallbackTotal = 0;
+                NSArray<NSString *> *labels = imageFallbackLabels();
+                for (unsigned i=0; i<FXFGImageFallbackCount; ++i) {
+                    uint64_t count = atomic_load_explicit(&imageFallbacks[i],memory_order_relaxed);
+                    fallbackCounts[labels[i]] = @(count); fallbackTotal += count;
+                }
                 NSDictionary *status = @{
+                    @"image_fallback_counts": fallbackCounts,
+                    @"image_last_fallback": fallbackTotal ? labels[atomic_load_explicit(&lastImageFallback,memory_order_relaxed)] : @"none",
                     @"schema": @1, @"worker_pid": @(getpid()), @"updated_at": @([NSDate date].timeIntervalSince1970),
                     @"requested": @(want), @"supported": @(supported), @"active": @(want && wasEnabled && (recentGame + recentImage) > 0), @"state": state, @"fx_version": @"1.10.1",
                     @"wmtr_present_requests_per_second": elapsed > 0 ? @(recentSource / elapsed) : NSNull.null,

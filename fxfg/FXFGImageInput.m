@@ -2,6 +2,9 @@
 #import "FXFGVTRegistration.h"
 #import <QuartzCore/QuartzCore.h>
 #include <math.h>
+#include <stdatomic.h>
+#import "FXFGControl.h"
+#include "FXFGImageFlight.h"
 
 @implementation FXFGImageInput {
     id<MTLCommandQueue> _queue;
@@ -12,6 +15,8 @@
     id<MTLTexture> _depth, _motion, _output;
     id<MTLBuffer> _changes;
     double _lastSource;
+    atomic_bool _busy;
+    dispatch_queue_t _encoding;
 }
 - (instancetype)initWithQueue:(id<MTLCommandQueue>)queue color:(id<MTLTexture>)color {
     if (!(self=[super init]) || color.width!=1920 || color.height!=1080) return nil;
@@ -20,6 +25,8 @@
     id<MTLLibrary> lib=[queue.device newLibraryWithURL:[NSURL fileURLWithPath:@(path)] error:NULL];
     if (!lib) return nil;
     _queue=queue;
+    atomic_init(&_busy,false);
+    _encoding=dispatch_queue_create("Proton-FX.FXFG.ImageEncode",DISPATCH_QUEUE_SERIAL);
     id<MTLComputePipelineState> luma=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_color_luma"] error:NULL];
     _register=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_register_vt_grid"] error:NULL];
     _compare=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_image_compare"] error:NULL];
@@ -47,6 +54,9 @@
     const double now=CACurrentMediaTime(), delta=_lastSource ? now-_lastSource : 1.0/60.0;
     _lastSource=now;
     if (!isfinite(delta) || delta<=0 || delta>.25) return NO;
+    if (atomic_exchange_explicit(&_busy,true,memory_order_acq_rel)) {
+        fxfg_image_record_fallback(FXFGImageMotionBusy); return NO;
+    }
     *(uint32_t *)_changes.contents=0;
     MTLRenderPassDescriptor *pass=[MTLRenderPassDescriptor renderPassDescriptor];
     pass.colorAttachments[0].texture=_depth;
@@ -54,18 +64,51 @@
     pass.colorAttachments[0].storeAction=MTLStoreActionStore;
     pass.colorAttachments[0].clearColor=MTLClearColorMake(.5,0,0,1);
     id<MTLRenderCommandEncoder> clear=[producer renderCommandEncoderWithDescriptor:pass];
-    if (!clear) return NO;
+    if (!clear) { fxfg_image_record_fallback(FXFGImageEncodeFailed); atomic_store(&_busy,false); return NO; }
     [clear endEncoding];
     id<MTLComputeCommandEncoder> compare=[producer computeCommandEncoder];
-    if (!compare) return NO;
+    if (!compare) { fxfg_image_record_fallback(FXFGImageEncodeFailed); atomic_store(&_busy,false); return NO; }
     [compare setComputePipelineState:_compare];
     [compare setTexture:previous atIndex:0]; [compare setTexture:current atIndex:1];
     [compare setBuffer:_changes offset:0 atIndex:0];
     [compare dispatchThreadgroups:MTLSizeMake(8,8,1) threadsPerThreadgroup:MTLSizeMake(8,8,1)];
     [compare endEncoding];
-    return [_bridge encodeOnProducer:producer previous:previous current:current previousStamp:pair.previousColor currentStamp:pair.currentColor deadline:deadline completion:^(FXFGVTField *field) {
-        id<MTLCommandBuffer> cb=[self->_queue commandBuffer];
+    __block FXFGImageFlight flight = {0};
+    __block double motionDeadline=deadline;
+    void (^deliverOriginal)(void) = ^{
+        [self->_interpolator invalidateBoundHistory];
+        id<MTLCommandBuffer> fallback = [self->_queue commandBuffer];
+        completion(fallback,nil);
+        [fallback commit];
+    };
+    [producer addCompletedHandler:^(id<MTLCommandBuffer> done) {
+        dispatch_async(self->_encoding, ^{
+            // The original image has an independent bound after its GPU work ends.
+            const double bound=fmin(deadline,CACurrentMediaTime()+.008);
+            motionDeadline=bound;
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(fmax(0,bound-CACurrentMediaTime())*NSEC_PER_SEC)), self->_encoding, ^{
+                FXFGImageAction action=fxfg_image_flight(&flight,NO,done.status==MTLCommandBufferStatusCompleted,NO,NO,CACurrentMediaTime(),bound);
+                if (action==FXFGImageOriginal) {
+                    fxfg_image_record_fallback(done.status==MTLCommandBufferStatusCompleted ? FXFGImageMotionTimeout : FXFGImageSourceFailed);
+                    deliverOriginal();
+                }
+            });
+        });
+    }];
+    BOOL accepted=[_bridge encodeOnProducer:producer previous:previous current:current previousStamp:pair.previousColor currentStamp:pair.currentColor deadline:deadline completion:^(FXFGVTField *field) {
+      dispatch_async(self->_encoding, ^{
+        if (flight.delivered) {
+            atomic_store_explicit(&self->_busy,false,memory_order_release); return;
+        }
         BOOL cut=*(uint32_t *)self->_changes.contents > 2048;
+        FXFGImageAction action=fxfg_image_flight(&flight,YES,producer.status==MTLCommandBufferStatusCompleted,field!=nil,cut,CACurrentMediaTime(),motionDeadline);
+        atomic_store_explicit(&self->_busy,false,memory_order_release);
+        if (action==FXFGImageDiscard) return;
+        if (action==FXFGImageOriginal) {
+            fxfg_image_record_fallback(cut ? FXFGImageSceneCut : FXFGImageMotionTimeout);
+            deliverOriginal(); return;
+        }
+        id<MTLCommandBuffer> cb=[self->_queue commandBuffer];
         id<MTLTexture> generated=nil;
         if (field && !cut && deadline>CACurrentMediaTime()) {
             FXFGTextureStamp depth=pair.currentColor; depth.allocation=3;
@@ -97,6 +140,16 @@
         }
         completion(cb,generated);
         [cb commit];
+      });
     }];
+    if (!accepted) {
+        // The bridge refused before accepting ownership. Its producer still drains.
+        flight.delivered=true;
+        [producer addCompletedHandler:^(id<MTLCommandBuffer> done) {
+            (void)done;
+            dispatch_async(self->_encoding, ^{ atomic_store(&self->_busy,false); });
+        }];
+    }
+    return accepted;
 }
 @end

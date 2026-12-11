@@ -46,6 +46,8 @@ jobs:
           cc -std=c11 -Wall -Wextra -Werror -I fxfg \
             fxfg/FXFGFrameGate.c tests/fxfg_frame_gate.c -lm -o "${RUNNER_TEMP}/fxfg_frame_gate"
           "${RUNNER_TEMP}/fxfg_frame_gate"
+          cc -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_image_flight.c -lm -o "${RUNNER_TEMP}/fxfg_image_flight"
+          "${RUNNER_TEMP}/fxfg_image_flight"
           cc -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_history.c -o "${RUNNER_TEMP}/fxfg_history"
           "${RUNNER_TEMP}/fxfg_history"
           cc -std=c11 -Wall -Wextra -Werror -I fxfg fxfg/FXFGVTGrid.c tests/fxfg_vt_grid.c -lm -o "${RUNNER_TEMP}/fxfg_vt_grid"
