@@ -172,3 +172,38 @@ This contract describes the development candidate. Promotion remains gated by th
 ### Remaining acceptance work
 
 The next investigation must identify why the real game stops delivering stable source/presentation work during these sessions and why available midpoint time is repeatedly consumed by drawable acquisition. Before more gameplay, retain exact frame admission, source GPU completion, drawable acquisition and presentation targets around the failing interval. Then repeat only the affected game scenario. Confirm single-stream FPS attribution, fast-camera and occlusion quality, animated menus, actual hard cuts/history reset and five stable minutes before offering the component for HD2FXNative integration. Stable remains v0.3.2 and no release was published.
+
+
+## Sustained-output P0 investigation · 2026-12-11
+
+**Outcome: one measured presenter defect fixed; sustained-output root cause unresolved; Beta still held.** Continue from runtime `7ef1329`, not from the older Beta runtime. The [matching CI](https://github.com/LSJOP/Proton-FX/actions/runs/48742498373) passed. No Stable integration or Release was performed.
+
+### First abnormal stage and causal limits
+
+Reanalysis of the old `retry/status.jsonl` moves the first symptom earlier than the last 125-second sample. Around 10 seconds after enable, host-wide Present requests remained about 59/s while generated positive feedback fell to about 30/s. Around 15 seconds, requests remained about 60/s while original feedback was about 13/s. VT misses and busy admissions were too sparse to establish accumulating motion work as the first cause. The request counter is host-wide and cannot prove that the game stream still supplied 60 frames/s.
+
+The new default-off diagnostic uses `PROTON_FX_FXFG_TRACE=/absolute/private/path.jsonl`. Its 8,192-event memory ring records a generation/frame key, actual Metal queue identity and `CACurrentMediaTime` timestamps. Source/GPU, VT, interpolation, drawable acquisition, submission, feedback including zero timestamps and texture-loan return are correlated. It performs no pixel readback or recording. In trace mode, per-frame receipt printing is suppressed. One anomaly (or control disable after warmup) exports the bounded ring once; ordinary execution leaves the trace disabled. The rollover/inheritance/exactly-once export fixture does not execute GPU work.
+
+The short `114a2ad` diagnostic captured 201 source frames over 3.45 seconds. It had 198 positive original feedback events and no zero original events before capture. VT submission-to-completion median/p95 was 1.83/2.11 ms, original submission-to-GPU completion median/p95 was 1.83/11.33 ms, and source-to-loan-return median/p95 was 16.50/24.93 ms. This short interval showed no persistent VT or loan accumulation.
+
+Frame 201 provides a concrete scheduling defect: MetalFX GPU work completed, a midpoint drawable was acquired with 3.47 ms still available, then acquisition of the second drawable took 13.16 ms before the first could be submitted. Eleven captured intervals crossed their midpoint deadline during the second acquisition. This identifies a cause of individual missed generated presentations. The automatic capture stopped on that condition, before a sustained throughput collapse, so it does **not** prove this defect caused the historical P0.
+
+Disabled-mode observations also showed positive feedback disappearing while Present requests continued, then recovering after bringing FX forward. Frontmost/visible state is therefore a confounder. The old 7.95/3.98/11.93 result remains a failed callback sample, not proof of a game-side frame-rate collapse or memory leak.
+
+### Minimal change and isolated validation
+
+In image mode, submit a ready midpoint before acquiring the endpoint drawable. If the acquired midpoint expires or cannot be encoded, reuse that drawable for the original instead of waiting for a second drawable and discarding the first. Preflight original extent/device/format before submission. If endpoint acquisition/copy fails after midpoint submission, drain that submitted GPU copy before returning the source loan. Keep the existing single-flight gate, original fallback, bounded clock and control interface. No original FPS limiter, provider replacement, Guest payload or game configuration change was added.
+
+`tests/fxfg_present_order.m` exercises the production scheduling method against a finite mock drawable pool, without GPU execution. It asserts that the first commit precedes second acquisition, expired/failed interpolation reuses the first drawable for the original, and an unavailable endpoint drains submitted work. Existing CI compiles both host and standalone variants. This proves scheduling policy and build integrity, not live throughput.
+
+### Post-fix regression and restoration
+
+The one `7ef1329` regression attempt was invalid before its FXFG phase. Source Present requests had already stopped about 35 seconds before enable, with no image frames or image fallback counts at all. The automatic script called this a sustained decline, but its baseline had no supply and should have blocked enable. `regression/summary.json` corrects the classification to `source_stopped_before_FXFG_enable`; preserve the original automatic report as evidence of the harness error. No post-fix original/generated/final FPS can be reported. Five-minute acceptance was **not passed**.
+
+A late host sample showed the WMTR executor waiting on a condition for work, with no observed FXFGPresenter acquisition stack. The game process remained present and Guest SSH responded. This localizes the observed stop upstream of new image-mode processing, but does not distinguish Guest rendering, Gamescope, DXMT, host execution or other causes. Host memory warning/pressure readings are contextual and establish no leak or MetalFX root cause. Do not repeat this unchanged scenario or bypass the baseline gate.
+
+The diagnostic session closed the game normally. The regression game ignored standard window close; Steam orderly shutdown confirmed game exit. The owned FX supervisor was then stopped and temporary credential helper removed. Both sessions passed official app signature, official WMTR digest, saved disk/SSH/refresh keys, no remaining FX workers, closed selected image and disabled control checks. The temporary library is unloaded by process exit; no official component was replaced. No game/EAC/image configuration or VM resources were modified.
+
+Private evidence: `.local/evidence/fxfg-p0/existing-timeline.txt`, `repro/{trace.jsonl,trace-analysis.txt,summary.json,foreground.jsonl,restoration.json}` and `regression/{summary.json,acceptance.json,status.jsonl,foreground.jsonl,stopped-source-sample.txt,guest-at-stop.txt,exit-status.log,restoration.json}`. Exact CI input/manifest and temporary build are retained under each session's `build` directory.
+
+Next required evidence is a valid disabled game baseline and a bounded capture that survives ordinary isolated deadline misses and spans the first **sustained** anomaly, including stock-path source/GPU stages. Investigate the source stop before further image acceptance. Once supply is stable, perform the still-open five-minute off/on/exit regression and remaining quality checks. Launcher Beta integration stays blocked.
