@@ -364,3 +364,18 @@ exact worker, app, HWND/layer and before/after lifetime; lost/replayed batches,
 retired layers, incomplete feedback or an uncertain process exit must not
 admit generation or publish a record. This patch provides no new launcher
 sampling or monitor, and is not the pinned 8775841 comparator artifact.
+
+A subsequent scoped OFF run used the same armed launch path and reached
+official Steam dispatch for 553850. The signed worker held the original FX
+layer and both the pinned custom WMTR and original vendor library; the worker
+reported DXMT ABI 1/147. The native window displayed the game's intro, title
+and ship loading screen. The bounded launcher pre-check now waits for the
+exact late signed graphics-layer descriptor, without skipping it.
+
+The runtime status exposed a separate wire-schema defect: Objective-C boxed
+the integer result of a logical expression as JSON `0`, but the OFF gate
+correctly requires the Boolean `false`. Explicit Boolean boxing preserves
+the existing state formula; no gate has been relaxed. A round-trip test of
+the production expression reproduced the failure and passed all eight input
+combinations after the change. This validates the schema fix, not steady
+bridge presentation, game-bound FPS or the Beta connection.
