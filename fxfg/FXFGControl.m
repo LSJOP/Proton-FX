@@ -1,5 +1,6 @@
 #import "FXFGControl.h"
 #import "FXFGPresenter.h"
+#import "FXFGTrace.h"
 #import <Foundation/Foundation.h>
 #import <MetalFX/MetalFX.h>
 #include <fcntl.h>
@@ -152,6 +153,7 @@ void fxfg_control_start(void) {
                 BOOL want = enabled(requestPath);
                 uint64_t epoch = atomic_load_explicit(&requestEpoch, memory_order_relaxed);
                 BOOL wasEnabled = epoch & 1;
+                if (wasEnabled && !(want && supported)) fxfg_trace_dump("control_disabled");
                 if (wasEnabled != (want && supported))
                     atomic_store_explicit(&requestEpoch, epoch + 1, memory_order_relaxed);
                 CFTimeInterval now = CACurrentMediaTime();

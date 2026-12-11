@@ -95,6 +95,11 @@ jobs:
           xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror -I fxfg \
             -framework Foundation -framework QuartzCore -framework Metal fxfg/FXFGTrace.m tests/fxfg_trace.m -o "${RUNNER_TEMP}/fxfg_trace"
           "${RUNNER_TEMP}/fxfg_trace" "${RUNNER_TEMP}/fxfg-trace-fixture.jsonl"
+      - name: Check drawable ordering and original fallback without GPU execution
+        run: |
+          xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror -I fxfg \
+            -framework Foundation -framework QuartzCore -framework Metal fxfg/FXFGPresenter.m tests/fxfg_present_order.m -o "${RUNNER_TEMP}/fxfg_present_order"
+          "${RUNNER_TEMP}/fxfg_present_order"
       - name: Compile and link the arm64 MetalFX fixture (no GPU execution)
         run: |
           set -euo pipefail

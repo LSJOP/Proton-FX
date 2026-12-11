@@ -1,0 +1,85 @@
+#import <Foundation/Foundation.h>
+#import <QuartzCore/QuartzCore.h>
+#import "FXFGPresenter.h"
+#include <assert.h>
+#include <unistd.h>
+
+// Exercise the production scheduling method with a finite drawable pool and no GPU.
+static unsigned acquired,committed,waited;
+static BOOL expireFirst,failGenerated,missingReal;
+@interface FakeBuffer : NSObject
+@end
+@implementation FakeBuffer
+- (void)addPresentedHandler:(id)handler { (void)handler; }
+- (void)presentDrawable:(id)d atTime:(double)t { (void)d;(void)t; }
+- (void)presentDrawable:(id)d afterMinimumDuration:(double)t { (void)d;(void)t; }
+- (void)presentDrawable:(id)d { (void)d; }
+- (void)commit { ++committed; }
+- (void)waitUntilCompleted { ++waited; }
+- (MTLCommandBufferStatus)status { return MTLCommandBufferStatusCompleted; }
+- (double)GPUStartTime { return 0; }
+- (double)GPUEndTime { return 0; }
+@end
+@interface FakeQueue : NSObject
+@end
+@implementation FakeQueue
+- (id)commandBuffer { return [FakeBuffer new]; }
+@end
+@interface FakeTexture : NSObject
+@property(nonatomic,strong) id device;
+@end
+@implementation FakeTexture
+- (NSUInteger)width { return 1920; }
+- (NSUInteger)height { return 1080; }
+- (MTLPixelFormat)pixelFormat { return MTLPixelFormatBGRA8Unorm; }
+@end
+@interface FakeLayer : FakeTexture
+@end
+@implementation FakeLayer
+- (BOOL)isHidden { return NO; }
+- (BOOL)allowsNextDrawableTimeout { return YES; }
+- (BOOL)framebufferOnly { return NO; }
+- (BOOL)presentsWithTransaction { return NO; }
+- (NSUInteger)maximumDrawableCount { return 3; }
+- (CGSize)drawableSize { return CGSizeMake(1920,1080); }
+- (id)nextDrawable {
+    ++acquired;
+    if (acquired==1 && expireFirst) usleep(30000);
+    if (acquired==2) { assert(committed==1); if (missingReal) return nil; }
+    return [FakeBuffer new];
+}
+@end
+@interface FXFGPresenter (SchedulingTest)
+- (BOOL)presentReal:(id)real onLayer:(id)layer generated:(id)generated interval:(double)interval
+ deadline:(double)deadline generatedTargetAt:(double)generatedAt realTargetAt:(double)realAt
+ producer:(id)producer feedback:(void (^)(BOOL,double))feedback;
+@end
+@interface TestPresenter : FXFGPresenter
+@end
+@implementation TestPresenter
+- (BOOL)encode:(id)source into:(id)drawable buffer:(id)buffer {
+    if (failGenerated && acquired==1 && !committed) { failGenerated=NO; return NO; }
+    return source && drawable && buffer;
+}
+@end
+int main(void) {
+    @autoreleasepool {
+        setenv("PROTON_FX_FXFG_IMAGE","1",1);
+        for(unsigned scenario=0;scenario<4;++scenario) {
+            acquired=committed=waited=0;
+            expireFirst=scenario==1;failGenerated=scenario==2;missingReal=scenario==3;
+            TestPresenter *p=[TestPresenter new];[p setValue:[FakeQueue new] forKey:@"queue"];
+            FakeLayer *layer=[FakeLayer new];FakeTexture *source=[FakeTexture new];
+            layer.device=[NSObject new];source.device=layer.device;
+            double deadline=CACurrentMediaTime()+.020;
+            BOOL ok=[p presentReal:(id)source onLayer:(id)layer generated:(id)source interval:1./60
+                deadline:deadline generatedTargetAt:deadline realTargetAt:deadline+.008
+                producer:nil feedback:^(BOOL mid,double t){ (void)mid;(void)t; }];
+            assert(ok==(scenario!=3));
+            assert(acquired==((scenario==0 || scenario==3)?2:1));
+            assert(committed==(scenario==0?2:1));
+            assert(waited==1); // A submitted midpoint drains even if the endpoint is unavailable.
+        }
+        puts("midpoint submitted before second acquisition; expired/failed midpoint reused for original; failure drains passed");
+    }
+}

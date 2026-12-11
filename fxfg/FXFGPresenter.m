@@ -159,9 +159,10 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
            producer:(id<MTLCommandBuffer>)producer feedback:(void (^)(BOOL, CFTimeInterval))feedback {
     if (layer.hidden || !layer.allowsNextDrawableTimeout || layer.framebufferOnly ||
         layer.presentsWithTransaction || layer.maximumDrawableCount != 3 ||
-        layer.drawableSize.width != real.width || layer.drawableSize.height != real.height) return NO;
-    // Preflight the real copy before committing either drawable. The serial queue is
-    // the sole acquisition owner and orders the generated frame before its endpoint.
+        layer.drawableSize.width != real.width || layer.drawableSize.height != real.height ||
+        layer.device != real.device || layer.pixelFormat != real.pixelFormat) return NO;
+    // Validate the original before acquiring any drawable. The serial queue
+    // remains the sole acquisition owner for this layer.
     BOOL eligibleMidpoint = generated && (deadline == 0 || CACurrentMediaTime() < deadline);
     fxfg_trace_event(producer,"drawable_mid_begin",deadline,realAt);
     CFTimeInterval acquisition=CACurrentMediaTime();
@@ -169,40 +170,54 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
     fxfg_trace_event(producer,"drawable_mid_end",CACurrentMediaTime()-acquisition,midpoint!=nil);
     if (generated && !midpoint)
         traceMidpoint(eligibleMidpoint ? FXFGMidpointDrawableUnavailable : FXFGMidpointExpiredBeforeDrawable, deadline);
+    // In image mode, never hold an unsubmitted midpoint while waiting for the
+    // endpoint drawable. A ready midpoint can otherwise expire in nextDrawable.
+    const char *image=getenv("PROTON_FX_FXFG_IMAGE");
+    BOOL imageMode=image && !strcmp(image,"1") && realAt>0;
+    id<CAMetalDrawable> reusedReal=nil;
+    if (imageMode && midpoint && deadline>0 && CACurrentMediaTime()>=deadline) {
+        traceMidpoint(FXFGMidpointExpiredAfterDrawable,deadline);
+        reusedReal=midpoint; midpoint=nil; generated=nil;
+    }
+    __block id<MTLCommandBuffer> submittedMidpoint=nil;
+    void (^submitMidpoint)(void)=^{
+        if (midpoint && (deadline == 0 || CACurrentMediaTime() < deadline)) {
+            id<MTLCommandBuffer> cb=[self->_queue commandBuffer];
+            fxfg_trace_inherit(producer,cb);
+            if ([self encode:generated into:midpoint buffer:cb] &&
+                (deadline == 0 || CACurrentMediaTime() < deadline)) {
+                submittedMidpoint=cb;
+                [midpoint addPresentedHandler:^(id<MTLDrawable> drawable) {
+                    feedback(YES,drawable.presentedTime);
+                }];
+                if (realAt>0) [cb presentDrawable:midpoint atTime:generatedAt];
+                else [cb presentDrawable:midpoint afterMinimumDuration:interval/2];
+                fxfg_trace_event(producer,"midpoint_commit",generatedAt,deadline);
+                [cb commit];
+                traceMidpoint(FXFGMidpointSubmitted,deadline);
+            } else traceMidpoint(FXFGMidpointCopyOrDeadline,deadline);
+        } else if (midpoint) traceMidpoint(FXFGMidpointExpiredAfterDrawable,deadline);
+    };
+    if (imageMode) {
+        submitMidpoint();
+        // Failed/expired interpolation leaves the first acquired drawable useful
+        // for the original. Do not acquire a second drawable just to discard one.
+        if (midpoint && !submittedMidpoint) reusedReal=midpoint;
+    }
     fxfg_trace_event(producer,"drawable_real_begin",deadline,realAt);
     acquisition=CACurrentMediaTime();
-    id<CAMetalDrawable> realDrawable = [layer nextDrawable];
-    double waited=CACurrentMediaTime()-acquisition;
+    id<CAMetalDrawable> realDrawable=reusedReal ?: [layer nextDrawable];
+    double waited=CACurrentMediaTime()-acquisition; (void)waited;
     fxfg_trace_event(producer,"drawable_real_end",waited,realDrawable!=nil);
-    if (waited>.010 && deadline>0 && CACurrentMediaTime()>deadline)
-        fxfg_trace_dump("real_drawable_wait_missed_midpoint");
-    id<MTLCommandBuffer> realBuffer = [_queue commandBuffer];
+    id<MTLCommandBuffer> realBuffer=[_queue commandBuffer];
     fxfg_trace_inherit(producer,realBuffer);
-    if (![self encode:real into:realDrawable buffer:realBuffer]) return NO;
-    id<MTLCommandBuffer> submittedMidpoint = nil;
-    if (midpoint && (deadline == 0 || CACurrentMediaTime() < deadline)) {
-        id<MTLCommandBuffer> midpointBuffer = [_queue commandBuffer];
-        if ([self encode:generated into:midpoint buffer:midpointBuffer] &&
-            (deadline == 0 || CACurrentMediaTime() < deadline)) {
-            submittedMidpoint = midpointBuffer;
-            [midpoint addPresentedHandler:^(id<MTLDrawable> drawable) {
-                feedback(YES, drawable.presentedTime);
-            }];
-            if (realAt > 0)
-                [midpointBuffer presentDrawable:midpoint atTime:generatedAt];
-            else
-                [midpointBuffer presentDrawable:midpoint afterMinimumDuration:interval / 2];
-            fxfg_trace_event(producer,"midpoint_commit",generatedAt,deadline);
-            [midpointBuffer commit];
-            traceMidpoint(FXFGMidpointSubmitted, deadline);
-        } else {
-            traceMidpoint(FXFGMidpointCopyOrDeadline, deadline);
-            generated = nil;
-        }
-    } else {
-        if (midpoint) traceMidpoint(FXFGMidpointExpiredAfterDrawable, deadline);
-        generated = nil;
+    if (![self encode:real into:realDrawable buffer:realBuffer]) {
+        // An early midpoint owns the source loan until its GPU copy drains.
+        if (submittedMidpoint) [submittedMidpoint waitUntilCompleted];
+        return NO;
     }
+    if (!imageMode) submitMidpoint();
+    if (!submittedMidpoint) generated=nil;
     [realDrawable addPresentedHandler:^(id<MTLDrawable> drawable) {
         feedback(NO, drawable.presentedTime);
     }];
