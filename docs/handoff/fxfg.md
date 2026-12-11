@@ -393,3 +393,22 @@ ambiguous native batches revoke admission. The existing transport can join
 that witness between two independent authenticated Guest observations. This
 does not infer AppID from the host window, read a screen capture, introduce
 a second window, or implement the still-required live Guest identity source.
+
+The 341b072 game closed via the in-game confirmation and FX saved its normal
+`exit` lifecycle (395 s run, 372 s tracked, FX aggregate 99.6 average and
+68.4 1% low). The custom worker stayed disabled, with no generated frames.
+The numbers include non-bridge portions and are not presented-FPS proof.
+The official SteamOS shutdown followed game exit; the custom override was
+process-local and no longer applies. Ordinary pressure warning was recorded
+without stopping the run.
+
+For the Guest half, FX's pinned progress agent reads Gamescope AppID on the
+main Xwayland root, while the actual game lives on the separate :1 Xwayland.
+The read-only `fxfg_guest_focus.py` deliberately takes the focus XID from :0
+but validates STEAM_GAME and _NET_WM_PID on :1; it brackets both, verifies
+the Steam AppID cgroup and the exact Linux process start, and exports only
+scoped identity. The transport can join this typed evidence with a matching
+read-only Wine XID/HWND reply only after independent same-Wine-server and
+private authenticated channel verification. The x64 Window helper was built
+with the verified cached LLVM-mingw toolchain, but the live joined and exit
+producers have not yet been enabled or deployed. No title process is modified.

@@ -5,6 +5,7 @@ host aggregate counters, unauthenticated input, or a first positive frame.
 """
 from dataclasses import dataclass
 
+from fxfg_guest_focus import FocusedGame
 from fxfg_session import GAME_APP_ID, GameStream, finite, positive_integer
 
 
@@ -41,6 +42,25 @@ class GuestWitness:
                 and all(positive_u32(n) for n in (self.focus_xid, self.linux_pid, self.windows_pid, self.hwnd))
                 and positive_integer(self.linux_pid_start)
                 and self.real_game_process is True and self.exact_wine_server is True)
+
+
+def join_guest_wine_witness(focus, *, observed_at, expected_server, reply_server, reply):
+    """Join two reads on the independently verified owned Guest channel.
+
+    Both server identifiers must come from that channel's process/namespace
+    verification, never from the Wine helper's JSON or from a title string.
+    """
+    if (not isinstance(focus, FocusedGame) or not isinstance(expected_server, str) or not expected_server
+            or reply_server != expected_server or type(reply) is not dict
+            or set(reply) != {"schema", "xid", "hwnd", "windows_pid"}
+            or type(reply["schema"]) is not int or reply["schema"] != 1
+            or not positive_u32(reply["xid"]) or reply["xid"] != focus.xid
+            or not positive_u32(reply["hwnd"]) or not positive_u32(reply["windows_pid"])):
+        return None
+    result = GuestWitness(observed_at, focus.boot, expected_server, GAME_APP_ID, GAME_APP_ID,
+                          focus.xid, reply["xid"], focus.linux_pid, focus.linux_start,
+                          reply["windows_pid"], reply["hwnd"], True, True)
+    return result if result.valid() else None
 
 
 @dataclass(frozen=True)
