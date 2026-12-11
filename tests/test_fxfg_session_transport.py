@@ -49,6 +49,47 @@ class TransportTests(unittest.TestCase):
             self.assertFalse(transport.exit(GuestExit("boot", 100, 200, "exit", 12)))
             self.assertFalse((root / "last-game.json").exists())
 
+    def underlying_gate(self, transport):
+        for i in range(6):
+            at = 10 + 2 * i
+            hint = GuestWitness(at, "boot", "wine", 553850, 553850, 33, 33,
+                                100, 200, 123, 345, True, True)
+            layer = LayerWitness(at + 1, 17, 345, 7, 8, True, True, True)
+            identity = transport.bind(hint, replace(hint, observed_at=at + 2), [layer])
+            window = EvidenceWindow(identity, at + .125, at + 1.875, True, True,
+                                    True, False, True, True)
+            samples = [Feedback(identity, f, kind, at + 1)
+                       for kind in ("render", "real") for f in range(1, 40)]
+            _, admitted = transport.submit(window, samples)
+            self.assertEqual(admitted, i == 5)
+        return identity
+
+    def test_admission_is_off_fresh_exact_and_single_use(self):
+        with TemporaryDirectory() as p:
+            root = Path(p).resolve()
+            pipe = SessionTransport(root, worker_pid=17)
+            current = self.underlying_gate(pipe)
+            token = pipe.current_enable_admission()
+            self.assertIsNotNone(token)
+            self.assertTrue(pipe.consume_enable_admission(token, now=22.1,
+                                                          current_stream=current, requested=False))
+            self.assertFalse(pipe.consume_enable_admission(token, now=22.2,
+                                                           current_stream=current, requested=False))
+            for correction in [{"now": 24.1}, {"requested": True}, {"current_stream": None}]:
+                pipe = SessionTransport(root, worker_pid=17)
+                current = self.underlying_gate(pipe)
+                values = {"now": 22.1, "current_stream": current, "requested": False} | correction
+                self.assertFalse(pipe.consume_enable_admission(pipe.current_enable_admission(), **values))
+
+    def test_uncertain_layer_rebinding_revokes_enable(self):
+        with TemporaryDirectory() as p:
+            pipe = SessionTransport(Path(p).resolve(), worker_pid=17)
+            current = self.underlying_gate(pipe)
+            token = pipe.current_enable_admission()
+            self.assertIsNone(pipe.bind(None, None, []))
+            self.assertFalse(pipe.consume_enable_admission(token, now=22.1,
+                                                           current_stream=current, requested=False))
+
     def test_shutdown_or_pid_recycle_preserves_existing_file(self):
         with TemporaryDirectory() as p:
             root = Path(p).resolve()
