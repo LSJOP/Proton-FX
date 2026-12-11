@@ -1,4 +1,5 @@
 #import "FXFGControl.h"
+#import "FXFGVendor.h"
 #import "FXFGPresenter.h"
 #import "FXFGTrace.h"
 #import <Foundation/Foundation.h>
@@ -214,10 +215,14 @@ void fxfg_control_start(void) {
                     fallbackCounts[labels[i]] = @(count); fallbackTotal += count;
                 }
                 const BOOL presentationFeedback = recentReal > 0 || recentGame + recentFixture + recentImage > 0;
+                // Report one coherent snapshot. This never causes a vendor load
+                // or treats mere candidate mapping as verified DXMT dispatch.
+                uint32_t vendorABI = fxfg_vendor_verified_abi();
                 NSDictionary *status = @{
                     @"image_fallback_counts": fallbackCounts,
                     @"image_last_fallback": fallbackTotal ? labels[atomic_load_explicit(&lastImageFallback,memory_order_relaxed)] : @"none",
                     @"schema": @1, @"worker_pid": @(getpid()), @"updated_at": @([NSDate date].timeIntervalSince1970),
+                    @"vendor_dispatch_abi": @(vendorABI), @"vendor_dispatch_slots": @(vendorABI == 1 ? fxfg_vendor_verified_slots() : 0u),
                     @"requested": @(want), @"supported": @(supported), @"active": @(want && wasEnabled && (recentGame + recentImage) > 0), @"state": state, @"fx_version": @"1.10.1",
                     @"wmtr_present_requests_per_second": elapsed > 0 ? @(recentSource / elapsed) : NSNull.null,
                     @"presentation_feedback_available": @(presentationFeedback),
