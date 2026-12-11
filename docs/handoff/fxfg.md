@@ -442,3 +442,12 @@ activating a service or changing Steam launch options. Only the verified
 same-user service executable whose process and mount/net/user namespaces
 match the exact game qualifies. This route is not assumed to be enabled
 on everyone's SteamOS and has not yet been queried inside an owned live run.
+
+The owned OFF ingestion entry now builds its measurement window from bounded
+consecutive status batches instead of accepting an arbitrary duration. It
+requires an independently held OFF control lease, the exact worker and ABI,
+fresh game/layer ownership on both sides, and real render/presentation
+callbacks. Numeric booleans, transitions, foreign workers, and callbacks
+outside the batch clock bounds refuse the measurement. This entry is tested
+with synthetic transport fixtures and still awaits the authenticated live
+HWND witness; no new native artifact or deployment was needed.

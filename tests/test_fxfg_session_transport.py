@@ -115,6 +115,44 @@ class TransportTests(unittest.TestCase):
             self.assertIsNone(pipe.bind_worker_snapshot(replace(before, focus_app=769), after,
                                                        verified_worker_pid=17, snapshot=snap))
 
+    def test_owned_off_window_builds_rates_from_only_current_status_and_native_callbacks(self):
+        with TemporaryDirectory() as p:
+            pipe = SessionTransport(Path(p).resolve(), worker_pid=17)
+            guest = GuestWitness(10, "boot", "wine", 553850, 553850, 33, 33,
+                                 100, 200, 123, 345, True, True)
+            template = {"schema": 1, "worker_pid": 17, "vendor_dispatch_abi": 1,
+                        "vendor_dispatch_slots": 147, "state": "disabled",
+                        "requested": False, "active": False}
+            def snapshot(i, start, stop, frames):
+                return template | {"wmtr_session_receipts": {
+                    "scope": "unqualified_wmtr_receipts", "sequence": i, "loss": 0,
+                    "opened_at": start, "closed_at": stop,
+                    "layers": [{"hwnd": 345, "layer": 7, "observed_at": stop - .1,
+                                "visible": True, "foreground": True}], "frames": frames}}
+            a = {"layer": 7, "frame": 1, "kind": "render", "time": 10.3}
+            b = {"layer": 7, "frame": 1, "kind": "real", "time": 11.2}
+            batches = [snapshot(5, 10.1, 10.8, [a]), snapshot(6, 10.8, 11.6, [b])]
+            after = replace(guest, observed_at=11.9)
+            for options in (
+                {"off_held": False}, {"verified_worker_pid": 18},
+                {"statuses": [batches[0], batches[1] | {"requested": True}]},
+                {"statuses": [batches[0] | {"active": 0}, batches[1]]},
+                {"statuses": [batches[0], batches[1] | {"worker_pid": 18}]},
+                {"after": replace(after, observed_at=11.2)},
+                {"statuses": [batches[0], snapshot(6, 10.8, 11.6, [b | {"time": 10.2}])]},
+            ):
+                inputs = dict(before=guest, after=after, off_held=True, verified_worker_pid=17,
+                              statuses=batches)
+                rates, admission = pipe.submit_owned_off_window(**(inputs | options))
+                self.assertFalse(admission)
+                self.assertIsNone(rates["final_presented_fps"])
+            rates, admission = pipe.submit_owned_off_window(guest, after, off_held=True,
+                                                            verified_worker_pid=17, statuses=batches)
+            self.assertFalse(admission)
+            self.assertAlmostEqual(rates["original_render_fps"], 1/1.5)
+            self.assertAlmostEqual(rates["final_presented_fps"], 1/1.5)
+            self.assertEqual(rates["generated_presented_fps"], 0)
+
     def underlying_gate(self, transport):
         for i in range(6):
             at = 10 + 2 * i

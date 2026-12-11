@@ -177,6 +177,59 @@ class SessionTransport:
         self._last_batch = previous
         return self.submit(window, prepared)
 
+    def submit_owned_off_window(self, before, after, *, verified_worker_pid, off_held, statuses):
+        """Produce one verified OFF window from authentic, consecutive worker statuses.
+
+        The owner must independently hold the exact worker lease and verify
+        the same scoped OFF control stays unchanged for the entire interval.
+        No arbitrary frame-rate estimates or caller-defined bin boundaries.
+        """
+        def refuse():
+            self.bind(None, None, ())
+            return self._session.ingest(None, ())
+
+        if (off_held is not True or type(verified_worker_pid) is not int
+                or verified_worker_pid != self._worker_pid
+                or not isinstance(statuses, (list, tuple)) or not 1 <= len(statuses) <= 16):
+            return refuse()
+        batches = []
+        for state in statuses:
+            if (type(state) is not dict
+                    or any(type(state.get(k)) is not int or state[k] != value for k, value in
+                           (("schema", 1), ("worker_pid", verified_worker_pid),
+                            ("vendor_dispatch_abi", 1), ("vendor_dispatch_slots", 147)))
+                    or state.get("state") != "disabled" or state.get("requested") is not False
+                    or state.get("active") is not False):
+                return refuse()
+            batch = state.get("wmtr_session_receipts")
+            if type(batch) is not dict:
+                return refuse()
+            batches.append(batch)
+        stream = self.bind_worker_snapshot(before, after, verified_worker_pid=verified_worker_pid,
+                                           snapshot=batches[-1])
+        if stream is None:
+            return self._session.ingest(None, ())
+        start, stop = batches[0].get("opened_at"), batches[-1].get("closed_at")
+        window = EvidenceWindow(stream, start, stop, True, True, True, False, True, True)
+        if (not window.valid() or start < before.observed_at or stop > after.observed_at):
+            return refuse()
+        for batch in batches:
+            opened, closed, frames = batch.get("opened_at"), batch.get("closed_at"), batch.get("frames")
+            if (not finite(opened) or not finite(closed) or type(frames) is not list
+                    or len(frames) > 2048):
+                return refuse()
+            for row in frames:
+                if type(row) is not dict:
+                    return refuse()
+                if row.get("layer") != stream.layer_stream:
+                    continue
+                stamp = row.get("time")
+                if not finite(stamp) or not opened <= stamp < closed:
+                    # A late callback cannot make two adjacent windows look
+                    # complete. Reject rather than undercounting either one.
+                    return refuse()
+        return self.submit_wmtr_batches(window, verified_worker_pid=verified_worker_pid, snapshots=batches)
+
     def current_enable_admission(self):
         """An in-process, single-use capability, never persisted or serialized."""
         return self._admission
