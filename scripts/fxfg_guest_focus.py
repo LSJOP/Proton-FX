@@ -114,15 +114,20 @@ def _process(pid):
     return int(cols[19]), groups[0], displays[0]
 
 
+def read_scoped_focus():
+    boot_id = Path("/proc/sys/kernel/random/boot_id")
+    boot = boot_id.read_text().strip()
+    focus = read_game_focus(boot, ":1", xprop=_xprop, process=_process)
+    if boot_id.read_text().strip() != boot:
+        raise FocusRefused("Guest restarted")
+    return focus
+
+
 def main():
     # Run through the owned, authenticated Guest channel; this output alone
     # cannot generate an admission or publish any FPS.
-    boot_id = Path("/proc/sys/kernel/random/boot_id")
     try:
-        boot = boot_id.read_text().strip()
-        focus = read_game_focus(boot, ":1", xprop=_xprop, process=_process)
-        if boot_id.read_text().strip() != boot:
-            raise FocusRefused("Guest restarted")
+        focus = read_scoped_focus()
     except (OSError, ValueError, subprocess.SubprocessError):
         return 2
     print(json.dumps({"schema": 1, "appid": APP_ID, **asdict(focus)}, separators=(",", ":")))
