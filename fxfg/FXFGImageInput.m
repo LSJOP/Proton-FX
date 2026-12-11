@@ -84,7 +84,7 @@
     [producer addCompletedHandler:^(id<MTLCommandBuffer> done) {
         dispatch_async(self->_encoding, ^{
             // The original image has an independent bound after its GPU work ends.
-            const double bound=fmin(deadline,CACurrentMediaTime()+.008);
+            const double bound=deadline;
             motionDeadline=bound;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(fmax(0,bound-CACurrentMediaTime())*NSEC_PER_SEC)), self->_encoding, ^{
                 FXFGImageAction action=fxfg_image_flight(&flight,NO,done.status==MTLCommandBufferStatusCompleted,NO,NO,CACurrentMediaTime(),bound);
