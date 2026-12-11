@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #import "FXFGTrace.h"
+#import "FXFGTraceStall.h"
 #include <assert.h>
 #include <unistd.h>
 @interface TraceBuffer : NSObject
@@ -7,9 +8,27 @@
 @end
 @implementation TraceBuffer
 @end
+static void testSustainedTraceTrigger(void) {
+    FXFGTraceStall stall = {0};
+    for (int i=0; i<5; ++i) assert(!fxfg_trace_stall_step(&stall,1,60,58));
+    assert(!fxfg_trace_stall_step(&stall,1,60,0));
+    assert(!fxfg_trace_stall_step(&stall,1,60,21)); // partial recovery breaks collapse streak
+    assert(!fxfg_trace_stall_step(&stall,1,60,0));
+    assert(!fxfg_trace_stall_step(&stall,1,60,0));
+    assert(!strcmp(fxfg_trace_stall_step(&stall,1,60,0),"sustained_real_feedback_stall_with_source"));
+    for (int i=0; i<3; ++i) assert(!fxfg_trace_stall_step(&stall,1,0,0)); // only once per epoch
+    stall = (FXFGTraceStall){0}; // toggling retires all votes and arm state
+    for (int i=0; i<3; ++i) assert(!fxfg_trace_stall_step(&stall,1,0,0));
+    for (int i=0; i<5; ++i) assert(!fxfg_trace_stall_step(&stall,1,60,60));
+    assert(!fxfg_trace_stall_step(&stall,1,0,60));
+    assert(!fxfg_trace_stall_step(&stall,1,0,20));
+    assert(!strcmp(fxfg_trace_stall_step(&stall,1,0,0),"sustained_source_submission_stall"));
+}
+
 int main(int argc,const char **argv) {
     @autoreleasepool {
         assert(argc==2);
+        testSustainedTraceTrigger();
         setenv("PROTON_FX_FXFG_TRACE",argv[1],1);
         TraceBuffer *source=[TraceBuffer new],*child=[TraceBuffer new];
         source.commandQueue=[NSObject new];child.commandQueue=[NSObject new];

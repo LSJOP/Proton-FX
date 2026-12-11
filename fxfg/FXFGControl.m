@@ -3,6 +3,7 @@
 #import "FXFGVendor.h"
 #import "FXFGPresenter.h"
 #import "FXFGTrace.h"
+#import "FXFGTraceStall.h"
 #import <Foundation/Foundation.h>
 #import <MetalFX/MetalFX.h>
 #include <fcntl.h>
@@ -166,7 +167,7 @@ void fxfg_control_start(void) {
         __block uint64_t lastGame = 0, lastFixture = 0, recentGame = 0, recentFixture = 0;
         __block uint64_t lastImage = 0, recentImage = 0;
         __block double elapsed = 0;
-        __block unsigned stableSourceWindows=0, stalledSourceWindows=0;
+        __block FXFGTraceStall traceStall = {0};
         dispatch_source_set_event_handler(timer, ^{
             @autoreleasepool {
                 BOOL want = enabled(requestPath);
@@ -188,15 +189,15 @@ void fxfg_control_start(void) {
                     lastReal = real;
                     lastTemporal = temporal;
                     elapsed = 0;
+                    traceStall = (FXFGTraceStall){0};
                     lastGame = generated; lastFixture = fixture; lastImage = image;
                     recentImage = recentGame = recentFixture = recentSource = recentReal = recentTemporal = 0;
                 } else if (now - start >= 1) {
                     elapsed = now - start;
                     recentSource = source - lastSource;
-                    if (recentSource/(now-start)>=30) { ++stableSourceWindows; stalledSourceWindows=0; }
-                    else if (stableSourceWindows>=5 && recentSource/(now-start)<5 && ++stalledSourceWindows>=3)
-                        fxfg_trace_dump("sustained_source_or_feedback_stall");
                     recentReal = real - lastReal;
+                    const char *stall = fxfg_trace_stall_step(&traceStall, elapsed, recentSource, recentReal);
+                    if (stall) fxfg_trace_dump(stall);
                     recentTemporal = temporal - lastTemporal;
                     recentImage = image - lastImage;
                     recentGame = generated - lastGame; recentFixture = fixture - lastFixture;

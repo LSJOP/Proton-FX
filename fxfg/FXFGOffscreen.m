@@ -311,12 +311,6 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                     feedback:^(BOOL mid,double time) {
                         fxfg_trace_event(buffer,mid ? "generated_feedback" : "real_feedback",time,realAt);
                         fxfg_session_receipt(streamFrame,mid ? "generated" : "real",time);
-                        static atomic_uint zeroReal;
-                        if (!mid) {
-                            if (time>0 && isfinite(time)) atomic_store(&zeroReal,0);
-                            else if (atomic_fetch_add(&zeroReal,1)>=119)
-                                fxfg_trace_dump("sustained_zero_real_feedbacks");
-                        }
                         if(time>0 && isfinite(time)) {
                             fxfg_offscreen_record_feedback(epoch,mid,NO,time);
                             if (!getenv("PROTON_FX_FXFG_TRACE")) fprintf(stderr,"FXFG_IMAGE_RECEIPT %llu,%s,%.9f\n",(unsigned long long)frame,mid ? "generated" : "real",time);

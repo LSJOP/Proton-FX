@@ -1,8 +1,13 @@
 # Project status
 
-## FXFG P0 investigation — Beta remains held · 2026-12-11
+## FXFG P0 investigation — Beta remains held · 2026-12-12
 
-Latest code `7a79f38` moves unbound host FPS into diagnostic `host_aggregate_fps` and returns null in game FPS fields until binding exists. The official-library DXMT control also failed to produce a valid game baseline; it reported a connected WMTR and Guest launch/runtime errors, with no accepted FXFG run. See the [updated differential evidence](docs/handoff/fxfg.md#official-route-differential-and-fps-attribution-correction--2026-12-11). Game binding and exit statistics remain unfinished.
+Beta.8 requires reliable target-window/output proof and five stable playable
+minutes on the exact component, not complete statistics attribution or exit
+FPS. Interface handoff can proceed independently; runtime admission is still
+held. See the [current FXFG core gate](docs/testing/acceptance.md#fxfg-beta-core-gate).
+
+Latest code `7a79f38` moves unbound host FPS into diagnostic `host_aggregate_fps` and returns null in game FPS fields until binding exists. The official-library DXMT control also failed to produce a valid game baseline; it reported a connected WMTR and Guest launch/runtime errors, with no accepted FXFG run. See the [updated differential evidence](docs/handoff/fxfg.md#official-route-differential-and-fps-attribution-correction--2026-12-11). Target-window admission remains unfinished; exit statistics are deferred.
 
 Runtime candidate `7ef1329` fixes a measured image-presenter ordering defect: a ready midpoint was held unsubmitted while acquiring its endpoint drawable. Frame 201 in the bounded trace had 3.47 ms remaining, but the second acquisition consumed 13.16 ms. Image mode now submits the ready midpoint first and reuses an expired or failed midpoint drawable for the original. The targeted scheduling fixture covers ordering, original fallback and draining after an unavailable endpoint. [CI](https://github.com/LSJOP/Proton-FX/actions/runs/48742498373) passed the host build/ABI, bounded trace and scheduling fixtures.
 
@@ -10,7 +15,7 @@ Runtime candidate `7ef1329` fixes a measured image-presenter ordering defect: a 
 
 The previous failed retest ended at 7.95 original + 3.98 generated = 11.93 positive callbacks/s, with 724 missed deadlines, 14 motion timeout/missing results and 2 busy admissions. Those remain historical pre-fix observations; no performance improvement is claimed. Image-level generation stays default off. Both P0 sessions unloaded the temporary override and passed official signature, WMTR digest, saved configuration and closed-image restoration checks. The post-fix game required Steam orderly shutdown after ignoring standard window close.
 
-See the [P0 investigation and evidence limits](docs/handoff/fxfg.md#sustained-output-p0-investigation--2026-12-11). Private evidence is under `.local/evidence/fxfg-p0`. Valid baseline gating and a bounded capture spanning the first sustained anomaly are still required before another regression. Five stable minutes, fast-camera quality, actual game hard cuts and single-stream FPS attribution remain open. Launcher Beta integration is held; Stable remains v0.3.2, with no Release or HD2FXNative changes.
+See the [P0 investigation and evidence limits](docs/handoff/fxfg.md#sustained-output-p0-investigation--2026-12-11). Private evidence is under `.local/evidence/fxfg-p0`. Valid baseline gating and a bounded capture spanning the first sustained anomaly are still required before another regression. Five stable minutes, fast-camera quality and actual game hard cuts remain open. Eligibility to enable real frame generation remains held; Stable remains v0.3.2, with no Release or HD2FXNative changes.
 
 ## v0.3.3 integration · 2026-12-04
 

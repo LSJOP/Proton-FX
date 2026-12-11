@@ -34,6 +34,18 @@ class TransportTests(unittest.TestCase):
             self.assertEqual(summary["generated_presented_fps"], 0)
             self.assertFalse(pipe.exit(GuestExit("boot", 100, 200, "exit", 12)))
 
+    def test_core_exit_is_independent_of_optional_statistics(self):
+        with TemporaryDirectory() as p:
+            root = Path(p).resolve()
+            pipe = SessionTransport(root, worker_pid=17)
+            pipe.submit(*self.sample(pipe))
+            self.assertTrue(pipe.confirm_exit(GuestExit("boot", 100, 200, "exit", 12)))
+            self.assertFalse(pipe.confirm_exit(GuestExit("boot", 100, 200, "exit", 12)))
+            self.assertFalse((root / "last-game.json").exists())
+            wrong = SessionTransport(root, worker_pid=17)
+            wrong.submit(*self.sample(wrong))
+            self.assertFalse(wrong.confirm_exit(GuestExit("boot", 100, 201, "exit", 12)))
+
     def test_stale_bracket_or_other_stream_never_emits(self):
         with TemporaryDirectory() as p:
             root = Path(p).resolve()

@@ -20,6 +20,16 @@ Use the existing historical CoW clone. Keep writable Steam tools, runtimes, pref
 
 At version close, update the current summary in Project Status and its existing handoff where needed. Update ROADMAP or CHANGELOG only for changes to milestones or release notes.
 
+## FXFG Beta handoff
+
+See the [FXFG Beta admission guide](docs/testing/acceptance.md#fxfg-beta-core-gate).
+FXFG stays in this repository with a separate component version, signed package,
+update feed and compatibility matrix. Its updates never move Proton-FX Latest.
+Agree the versioned contract with the launcher early; a fixture or provisional
+trust key cannot unlock a component. Share the exact internally signed package
+and its evidence only after runtime acceptance; do not publish an FXFG Release
+without authorization.
+
 ## Current execution-efficiency work
 
 Prioritize FEX translated code, Wine and Wine Server CPU, DX11/DXMT submission, WineMetal/WMTR and independently compatible ARM migrations. Use actual Wine request types and affected frame or command metrics to choose changes. Pause swap, host-memory, leak and exit-stall investigations while keeping their evidence. Keep normal game exit in acceptance. Combine independently verified and ABI-compatible changes for one focused game run when practical. The mapped-view index and XInput experiments remain available if new workload evidence warrants revisiting them.

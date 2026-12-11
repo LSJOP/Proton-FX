@@ -249,7 +249,8 @@ class SessionTransport:
         self._revoke()
         return granted
 
-    def exit(self, observed):
+    def confirm_exit(self, observed):
+        """Verify the observed exit without producing an FPS/history record."""
         if self._closed:
             return False
         self._closed = True
@@ -261,4 +262,10 @@ class SessionTransport:
                 (observed.boot, observed.linux_pid, observed.linux_pid_start) !=
                 (identity.guest_boot, identity.guest_pid, identity.guest_pid_start)):
             return False
-        return publish_last_game(self._control, self._session.summary(identity))
+        return True
+
+    def exit(self, observed):
+        """Optionally publish a qualified statistics record after normal exit."""
+        if not self.confirm_exit(observed):
+            return False
+        return publish_last_game(self._control, self._session.summary(self._session.identity))

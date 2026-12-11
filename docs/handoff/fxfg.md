@@ -4,6 +4,32 @@ Current Beta acceptance is **held** at runtime candidate `ac56406`. The focused 
 
 `dev/fxfg` starts from Proton-FX integration commit `0132029`. Stable remains v0.3.2. FXFG builds a private ARM64 executor for the signed FX 1.9.17 worker, with the default presentation path intact. The branch provides a native MetalFX encoder, real-drawable feedback and runtime controls. A producer has yet to bind the required scene inputs to the HELLDIVERS 2 swapchain. Dual presentation is pending.
 
+## Beta.8 release scope — 2026-12-12
+
+Use the [current Beta core gate](../testing/acceptance.md#fxfg-beta-core-gate);
+older reports below are historical. Keep the feature held until the target's
+real rendered output, sustained P0 fix, five uninterrupted minutes, quality,
+toggle/fallback, launcher independence and normal stock recovery all pass for
+the exact package. Full statistics attribution, last-game statistics and HUD
+are follow-up work; artifact/integration protocol work is not blocked. Keep
+unknown FPS fields null. Do not rely on the historical 60-to-120 result to
+approve a different build.
+
+The read-only unique bus name check is bounded and only qualifies an existing
+same-scope service. A refusal is not a reason to activate a service or use a
+second Wine server. A fallback needs independent AppID/process and confirmed
+same-worker FX native layer/lifecycle evidence; do not infer a link from
+concurrent focus, title, resolution or aggregate host FPS alone.
+
+The optional native stage trace now starts with five consecutive healthy
+supply/output windows in the same control epoch, then distinguishes sustained
+submission loss from low positive original feedback while submissions continue.
+The trigger tolerates isolated misses and never converts a host-wide signal
+into title/FPS or root-cause proof. The actual layer/queue/frame evidence must
+be inspected. This is diagnostic only; it does not change presentation.
+Core normal-exit verification can be performed without emitting a last-game
+statistics record.
+
 ## Host placement and inputs
 
 DXMT `Present1` enqueues a dedicated presentation chunk. Its presenter acquires a drawable and applies scaling, gamma or HDR conversion on the render queue. WineMetal relays this through VirtIO GPU capset 30. WMTR calls 47 and 48 enqueue presentation on the original command buffer. Call 67 acquires the drawable from the existing game `CAMetalLayer`, attached as an overlay by FX. The FX scanout renderer's spatial super resolution is a different path. Retain the overlay and its window, input and fullscreen ownership for future FXFG presentation. [FX host dispatcher](https://github.com/fxgl/steamac/blob/30db882e366ec0eb0b8ca16524ff43fb26c7eb03/wmtr/src/wmtr_host.m) · [FX loader](https://github.com/fxgl/steamac/blob/30db882e366ec0eb0b8ca16524ff43fb26c7eb03/host/libkrun/patches/0013-rutabaga_gfx-macos-wmtr-context-type-for-remoted-DXM.patch)
@@ -352,8 +378,8 @@ candidate mapping, exact boot DXMT, and an explicit private zero request
 remain mandatory before Steam. Both real vendor mapping and fresh owned
 worker status remain mandatory after initialization, before any declaration
 of success or game-qualified admission. Never enable FG on the basis of
-this transport/bootstrap evidence. The native game-bound record pipeline
-still requires authenticated live GameStream and same-session normal exit.
+this transport/bootstrap evidence. The optional game-bound statistics pipeline still requires an authenticated
+live GameStream and a same-session normal exit before publishing a record.
 
 The 7954928 development producer binds only native call-72 attach/retire and
 Metal completion/present feedback. It is disabled by default and emits

@@ -6,6 +6,36 @@ Exercise the affected install, upgrade, relaunch or rollback path when the insta
 
 Confirm the DEV binding and isolation for writes. Use an authenticated serial console or SSH. Before a live Steam run, confirm account authorization, a recovery path and Cloud protection in the signed-in DEV client. Cloud has re-enabled at login in prior runs. Record runtime evidence with the relevant component fingerprints.
 
+## FXFG Beta core gate
+
+For HD2FXNative v1.6.1-beta.8, accept the exact FXFG package only after all of the
+following are observed on an eligible Mac using the owned official Steam route:
+
+- Match AppID 553850, the live game process and its lifecycle, and one exact
+  active FX native window/WMTR layer. Test correct rejection of an ambiguous or
+  stale layer. Use independent authenticated evidence; window title, surface
+  size and host-wide rates cannot establish a match. HWND and D-Bus are optional
+  implementation paths, not product requirements.
+- Prove generated frames reach the real game layer, fix sustained throughput
+  decline on this route, and observe at least 300 continuous playable seconds
+  with frame generation enabled. Start with a valid same-configuration disabled
+  baseline. An invalid baseline, inter-sample gap, or loss of the target
+  invalidates that measurement rather than being counted as slow FXFG.
+- Check base quality, fast camera motion and menus; observe dynamic off/on,
+  automatic fallback to original frames, continuing output with the launcher
+  closed, normal title/FX exit and stock WMTR recovery. Verify restoration
+  without replacing vendor files or changing the Guest, Steam tool, image,
+  game, EAC or VM resource settings. No multiplayer.
+
+The stage trace should keep source supply, drawable acquisition, queue/submit,
+motion estimation, texture return, missed deadlines and positive presentation
+feedback distinct. Scope timing evidence to the validated output; do not infer
+a sustained-drop cause from a stock launch/input stop, host totals or an isolated
+missed midpoint. A fixture tests code, not this admission. Full statistics
+binding, durable exit FPS, min/max FPS, HUD and live FPS UI are optional. Leave
+unknown fields unavailable. A normal exit is still required, independent of
+whether a durable exit FPS record exists. Never reopen Beta.7 acceptance.
+
 ## Performance comparisons
 
 | Baseline | Runtime |
