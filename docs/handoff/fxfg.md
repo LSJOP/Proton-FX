@@ -68,11 +68,13 @@ fixture key. No verified FXFG production key or feed is configured yet.
 The launcher's production fields remain disabled; exercise only non-shipping
 fixtures until counterpart verification and protected custody are in place.
 
-#### Isolated custody and publication plan (not provisioned)
+#### Isolated custody and canonical feed (not active)
 
-1. Reserve a component-only protected signing environment in the owner
-   account, separate from the existing `compatible-stable` environment and
-   secret. Scope the signer to one reviewed FXFG signing job/ref only:
+1. The owner repository has an empty `fxfg-signing` environment with
+   owner review and an exact `fxfg-signing` branch-only rule; no tag, job or
+   secret is configured. The branch has not been created. The existing
+   `compatible-stable` environment and secret are not used. Before adding a
+   key, scope the signer to one reviewed FXFG signing job/ref only:
    no PR/unreviewed source execution or consumption of arbitrary scripts,
    no logs or artifacts containing private bytes, read-only repository
    permissions and no feed-write credentials in the signer. Before generating
@@ -89,9 +91,10 @@ fixtures until counterpart verification and protected custody are in place.
    The launcher can integrate later from immutable handoff bytes without
    access to the key or an online runtime process. No network installation
    configuration is required to verify an internally delivered bundle.
-3. For future authorized public updates, propose a dedicated protected
-   Proton-FX `fxfg-feed` ref, with an exact pinned path such as
-   `https://raw.githubusercontent.com/LSJOP/Proton-FX/fxfg-feed/beta/manifest.json`.
+3. The canonical HTTPS feed target for future authorized public updates is
+   `https://raw.githubusercontent.com/LSJOP/Proton-FX/fxfg-feed/beta/manifest.json`
+   with detached `manifest.json.sig`. The dedicated `fxfg-feed` ref does not
+   exist yet and the endpoint is not suitable for enabling download today.
    Store payload files under a separate immutable version/commit path; never
    overwrite them. Verify those bytes first, then publish manifest and
    `.sig` together in one commit using a distinct constrained publisher.
