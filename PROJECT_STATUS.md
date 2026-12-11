@@ -14,9 +14,16 @@ A private owner claim can pin the independently verified worker and unique
 layer with fresh OFF evidence. The worker rechecks the layer through acquire,
 encode and midpoint submission, revokes on ambiguity or lost native lifetime,
 and retains the original path when no claim qualifies. It needs no repeated
-launcher heartbeat once accepted. Python and native fixtures exercise this
-guard; the live owner adapter and exact target association remain unverified.
-This is a fail-closed interlock, not evidence that the P0 cause is fixed.
+launcher heartbeat once accepted. The bounded `target.json` claim is owned
+local IPC in the private worker directory, not authentication against another
+process running as the same macOS user. A nonce, current PID and receipt
+sequence reject stale or foreign workers but do not prove Guest provenance.
+Keep component loading held until the real owned Guest adapter provides that
+proof. An actual loss of focus retires the claim; return requires another
+fresh OFF baseline. Test that click-from-launcher behavior explicitly rather
+than interpreting a saved ON preference as immediate generation. Python and
+native fixtures exercise the interlock; they do not establish live target
+association or a fix for the P0 cause.
 
 Runtime candidate `7ef1329` fixes a measured image-presenter ordering defect: a ready midpoint was held unsubmitted while acquiring its endpoint drawable. Frame 201 in the bounded trace had 3.47 ms remaining, but the second acquisition consumed 13.16 ms. Image mode now submits the ready midpoint first and reuses an expired or failed midpoint drawable for the original. The targeted scheduling fixture covers ordering, original fallback and draining after an unavailable endpoint. [CI](https://github.com/LSJOP/Proton-FX/actions/runs/48742498373) passed the host build/ABI, bounded trace and scheduling fixtures.
 
