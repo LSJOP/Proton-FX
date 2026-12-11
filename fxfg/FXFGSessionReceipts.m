@@ -122,6 +122,14 @@ uint64_t fxfg_session_admission_sequence(CAMetalLayer *layer) {
     return admission;
 }
 
+BOOL fxfg_session_fail_admission(uint64_t expected) {
+    if (!active()) return NO;
+    os_unfair_lock_lock(&lock);
+    const BOOL revoked = fxfg_layer_gate_fail(&gate, expected, sequence);
+    os_unfair_lock_unlock(&lock);
+    return revoked;
+}
+
 BOOL fxfg_session_authorized(CAMetalLayer *layer) {
     return fxfg_session_admission_sequence(layer) != 0;
 }

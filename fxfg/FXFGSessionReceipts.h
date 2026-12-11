@@ -10,6 +10,7 @@ void fxfg_session_detach(uint64_t view);
 BOOL fxfg_session_admit(uint64_t layer, uint64_t receiptSequence);
 BOOL fxfg_session_admitted(void);
 BOOL fxfg_session_authorized(CAMetalLayer *layer);
+BOOL fxfg_session_fail_admission(uint64_t expected);
 uint64_t fxfg_session_admission_sequence(CAMetalLayer *layer);
 FXFGSessionFrame fxfg_session_frame(CAMetalLayer *layer);
 void fxfg_session_receipt(FXFGSessionFrame frame, const char *kind, double time);

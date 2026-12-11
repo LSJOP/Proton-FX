@@ -30,6 +30,13 @@ static inline void fxfg_layer_gate_revoke(FXFGLayerGate *gate, uint64_t current)
     if (current > gate->lastSequence) gate->lastSequence = current;
 }
 
+static inline bool fxfg_layer_gate_fail(FXFGLayerGate *gate, uint64_t expected,
+                                       uint64_t current) {
+    if (!gate->layer || !expected || gate->lastSequence != expected) return false;
+    fxfg_layer_gate_revoke(gate, current);
+    return true;
+}
+
 static inline bool fxfg_layer_gate_keep(FXFGLayerGate *gate, bool live, uint64_t current) {
     if (gate->layer && !live) fxfg_layer_gate_revoke(gate, current);
     return gate->layer != 0;

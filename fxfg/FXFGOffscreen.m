@@ -87,6 +87,10 @@ static void fixtureDecisionTrace(BOOL hasScene, BOOL hasPrevious, BOOL sameQueue
 @implementation FXFGOffscreenLayer
 @end
 
+static void revokeFlight(FXFGOffscreenLayer *state, const char *reason) {
+    if (fxfg_session_fail_admission(state.admission)) fxfg_trace_dump(reason);
+}
+
 @interface FXFGOffscreenTarget : NSObject
 @property(nonatomic, readonly) id<MTLTexture> texture;
 @property(nonatomic, strong) FXFGOffscreenLayer *owner;
@@ -101,7 +105,10 @@ static void fixtureDecisionTrace(BOOL hasScene, BOOL hasPrevious, BOOL sameQueue
         if (!_owner) return;
         FXFGOffscreenLayer *owner = _owner;
         _owner = nil;
-        if (!fxfg_history_finish(&owner->history, _loan, completed)) owner.failed = YES;
+        if (!fxfg_history_finish(&owner->history, _loan, completed)) {
+            owner.failed = YES;
+            revokeFlight(owner, "offscreen_loan_invalid");
+        }
         dispatch_semaphore_signal(owner.slot);
     }
 }
@@ -151,7 +158,8 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
     @synchronized(layer) {
         FXFGOffscreenLayer *state = objc_getAssociatedObject(layer, &key);
         if (state && dispatch_semaphore_wait(state.slot, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) {
-            // The existing ownership rule: never race a live loan with FX stock.
+            // Revoke the experiment without racing the old owned loan.
+            revokeFlight(state, "offscreen_loan_timeout");
             *handled = YES;
             return nil;
         }
@@ -276,6 +284,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
     }
     if (!buffer) {
         state.failed = YES;
+        revokeFlight(state, "offscreen_missing_producer");
         [target returnSlot:NO];
         return YES;
     }
@@ -305,6 +314,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
             completion:^(id<MTLCommandBuffer> cb,id<MTLTexture> generated) {
                 if (!cb || buffer.status!=MTLCommandBufferStatusCompleted) {
                     fxfg_image_record_fallback(FXFGImageSourceFailed);
+                    revokeFlight(state, "offscreen_producer_failed");
                     if (!cb) { state.failed=YES; [target returnSlot:NO]; return; }
                     [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
                         (void)done; state.failed=YES; [target returnSlot:NO];
@@ -323,11 +333,15 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                             if (!getenv("PROTON_FX_FXFG_TRACE")) fprintf(stderr,"FXFG_IMAGE_RECEIPT %llu,%s,%.9f\n",(unsigned long long)frame,mid ? "generated" : "real",time);
                         }
                     } completion:^(BOOL rendered) {
-                        if (!rendered) fxfg_image_record_fallback(FXFGImagePresentFailed);
+                        if (!rendered) {
+                            fxfg_image_record_fallback(FXFGImagePresentFailed);
+                            revokeFlight(state, "offscreen_presentation_failed");
+                        }
                         state.failed=!rendered; state.lastQueue=rendered ? buffer.commandQueue : nil;
                         fxfg_trace_event(buffer,"loan_return",rendered,0);
                         [target returnSlot:rendered];
                     }];
+                if (!accepted) revokeFlight(state, "offscreen_presenter_rejected");
                 if (!accepted) [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
                     (void)done; state.failed=YES; [target returnSlot:NO];
                 }];
@@ -408,12 +422,14 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                 [input finishProducer:buffer rendered:rendered];
                 if (!rendered) [input reset];
             }
+            if (!rendered) revokeFlight(state, "offscreen_presentation_failed");
             state.failed = !rendered;
             state.lastQueue = rendered ? buffer.commandQueue : nil;
             fxfg_trace_event(buffer,"loan_return",rendered,0);
             [target returnSlot:rendered];
         }];
     if (!accepted) {
+        revokeFlight(state, "offscreen_presenter_rejected");
         [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
             (void)retainedScene;
             if (@available(macOS 26.0,*)) {

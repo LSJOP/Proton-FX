@@ -60,6 +60,12 @@ int main(int argc, const char *argv[]) {
         NSCAssert(!fxfg_layer_gate_admit(&gate, 10, 8, 9, true), @"Refuse consumed proof replay");
         NSCAssert(!fxfg_layer_gate_admit(&gate, 11, 9, 10, true), @"Reject the formerly unconsumed pre-revocation proof");
         NSCAssert(fxfg_layer_gate_admit(&gate, 11, 10, 10, true), @"Fresh proof after replacement");
+        NSCAssert(!fxfg_layer_gate_fail(&gate, 8, 11), @"A late failure cannot retire a replacement");
+        NSCAssert(fxfg_layer_gate_keep(&gate, true, 11), @"Replacement still admitted");
+        NSCAssert(fxfg_layer_gate_fail(&gate, 10, 11), @"Terminal renderer fault retires current proof");
+        NSCAssert(!fxfg_layer_gate_admit(&gate, 11, 10, 12, true), @"No retry with failed proof");
+        NSCAssert(fxfg_layer_gate_admit(&gate, 11, 12, 12, true), @"New proof may explicitly rearm");
+
         setenv("PROTON_FX_FXFG_BOUND_SESSION", "1", 1);
         CAMetalLayer *layer = (CAMetalLayer *)[NSObject new]; // association only, no GPU access
         fxfg_session_attach(7, 89, layer, nil);
