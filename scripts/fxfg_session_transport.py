@@ -5,15 +5,48 @@ obtain Guest and WMTR records through its authenticated process channels, not
 from diagnostic text or host-wide counters.
 """
 from dataclasses import dataclass
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
 import stat
+import sys
 import tempfile
 from uuid import UUID
 
 from fxfg_session import EvidenceWindow, Feedback, GameSession, finite, publish_last_game
 from fxfg_window_binding import LayerWitness, positive_u32, qualify
+
+
+@lru_cache(maxsize=1)
+def _wmtr_host_clock():
+    if sys.platform != "darwin":
+        raise RuntimeError("WMTR receipts require a native macOS host clock")
+    import ctypes
+    lib = ctypes.CDLL("/usr/lib/libSystem.B.dylib")
+
+    class Timebase(ctypes.Structure):
+        _fields_ = [("numer", ctypes.c_uint32), ("denom", ctypes.c_uint32)]
+
+    timebase = Timebase()
+    lib.mach_timebase_info.argtypes = [ctypes.POINTER(Timebase)]
+    lib.mach_timebase_info.restype = ctypes.c_int
+    if lib.mach_timebase_info(ctypes.byref(timebase)) or not timebase.numer or not timebase.denom:
+        raise RuntimeError("Unable to read the macOS host clock scale")
+    lib.mach_absolute_time.argtypes = []
+    lib.mach_absolute_time.restype = ctypes.c_uint64
+    return lib.mach_absolute_time, timebase.numer, timebase.denom
+
+
+def wmtr_host_seconds():
+    """Timestamp host arrivals against CACurrentMediaTime, never Guest uptime.
+
+    Use before and after authenticated reads to bracket native receipts. A
+    process-relative Python monotonic clock is fine for timeouts, but its
+    origin may differ and it cannot timestamp this cross-process evidence.
+    """
+    ticks, numerator, denominator = _wmtr_host_clock()
+    return ticks() * numerator / denominator / 1_000_000_000
 
 
 @dataclass(frozen=True)
