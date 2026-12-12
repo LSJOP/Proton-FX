@@ -212,7 +212,8 @@ void fxfg_control_start(void) {
                 BOOL want = enabled(requestPath);
                 uint64_t epoch = atomic_load_explicit(&requestEpoch, memory_order_relaxed);
                 BOOL wasEnabled = epoch & 1;
-                if (want && supported && !fxfg_session_admitted()) readTargetClaim(claimPath, workerNonce);
+                // Validate a fresh target while still OFF; admission alone cannot request generation.
+                if (supported && !fxfg_session_admitted()) readTargetClaim(claimPath, workerNonce);
                 BOOL admitted = fxfg_session_admitted();
                 BOOL shouldEnable = want && supported && admitted;
                 if (wasEnabled && !shouldEnable) fxfg_trace_dump(want ? "target_admission_lost" : "control_disabled");
