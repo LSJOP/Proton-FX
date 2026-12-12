@@ -168,7 +168,8 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
         uint64_t admission = epoch ? fxfg_session_admission_sequence(layer) : 0;
         const char *imageMode = getenv("PROTON_FX_FXFG_IMAGE");
         const BOOL imageExtentUnsupported = admission && imageMode && !strcmp(imageMode,"1") &&
-            (size.width != 1920 || size.height != 1080);
+            !((size.width == 1920 && size.height == 1080) ||
+              (size.width == 2560 && size.height == 1440 && fxfg_image_extent_supported(2560,1440)));
         if (imageExtentUnsupported) fxfg_image_record_fallback(FXFGImageUnsupported);
         BOOL eligible = admission && !imageExtentUnsupported && !layer.hidden && layer.superlayer &&
             !layer.framebufferOnly && !layer.presentsWithTransaction &&
@@ -305,7 +306,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
     id<MTLTexture> real = target.texture;
     const char *imageMode=getenv("PROTON_FX_FXFG_IMAGE");
     if (@available(macOS 26.0,*)) if (imageMode && !strcmp(imageMode,"1") && !scene &&
-        hasAdmission(state) && target.loan.hasPrevious && real.width==1920 && real.height==1080) {
+        hasAdmission(state) && target.loan.hasPrevious && fxfg_image_extent_supported(real.width,real.height)) {
         if (!state.image) state.image=[[FXFGImageInput alloc] initWithQueue:buffer.commandQueue color:real];
         if (!state.image) fxfg_image_record_fallback(FXFGImageUnsupported);
         const double dt=1.0/60.0, now=CACurrentMediaTime();

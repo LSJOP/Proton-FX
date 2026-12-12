@@ -6,6 +6,22 @@
 #import "FXFGControl.h"
 #import "FXFGTrace.h"
 #include "FXFGImageFlight.h"
+#include "FXFGDevLayerTag.h"
+
+BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
+    if (width == 1920 && height == 1080) return YES;
+    if (width != 2560 || height != 1440) return NO;
+    static dispatch_once_t once;
+    static BOOL dev1440;
+    dispatch_once(&once, ^{
+        uint8_t scopedKey[FXFG_DEV_TAG_BYTES];
+        const char *flag = getenv("PROTON_FX_FXFG_DEV_1440");
+        const char *bound = getenv("PROTON_FX_FXFG_BOUND_SESSION");
+        dev1440 = flag && !strcmp(flag, "1") && bound && !strcmp(bound, "1") &&
+            fxfg_dev_layer_key(getenv("PROTON_FX_FXFG_DEV_LAYER_KEY"), scopedKey);
+    });
+    return dev1440;
+}
 
 @implementation FXFGImageInput {
     id<MTLCommandQueue> _queue;
@@ -15,12 +31,16 @@
     id<MTLRenderPipelineState> _protect;
     id<MTLTexture> _depth, _motion, _output;
     id<MTLBuffer> _changes;
+    FXFGVTGridCalibration _grid;
     double _lastSource;
     atomic_bool _busy;
     dispatch_queue_t _encoding;
 }
 - (instancetype)initWithQueue:(id<MTLCommandQueue>)queue color:(id<MTLTexture>)color {
-    if (!(self=[super init]) || color.width!=1920 || color.height!=1080) return nil;
+    if (!(self=[super init]) || !fxfg_image_extent_supported(color.width,color.height)) return nil;
+    const BOOL native1440 = color.width==2560;
+    _grid = native1440 ? (FXFGVTGridCalibration){2560,1440,160,90,8,8,16,16,2,true}
+                       : (FXFGVTGridCalibration){1920,1080,120,68,8,8,16,16,1,true};
     const char *path=getenv("PROTON_FX_FXFG_INPUT_LIBRARY");
     if (!path) return nil;
     id<MTLLibrary> lib=[queue.device newLibraryWithURL:[NSURL fileURLWithPath:@(path)] error:NULL];
@@ -31,8 +51,8 @@
     id<MTLComputePipelineState> luma=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_color_luma"] error:NULL];
     _register=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_register_vt_grid"] error:NULL];
     _compare=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_image_compare"] error:NULL];
-    _bridge=[[FXFGVTBridge alloc] initWithQueue:queue lumaPipeline:luma colorSize:MTLSizeMake(1920,1080,1) calibratedGridSize:MTLSizeMake(120,68,1)];
-    MTLTextureDescriptor *d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Float width:1920 height:1080 mipmapped:NO];
+    _bridge=[[FXFGVTBridge alloc] initWithQueue:queue lumaPipeline:luma colorSize:MTLSizeMake(color.width,color.height,1) calibratedGridSize:MTLSizeMake(_grid.gridWidth,_grid.gridHeight,1)];
+    MTLTextureDescriptor *d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Float width:color.width height:color.height mipmapped:NO];
     d.storageMode=MTLStorageModePrivate;
     d.usage=MTLTextureUsageShaderRead|MTLTextureUsageRenderTarget;
     _depth=[queue.device newTextureWithDescriptor:d];
@@ -126,9 +146,8 @@
         id<MTLTexture> generated=nil;
         if (field && !cut && deadline>CACurrentMediaTime()) {
             FXFGTextureStamp depth=pair.currentColor; depth.allocation=3;
-            FXFGVTGridCalibration grid={1920,1080,120,68,8,8,16,16,1,true};
-            FXFGColorViewport viewport={0,0,1920,1080};
-            if (fxfg_encode_registered_vt(cb,self->_register,field,grid,viewport,depth,self->_depth,self->_motion)) {
+            FXFGColorViewport viewport={0,0,self->_grid.colorWidth,self->_grid.colorHeight};
+            if (fxfg_encode_registered_vt(cb,self->_register,field,self->_grid,viewport,depth,self->_depth,self->_motion)) {
                 // Image approximation only: constant normalized depth, zero jitter,
                 // a finite pinhole camera and backward motion in output pixels.
                 FXFGCamera camera={.nearPlane=.1f,.farPlane=100,.verticalFOV=60,.aspectRatio=16.f/9.f,.motionVectorScale={1,1}};

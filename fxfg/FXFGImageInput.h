@@ -3,6 +3,7 @@
 #import "FXFGVTBridge.h"
 #import "FXFGInterpolator.h"
 NS_ASSUME_NONNULL_BEGIN
+BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height);
 // Approximate image-only inputs. Never passes the scene-input provenance gate.
 API_AVAILABLE(macos(26.0))
 @interface FXFGImageInput : NSObject
