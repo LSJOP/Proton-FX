@@ -42,7 +42,12 @@ def winemetal_imports(report):
 
 
 def verify(blob, candidate, stock, vendor, elf, mode="dev"):
-    if blob[:2] != b"MZ" or b"Wine builtin DLL" not in blob[:128] or len(blob) < 128:
+    if blob[:2] != b"MZ" or len(blob) < 128:
+        raise ValueError("candidate is not a PE DLL")
+    if mode == "session-native":
+        if blob[64:80] != bytes(16) or b"Wine builtin DLL" in blob[:128]:
+            raise ValueError("candidate must be normalized to the native Compatible delivery form")
+    elif b"Wine builtin DLL" not in blob[:128]:
         raise ValueError("candidate is not a Wine builtin DLL")
     offset = struct.unpack_from("<I", blob, 60)[0]
     if (blob[offset:offset+6] != b"PE\x00\x00\x64\x86"
@@ -51,7 +56,7 @@ def verify(blob, candidate, stock, vendor, elf, mode="dev"):
     if mode == "dev":
         if blob.count(DEV_PATH.encode("utf-16le")) != 1:
             raise ValueError("candidate must pin one DEV companion path")
-    elif mode == "session":
+    elif mode in {"session", "session-native"}:
         hints = ("FXFG_WINDOW_DOS_DRIVE_V1", "FXFG_WINDOW_SESSION_V1", "FXFG_WINDOW_UID_V1")
         if DEV_PATH.encode("utf-16le") in blob or not all(x.encode("utf-16le") in blob for x in hints):
             raise ValueError("session candidate must use all scoped inputs and no DEV path")

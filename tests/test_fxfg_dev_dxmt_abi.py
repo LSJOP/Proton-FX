@@ -57,6 +57,12 @@ class ABIContract(unittest.TestCase):
         hints = b"".join(name.encode("utf-16le") for name in
                          ("FXFG_WINDOW_DOS_DRIVE_V1", "FXFG_WINDOW_SESSION_V1", "FXFG_WINDOW_UID_V1"))
         self.assertTrue(verify(intro + hints, STOCK + STAMP + IMPORT, STOCK, VENDOR, CLIENT, mode="session"))
+        native = intro[:64] + bytes(16) + intro[80:] + hints
+        self.assertTrue(verify(native, STOCK + STAMP + IMPORT, STOCK, VENDOR, CLIENT, mode="session-native"))
+        with self.assertRaisesRegex(ValueError, "normalized"):
+            verify(intro + hints, STOCK + STAMP + IMPORT, STOCK, VENDOR, CLIENT, mode="session-native")
+        with self.assertRaisesRegex(ValueError, "not a Wine builtin"):
+            verify(native, STOCK + STAMP + IMPORT, STOCK, VENDOR, CLIENT, mode="session")
         for changed in (blob() + hints, intro + hints[:-2]):
             with self.assertRaisesRegex(ValueError, "no DEV path"):
                 verify(changed, STOCK + STAMP + IMPORT, STOCK, VENDOR, CLIENT, mode="session")
