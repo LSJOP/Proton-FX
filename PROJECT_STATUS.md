@@ -1,10 +1,8 @@
 # Project status
 
-## FXFG 1080p DEV endurance passed — Beta held · 2026-12-12
+## FXFG Beta.1 delivery held · 2026-12-13
 
-[Five-minute bridge run](docs/handoff/fxfg.md#five-minute-dev-result) on d9306b0 with the separate [b9fe6e8 WinePulse candidate](docs/handoff/fxfg.md#dev-winepulse-candidate) sustained 315.232 s in foreground. The first 300.000 s had 17,969 original and 17,602 additional positive display timestamps (59.90 + 58.67 = 118.57 FPS). No missing receipts or empty render intervals. OFF settled at 59.98 original FPS. Keep the dedicated queue and 1080p scheduler unchanged.
-
-[Guest source interruption](docs/handoff/fxfg.md#guest-source-interruption) remains the only P0. OFF evidence points upstream of DXMT to an unsignaled next frame event and a Wwise critical section. The driver bounds a real WinePulse spin, but this successful run did not establish the exact fault in game. The original stop did not recur during play. Keep this evidence separate from the exit watchdog after window loss. The DEV tool, config and signed vendor state were restored. The unsigned host inventory passed launcher file checks. Production binding, tool delivery, normal exit on the final package, quality, launcher lifecycle and signed component transactions remain open. No Beta.8 release or Stable change.
+Guest and Host integration through `dd37938` and launcher `0195db9` retain the [five-minute DEV result](docs/handoff/fxfg.md#five-minute-dev-result). The signed 1.10.1 layer fails the existing Compatible 0.3.2 preflight. The private DEV WineMetal pair also differs from the proposed Guest contract. See [delivery evidence](docs/handoff/fxfg.md#delivery-compatibility) before attempting App acceptance. No signature, feed or release.
 
 ### Previous queue baseline
 

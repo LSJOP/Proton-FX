@@ -1,5 +1,13 @@
 # FXFG · WMTR host MetalFX
 
+## Delivery compatibility
+
+2026-12-13 · `dd37938` with launcher `0195db9` and protected preflight candidate `342b995`. The managed Steam entry consumes one boot-bound launch ticket. The Host checks a matching session tag and a continuous ten-second OFF window before the App can enable interpolation. The ARM64 Host linked and passed ABI export and receipt checks. In the authenticated offline DEV Guest, 19 isolated broker/deployment tests and Linux directory exchange passed. No game dispatch, tool installation or production signature occurred. The original WMTR was unchanged and the disk released.
+
+The 0.3.2 installer pins FX 1.9.17. The signed FX 1.10.1 layer at `62e3371f3a` fails all five renderer pins in the launcher's existing preflight. The DEV tool reports 0.3.2 but its WineMetal PE/Unix pair `fe0b3c850949` / `73bb0dbeced0` matches the private advanced candidate. The Guest receipt expects `6d6c5bea44c3` / `187eb37633f1`. Native DXMT `81c06bec6a20` satisfied 116 named imports and the 147-slot check against the DEV pair. Keep the rejection until an independently trusted Compatible contract and exact installed pair match. Preserve the private evidence under `.local/evidence/fxfg-beta8-chain.i6nESmAE` (linux.log, dev-abi.json, layer-comparison.json and inventory.json).
+
+After actual App acceptance, checks.yml can consume a separate immutable reviewed public data commit. Only a canonical dev/fxfg push matching FXFG_ACCEPTED_SOURCE, FXFG_ACCEPTED_COMMIT and FXFG_ACCEPTED_APPROVAL_SHA256 stages the signing inputs. Its delivery directory contains the exact payload including Guest/dispatch.pyz, feed.json, redacted evidence.json, approval.json and both public inputs. Keep private evidence outside Actions. Following protected signing, dispatch on the same source with fxfg_signed_commit pointing at the corresponding delivery tree plus manifest.json.sig. The second run emits only the verified receipt and payload for Beta.8. Both hosted paths remain untested.
+
 ## Guest source interruption
 
 The 2026-12-12 investigation keeps d9306b0 and 09ef530 as the host and evidence baselines. All new game captures use the isolated 1080p DEV route. A stop also reproduced with generation disabled on this instrumented route. This rules out a requirement for active interpolation in those captures. The older ON capture has no ownership trace, and the OFF runs still include the DEV adapter. Neither a common cause for every stop nor a stock-renderer defect is proven.
