@@ -25,6 +25,11 @@ struct Acceptance: Codable {
 struct RenderExtent: Codable, Equatable {
     let width, height: Int
 }
+struct GuestRuntime: Codable {
+    let schema, windowProtocol, wineMetalSlots: Int
+    let componentVersion, baseTool, wineMetalPESHA256, wineMetalELFSHA256: String
+    let deploymentManifestSHA256, productionWindowEvidenceSHA256: String
+}
 struct Manifest: Codable {
     let schema: Int
     let version, channel, sourceCommit, fxVersion, fxBuild, fxGitCommit, officialWMTRSHA256: String
@@ -34,6 +39,7 @@ struct Manifest: Codable {
     let files: [Inventory]
     let payloadBaseURL: URL?
     let renderExtent: RenderExtent?
+    let guestRuntime: GuestRuntime?
 }
 struct Feed: Codable {
     let schema, revision: Int
@@ -110,6 +116,23 @@ func decodeFeed(_ envelope: Data, root: URL, requiresProductionExtent: Bool = fa
         try require(m.renderExtent == RenderExtent(width: 1920, height: 1080),
                     "signed FXFG renderExtent must be exactly 1920x1080")
     }
+    if requiresProductionExtent || m.version == "0.1.0-beta.1" {
+        guard let pair = m.guestRuntime else { throw DeliveryError("missing signed production Guest pair") }
+        let companion = Set(["Guest/x86_64-windows/d3d11.dll", "Guest/x86_64-unix/winepulse.so",
+                             "Guest/x86_64-windows/fxfg_window_v1.dll", "Guest/x86_64-unix/fxfg_window_v1.so"])
+        try require(pair.schema == 1 && pair.windowProtocol == 1 && pair.wineMetalSlots == 147 &&
+            pair.componentVersion == m.version && pair.baseTool == m.protonMode &&
+            pair.baseTool.range(of: #"^[a-z0-9][a-z0-9.-]{0,95}$"#, options: .regularExpression) != nil &&
+            [pair.wineMetalPESHA256, pair.wineMetalELFSHA256, pair.deploymentManifestSHA256,
+             pair.productionWindowEvidenceSHA256].allSatisfy { hex($0, 64) } &&
+            m.files.contains { $0.path == "Guest/compatibility.json" && $0.sha256 == pair.deploymentManifestSHA256 } &&
+            companion.isSubset(of: Set(m.files.map(\.path))) &&
+            !m.files.contains {
+                let name = $0.path.lowercased()
+                return name.hasPrefix("guest/") &&
+                    ["winemetal.dll", "winemetal.so"].contains(name.split(separator: "/").last ?? "")
+            }, "production Guest pair differs from the signed payload or includes vendor binaries")
+    }
     if let base = m.payloadBaseURL {
         let parts = URLComponents(url: base, resolvingAgainstBaseURL: false)
         let path = parts?.percentEncodedPath ?? ""
@@ -148,6 +171,10 @@ func approvedDelivery(_ feedPath: String, _ rootPath: String, _ approvalPath: St
     try require(approval.evidenceSHA256 == hash(evidence) && approval.feedSHA256 == hash(feed) &&
         approval.sourceCommit == component.sourceCommit && approval.componentVersion == component.version &&
         approval.signingKeySHA256 == hash(pinned.rawRepresentation), "approval does not match feed, evidence or trusted key")
+    if let pair = component.guestRuntime, expectedApproval != nil || component.version == "0.1.0-beta.1" {
+        try require(pair.productionWindowEvidenceSHA256 == approval.evidenceSHA256,
+                    "production Guest window evidence differs from the independently approved evidence")
+    }
     return (feed, component, pinned)
 }
 func signApprovedDelivery(_ request: (feed: Data, component: Manifest, key: Curve25519.Signing.PublicKey),

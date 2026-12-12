@@ -9,6 +9,10 @@ mkdir payload
 for name in libwmtr_host.dylib FXFGInputs.metallib FG-Metal-LICENSE.txt FG-Metal-SOURCE.md; do
     printf 'synthetic bytes only: %s\n' "$name" > "payload/$name"
 done
+mkdir -p payload/Guest/{x86_64-windows,x86_64-unix}
+for name in compatibility.json x86_64-windows/{d3d11,fxfg_window_v1}.dll x86_64-unix/{winepulse,fxfg_window_v1}.so; do
+    printf 'synthetic Guest bytes only: %s\n' "$name" > "payload/Guest/$name"
+done
 ./delivery inventory payload > inventory.json
 python3 - <<'PY'
 from datetime import datetime, timedelta, timezone
@@ -34,6 +38,11 @@ manifest = dict(schema=1, version="0.1.0-preflight.fixture", channel="beta", sou
                 protonMode="fixture", graphicsMode="dx11-dxmt", renderExtent=dict(width=1920,height=1080),
                 acceptance=dict.fromkeys(flags, True),
                 files=json.loads(Path("inventory.json").read_bytes()))
+guest_pair = dict(schema=1, windowProtocol=1, wineMetalSlots=147, componentVersion=manifest["version"],
+                  baseTool=manifest["protonMode"], wineMetalPESHA256="c"*64, wineMetalELFSHA256="d"*64,
+                  deploymentManifestSHA256=digest("payload/Guest/compatibility.json"),
+                  productionWindowEvidenceSHA256=digest("evidence"))
+manifest["guestRuntime"] = guest_pair
 expires = datetime.now(timezone.utc) + timedelta(hours=1)
 feed = dict(schema=1, channel="beta", revision=2, revoked=[],
             expires=(expires-datetime(2001, 1, 1, tzinfo=timezone.utc)).total_seconds(), component=manifest)
@@ -52,6 +61,15 @@ write("bad-extent-feed", feed)
 approval["feedSHA256"] = digest("bad-extent-feed")
 write("bad-extent-approval", approval)
 manifest["renderExtent"] = dict(width=1920,height=1080)
+del manifest["guestRuntime"]
+write("missing-guest-feed", feed)
+approval["feedSHA256"] = digest("missing-guest-feed")
+write("missing-guest-approval", approval)
+manifest["guestRuntime"] = {**guest_pair, "productionWindowEvidenceSHA256": "e"*64}
+write("bad-guest-evidence-feed", feed)
+approval["feedSHA256"] = digest("bad-guest-evidence-feed")
+write("bad-guest-evidence-approval", approval)
+manifest["guestRuntime"] = guest_pair
 manifest["acceptance"]["launcherIndependent"] = False
 write("incomplete-feed", feed)
 approval["feedSHA256"] = digest("incomplete-feed")
@@ -79,6 +97,10 @@ for name in missing-extent bad-extent; do
     extent_digest="$(shasum -a 256 "$name-approval" | awk '{print $1}')"
     denied 'renderExtent must be exactly 1920x1080' preflight "$name-feed" "$name-approval" evidence public "$extent_digest"
 done
+guest_missing_digest="$(shasum -a 256 missing-guest-approval | awk '{print $1}')"
+denied 'missing signed production Guest pair' preflight missing-guest-feed missing-guest-approval evidence public "$guest_missing_digest"
+guest_bad_digest="$(shasum -a 256 bad-guest-evidence-approval | awk '{print $1}')"
+denied 'production Guest window evidence differs' preflight bad-guest-evidence-feed bad-guest-evidence-approval evidence public "$guest_bad_digest"
 denied 'independently authorized SHA-256' ./delivery sign-approved feed payload substituted-approval evidence public "$approved" absent-private signature
 [[ ! -e signature ]]
 printf 'unexpected' > payload/extra
