@@ -1,13 +1,16 @@
 from contextlib import contextmanager
 from pathlib import Path
 import tempfile
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from fxfg_guest_launch import prepare_launch, Refused
 from test_fxfg_guest_runtime_pair import fixture
 
 
+@unittest.skipUnless(sys.platform == "linux", "requires Linux atomic RENAME_NOREPLACE")
 class Tests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

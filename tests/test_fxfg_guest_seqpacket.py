@@ -3,9 +3,11 @@ import multiprocessing as mp
 import os
 import socket
 import tempfile
+import sys
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from fxfg_guest_seqpacket import Receiver, Refused, _FRAME, _MAGIC, prepare_listener
 
 
@@ -29,6 +31,8 @@ def sender(path, pipe, behavior):
         pipe.recv()
 
 
+@unittest.skipUnless(sys.platform == "linux" and os.environ.get("FXFG_REAL_GUEST_SOCKET_TEST") == "1",
+                     "requires the explicit Linux Guest integration test")
 class Tests(unittest.TestCase):
     def scenario(self, behavior, *, wrong_pid=False):
         with tempfile.TemporaryDirectory() as root, socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as listener:

@@ -3,9 +3,11 @@ from dataclasses import replace
 import hashlib
 from pathlib import Path
 import tempfile
+import sys
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import fxfg_guest_runtime_pair as pair
 from fxfg_guest_seqpacket import Refused
 
@@ -21,6 +23,7 @@ def fixture():
     return pair.VerifiedPairInput(bytes(pe), bytes(elf), hashlib.sha256(pe).hexdigest(), hashlib.sha256(elf).hexdigest())
 
 
+@unittest.skipUnless(sys.platform == "linux", "requires Linux atomic RENAME_NOREPLACE")
 class Tests(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

@@ -1,12 +1,16 @@
+from pathlib import Path
 """Pure protocol fixtures. They do not exercise Linux socket identity."""
 import socket
 import struct
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from fxfg_guest_seqpacket import Receiver, Refused, _FRAME, _MAGIC, _SCM_PIDFD, _require_message_identity
 
 
+@unittest.skipUnless(sys.platform == "linux", "uses Linux ancillary constants")
 class Protocol(unittest.TestCase):
     def setUp(self):
         self.sock = Mock(family=socket.AF_UNIX)

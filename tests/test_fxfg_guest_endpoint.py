@@ -3,9 +3,11 @@ from pathlib import Path
 import os
 import socket
 import tempfile
+import sys
 import unittest
 from unittest.mock import Mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 from fxfg_guest_endpoint import Refused, _owned_endpoint
 
 _TOKEN = "0123456789abcdef0123456789abcdef"
