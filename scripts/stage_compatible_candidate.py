@@ -23,6 +23,10 @@ FXFG_PULSE = {
     "source_commit": "b9fe6e805a18b331ba0c05e555aa2d9ff58c531a",
     "original_sha256": "01029934d6f53641e9a07cbe8fbff59326651e33e574c8f1752134a16ebb26b4",
     "candidate_sha256": "8b3e5335f6d62692ce8e10c6856f475b0aa94cebf2a622fb4076e9287af30bb3",
+    "build_run": 48963541762,
+    "source_archive_sha256": "2b3c7b4b5e4600ba340438f3ee35830334c8e70cf2d70966bf2070934e60be2a",
+    "source_receipt_sha256": "aa70b19e1088a738a77b62bca098262023c3a5a10cabe6b3df777972630dfdc7",
+    "elf_report_sha256": "c437340ea6b17f72c3b6aa7e1771842eac8dcb79fb04f39a3a9ea4341ade0e5e",
 }
 RF_REBUILT = (
     "FEXCompatTool", "VERSIONS.txt", "usr/bin/FEX", "usr/bin/FEXGetConfig",
@@ -72,6 +76,19 @@ def verify_winepulse(base, library, wine_commit):
     return candidate
 
 
+def verify_winepulse_artifact(directory):
+    """Pin the binary and the source/compliance sidecars before packaging."""
+    if directory.resolve() != directory or not directory.is_dir():
+        raise ValueError("WinePulse build artifact must be a real directory")
+    for filename, pin in (
+        ("source.tar.gz", "source_archive_sha256"),
+        ("source.txt", "source_receipt_sha256"),
+        ("elf.txt", "elf_report_sha256"),
+    ):
+        verified(directory / filename, FXFG_PULSE[pin])
+    return verified(directory / "winepulse.so", FXFG_PULSE["candidate_sha256"])
+
+
 def stage(base, destination, dxmt, dxmt_receipt_sha, wmtr=None, rf=None, fxfg_pulse=None):
     lock = manifest()
     receipt = check(base)
@@ -90,7 +107,8 @@ def stage(base, destination, dxmt, dxmt_receipt_sha, wmtr=None, rf=None, fxfg_pu
         raise ValueError("Candidate path must be outside the base tool")
     # Verify before copying the large tool tree. This stages immutable build
     # inputs only; it is not an installer and never modifies the selected tool.
-    pulse = verify_winepulse(base, fxfg_pulse, lock["wine"]["commit"]) if fxfg_pulse else None
+    pulse = verify_winepulse(base, verify_winepulse_artifact(fxfg_pulse),
+                            lock["wine"]["commit"]) if fxfg_pulse else None
 
     with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".candidate-") as directory:
         work = Path(directory) / "tool"
@@ -145,8 +163,8 @@ def main():
     parser.add_argument("--dxmt-receipt-sha256", required=True)
     parser.add_argument("--wmtr", nargs=2, metavar=("LIBRARY", "SHA256"))
     parser.add_argument("--rf", nargs=2, metavar=("ARTIFACT", "SHA256SUMS_SHA256"))
-    parser.add_argument("--fxfg-winepulse", type=Path, metavar="WINEPULSE_SO",
-                        help="Stage the exact pinned 1080p WinePulse candidate in the new tool only")
+    parser.add_argument("--fxfg-winepulse", type=Path, metavar="CI_ARTIFACT_DIRECTORY",
+                        help="Stage the WinePulse binary only from the exact pinned 1080p build artifact")
     args = parser.parse_args()
     try:
         wmtr = (Path(args.wmtr[0]).absolute(), args.wmtr[1]) if args.wmtr else None

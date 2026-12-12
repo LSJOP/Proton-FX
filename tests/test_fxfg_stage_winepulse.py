@@ -37,13 +37,24 @@ class PinnedPulseTests(unittest.TestCase):
         self.original = self.base / staging.WINEPULSE
         self.original.parent.mkdir(parents=True)
         self.original.write_bytes(elf(62, b"original"))
-        self.incoming = self.root / "winepulse.so"
+        self.artifact = self.root / "artifact"
+        self.artifact.mkdir()
+        self.incoming = self.artifact / "winepulse.so"
         self.incoming.write_bytes(elf(62, b"candidate"))
         self.wine_commit = staging.FXFG_PULSE["wine_commit"]
-        self.pins = patch.dict(staging.FXFG_PULSE, {
+        pins = {
             "original_sha256": sha256(self.original),
             "candidate_sha256": sha256(self.incoming),
-        })
+        }
+        for filename, pin in (
+            ("source.tar.gz", "source_archive_sha256"),
+            ("source.txt", "source_receipt_sha256"),
+            ("elf.txt", "elf_report_sha256"),
+        ):
+            reference = self.artifact / filename
+            reference.write_bytes(filename.encode())
+            pins[pin] = sha256(reference)
+        self.pins = patch.dict(staging.FXFG_PULSE, pins)
         self.pins.start()
         self.addCleanup(self.pins.stop)
 
@@ -76,6 +87,16 @@ class PinnedPulseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "architecture"):
                 staging.verify_winepulse(self.base, self.incoming, self.wine_commit)
 
+    def test_artifact_refuses_missing_or_changed_source(self):
+        self.assertEqual(staging.verify_winepulse_artifact(self.artifact), self.incoming)
+        source = self.artifact / "source.tar.gz"
+        source.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            staging.verify_winepulse_artifact(self.artifact)
+        source.unlink()
+        with self.assertRaisesRegex(ValueError, "SHA-256 mismatch"):
+            staging.verify_winepulse_artifact(self.artifact)
+
     def test_stage_only_updates_new_tree_and_attests_exact_payload(self):
         fx_commit = "abc"
         ntdll = "old-ntdll"
@@ -102,7 +123,7 @@ class PinnedPulseTests(unittest.TestCase):
         with patch.object(staging, "manifest", return_value=lock), \
              patch.object(staging, "check", side_effect=lambda _: json.loads(json.dumps(initial))):
             staging.stage(self.base, unselected, dxmt, sha256(dxmt_receipt))
-            result = staging.stage(self.base, selected, dxmt, sha256(dxmt_receipt), fxfg_pulse=self.incoming)
+            result = staging.stage(self.base, selected, dxmt, sha256(dxmt_receipt), fxfg_pulse=self.artifact)
         self.assertEqual(self.original.read_bytes(), before)
         self.assertEqual((unselected / staging.WINEPULSE).read_bytes(), before)
         self.assertEqual((selected / staging.WINEPULSE).read_bytes(), self.incoming.read_bytes())
