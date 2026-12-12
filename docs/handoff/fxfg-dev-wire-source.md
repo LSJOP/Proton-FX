@@ -134,3 +134,39 @@ pass a standalone owned-window fixture and bundled 1080p acceptance, with
 a non-DEV lifetime/ownership bridge, before any promotion.
 
 Local build result: `fb0dd5dadb4f061d3a6e39ec703668d2d51d5bfa7d24e4f28d7981e88cc83c6f`; 4 public exports/ordinals exactly match; all 116 named WineMetal imports resolved in the static check. The PE timestamp is zero. No load/run or distributable package was produced.
+
+### Beta.1 Guest companion staging contract (held)
+
+`manifests/fxfg-beta1-guest-candidate.json` is a typed, offline candidate
+inventory for the macOS-side integration. It pins an exact four-file
+Guest set: rebuilt D3D11, the unchanged endurance WinePulse build from
+`b9fe6e8`, and the two deterministic DEV window companion modules. Each
+has fixed role, x86-64 binary format, relative staging path, sizes,
+hashes and source/build provenance. These are staging identifiers, not
+installation paths; in particular the existing DEV companions still
+use a private fixture path and cannot be activated by this manifest.
+
+The namespace `wineMetalReference` identifies the exact sealed FX layer
+and the reference PE/ELF digests and ABI. Those files are neither
+required nor allowed in the Guest candidate tree. For internal reference
+review only, the verifier accepts a separate read-only tree to compare
+those files. It does not read production profiles or change any
+installations. It checks a fixed manifest digest, file headers and
+identities, rejects symlinks/hardlinks, extras and altered bytes, and
+emits a held result even when all four inputs and both vendor reference
+files are valid. The known good app reference is not evidence that
+the selected Compatible tool installed those bytes.
+
+The existing App-managed transaction must eventually require a separate
+production manifest with exact boot-bound Compatible payload, installed
+WineMetal pair, native worker and target identity, and accepted package
+and lifecycle evidence. Do not translate an offline result, a
+reference-pair match, DEV transport, focus/window name, or manually
+switched DLL into permission to install. This manifest cannot be
+modified through the verifier or used as a signable feed. No terminal
+or manual copying step belongs in the product.
+
+Four actual candidate files passed the offline verifier with the exact
+reference pair; the result still reports `mayInstallOrActivate: false`.
+Five focused tests cover the held gate, pair-vs-payload separation,
+same-size tamper, PE type, symlink/hardlink and manifest tamper.

@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "component": "fxfg-guest-companion",
+  "componentVersion": "0.1.0-beta.1",
+  "qualification": "offline-candidate-only",
+  "selectedCompatible": {
+    "tool": "proton-fx-compatible-reclaim",
+    "wineSource": "d360cd46d58bf6d2601dba414e0f84ad3ec0bd98",
+    "renderer": "dxmt",
+    "originalWinePulseSHA256": "01029934d6f53641e9a07cbe8fbff59326651e33e574c8f1752134a16ebb26b4",
+    "historicEnduranceOriginalD3D11SHA256": "e586f7856e493acde4da41b51b46cea1faac1c6e58c2779db572c872b8d401f8",
+    "installedWineMetalPair": "held-unverified",
+    "productionWindowIdentity": "held-unverified"
+  },
+  "wineMetalReference": {
+    "kind": "sealed-FX-layer-reference-only",
+    "fxVersion": "1.10.1",
+    "fxSource": "62e3371f3ae2aaa0af12dec304e5cc14e105c345",
+    "bundleID": "es.fxgam.steamac",
+    "teamID": "V25VKGTW55",
+    "sealedLayerSHA256": "9dfacb62667bbd10f357b76a5f56fcd083f40e4bdd85e209b9238df823a6de77",
+    "x86_64PE": {
+      "path": "x86_64-windows/winemetal.dll",
+      "bytes": 61440,
+      "sha256": "8ee1d518f69cc7430e23d3ff231b43914a50fbc45d1def8eee84b1fea17dad22"
+    },
+    "x86_64Unix": {
+      "path": "x86_64-unix/winemetal.so",
+      "bytes": 193720,
+      "sha256": "4e89e2573e4dcdf2670019073bd2ada0866dc79e62a70a4383187f0b090f275e"
+    },
+    "wmtrABI": 1,
+    "wmtrSlots": 147,
+    "namedWineMetalImportsVerified": 116
+  },
+  "guestFiles": [
+    {
+      "role": "dxmt-window-observer",
+      "path": "x86_64-windows/d3d11.dll",
+      "format": "wine-builtin-pe-x86_64",
+      "bytes": 5439488,
+      "sha256": "fb0dd5dadb4f061d3a6e39ec703668d2d51d5bfa7d24e4f28d7981e88cc83c6f",
+      "provenance": {
+        "buildSource": "40c69fef4bd18b5c5359ce5425830ef3eb9618ab",
+        "dxmtBase": "e94c312f5c054263acf261cfa109edf13e757587",
+        "dxmtOfficialPatchedTree": "44bd1b62e02b8c8ef4a55f5812027ca73a159cff",
+        "windowPatchSHA256": "6ac42af2cd7f0d5da4fbd0d8c9ed7ca40e4f71f6406a009765d9245a2e56bfc0",
+        "evidence": "new-candidate-static-ABI-only"
+      }
+    },
+    {
+      "role": "wine-pulse",
+      "path": "x86_64-unix/winepulse.so",
+      "format": "wine-unix-elf-x86_64",
+      "bytes": 93088,
+      "sha256": "8b3e5335f6d62692ce8e10c6856f475b0aa94cebf2a622fb4076e9287af30bb3",
+      "provenance": {
+        "buildSource": "b9fe6e805a18b331ba0c05e555aa2d9ff58c531a",
+        "wineBase": "d360cd46d58bf6d2601dba414e0f84ad3ec0bd98",
+        "winePatchSHA256": "241eeec03a54e221c5545a350742caab03bf466bce7c6edcda35dedeae88c179",
+        "componentCI": 48963541762,
+        "evidence": "exact-historic-endurance-WinePulse-only"
+      }
+    },
+    {
+      "role": "window-companion-pe",
+      "path": "x86_64-windows/fxfg_devlayer_v1.dll",
+      "format": "native-pe-x86_64",
+      "bytes": 37888,
+      "sha256": "21c82b4ebe496a83f86b10eb9f49f12dac52037cc2e2c79ed150546a2dc33445",
+      "provenance": {
+        "buildSource": "dd00522c9a06f0f52af056c14063d3ec3932771d",
+        "moduleSourceSHA256": "563ca31597e9bd5e476e34ea2615fd396df7e1d60a2a665ed656f4b54251369f",
+        "evidence": "new-candidate-static-ABI-only",
+        "transport": "dev-seqpacket-only"
+      }
+    },
+    {
+      "role": "window-companion-unixlib",
+      "path": "x86_64-unix/fxfg_devlayer_v1.so",
+      "format": "wine-unix-elf-x86_64",
+      "bytes": 19232,
+      "sha256": "4c98a153c3d77f753828529bdd1650d4b53c947b098a07591db1a6df99d022a8",
+      "provenance": {
+        "buildSource": "dd00522c9a06f0f52af056c14063d3ec3932771d",
+        "moduleSourceSHA256": "26b9ff97c543cee28dc6b16c222136528116c1af210e144eda03a9d5531bfa4a",
+        "evidence": "new-candidate-static-ABI-only",
+        "transport": "dev-seqpacket-only"
+      }
+    }
+  ]
+}
