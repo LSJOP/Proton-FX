@@ -103,3 +103,54 @@ printf 'replaced proof\n' >> evidence.txt
 must_fail sign rejected.sig
 [[ ! -e rejected.sig ]]
 echo 'FXFG delivery CLI fixture passed (no production identity or runtime acceptance)'
+
+# Refresh the synthetic outer inventory and approval after each mutation.
+# A valid outer digest must not make an inconsistent Guest receipt acceptable.
+fixture_guest() {
+    python3 - "$1" <<'WIRE'
+import hashlib, json, subprocess, sys
+from pathlib import Path
+p = Path("payload") / "Guest"
+roles = ("x86_64-windows/d3d11.dll", "x86_64-unix/winepulse.so",
+         "x86_64-windows/fxfg_window_v1.dll", "x86_64-unix/fxfg_window_v1.so")
+def digest(b):
+    return hashlib.sha256(b).hexdigest()
+for role in roles:
+    target = p / role
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("Synthetic byte fixture: " + role)
+feed = json.loads(Path("feed.json").read_bytes())
+m = feed["component"]
+m["version"] = "0.1.0-beta.1"
+m["renderExtent"] = dict(width=1920, height=1080)
+pair = dict(schema=1, windowProtocol=1, wineMetalSlots=147, componentVersion=m["version"],
+            baseTool=m["protonMode"], wineMetalPESHA256="a"*64, wineMetalELFSHA256="b"*64)
+receipt = dict(pair, files={role: digest((p / role).read_bytes()) for role in roles})
+if sys.argv[1] == "wrong-base":
+    receipt["baseTool"] = "other"
+if sys.argv[1] == "extra-role":
+    receipt["files"]["../foreign"] = "c"*64
+path = p / "compatibility.json"
+path.write_text(json.dumps(receipt))
+m["guestRuntime"] = dict(pair, deploymentManifestSHA256=digest(path.read_bytes()),
+                        productionWindowEvidenceSHA256=digest(Path("evidence.txt").read_bytes()))
+m["files"] = json.loads(subprocess.check_output(["./delivery", "inventory", "payload"]))
+Path("paired-feed.json").write_text(json.dumps(feed))
+approval = json.loads(Path("approval.json").read_bytes())
+approval.update(componentVersion=m["version"], feedSHA256=digest(Path("paired-feed.json").read_bytes()),
+                evidenceSHA256=digest(Path("evidence.txt").read_bytes()))
+Path("paired-approval.json").write_text(json.dumps(approval))
+WIRE
+}
+paired_preflight() {
+    local digest
+    digest="$(shasum -a 256 paired-approval.json | cut -d ' ' -f 1)"
+    ./delivery preflight paired-feed.json payload paired-approval.json evidence.txt fixture.public "$digest"
+}
+fixture_guest exact
+paired_preflight
+fixture_guest wrong-base
+must_fail paired_preflight
+fixture_guest extra-role
+must_fail paired_preflight
+echo 'Matching Guest handoff accepted; contradictory or extra roles rejected before signing'

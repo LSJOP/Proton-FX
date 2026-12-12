@@ -30,6 +30,11 @@ struct GuestRuntime: Codable {
     let componentVersion, baseTool, wineMetalPESHA256, wineMetalELFSHA256: String
     let deploymentManifestSHA256, productionWindowEvidenceSHA256: String
 }
+struct GuestDeployment: Codable {
+    let schema, windowProtocol, wineMetalSlots: Int
+    let componentVersion, baseTool, wineMetalPESHA256, wineMetalELFSHA256: String
+    let files: [String: String]
+}
 struct Manifest: Codable {
     let schema: Int
     let version, channel, sourceCommit, fxVersion, fxBuild, fxGitCommit, officialWMTRSHA256: String
@@ -116,6 +121,8 @@ func decodeFeed(_ envelope: Data, root: URL, requiresProductionExtent: Bool = fa
         try require(m.renderExtent == RenderExtent(width: 1920, height: 1080),
                     "signed FXFG renderExtent must be exactly 1920x1080")
     }
+    let actual = try inventory(root)
+    try require(actual == m.files.sorted(by: { $0.path < $1.path }), "payload differs from exact signed inventory")
     if requiresProductionExtent || m.version == "0.1.0-beta.1" {
         guard let pair = m.guestRuntime else { throw DeliveryError("missing signed production Guest pair") }
         let companion = Set(["Guest/x86_64-windows/d3d11.dll", "Guest/x86_64-unix/winepulse.so",
@@ -132,6 +139,19 @@ func decodeFeed(_ envelope: Data, root: URL, requiresProductionExtent: Bool = fa
                 return name.hasPrefix("guest/") &&
                     ["winemetal.dll", "winemetal.so"].contains(name.split(separator: "/").last ?? "")
             }, "production Guest pair differs from the signed payload or includes vendor binaries")
+        let bytes = try load(root.appendingPathComponent("Guest/compatibility.json"), max: 16_384)
+        try require(hash(bytes) == pair.deploymentManifestSHA256, "Guest deployment receipt contents changed")
+        let receipt = try JSONDecoder().decode(GuestDeployment.self, from: bytes)
+        let expected = m.files.filter { companion.contains($0.path) }
+        let files = expected.reduce(into: [String: String]()) {
+            $0[String($1.path.dropFirst("Guest/".count))] = $1.sha256
+        }
+        try require(expected.count == companion.count && receipt.files == files &&
+            receipt.schema == pair.schema && receipt.windowProtocol == pair.windowProtocol &&
+            receipt.wineMetalSlots == pair.wineMetalSlots && receipt.componentVersion == pair.componentVersion &&
+            receipt.baseTool == pair.baseTool && receipt.wineMetalPESHA256 == pair.wineMetalPESHA256 &&
+            receipt.wineMetalELFSHA256 == pair.wineMetalELFSHA256,
+            "Guest deployment receipt differs from the signed Guest runtime")
     }
     if let base = m.payloadBaseURL {
         let parts = URLComponents(url: base, resolvingAgainstBaseURL: false)
@@ -146,8 +166,6 @@ func decodeFeed(_ envelope: Data, root: URL, requiresProductionExtent: Bool = fa
             safePath(components.dropFirst(3).joined(separator: "/")),
             "payload URL must pin an immutable Proton-FX commit on the approved origin")
     }
-    let actual = try inventory(root)
-    try require(actual == m.files.sorted(by: { $0.path < $1.path }), "payload differs from exact signed inventory")
     return feed
 }
 func signature(_ path: String) throws -> Data {
