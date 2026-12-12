@@ -1,0 +1,49 @@
+{
+  "version": "0.3.3-beta.1",
+  "fxVersion": "1.10.1",
+  "fxCommit": "62e3371f3ae2aaa0af12dec304e5cc14e105c345",
+  "layerSHA256": "9dfacb62667bbd10f357b76a5f56fcd083f40e4bdd85e209b9238df823a6de77",
+  "officialWMTRSHA256": "aed321f587d985333e8d783c1baa5e4db2e77ee3a00ee9b251f130e05d4f9933",
+  "guest": {
+    "baseTool": "proton-fx-compatible-reclaim",
+    "componentVersion": "0.1.0-beta.1",
+    "files": {
+      "x86_64-unix/fxfg_window_v1.so": "5109c63cfee0fe802b81108e8655c43f68f5a65c5457850a41d3459f4d09b566",
+      "x86_64-unix/winepulse.so": "8b3e5335f6d62692ce8e10c6856f475b0aa94cebf2a622fb4076e9287af30bb3",
+      "x86_64-windows/d3d11.dll": "81c06bec6a20488a77ff824392326d701ed95d30b11ca4b920ca8868d16be8b3",
+      "x86_64-windows/fxfg_window_v1.dll": "1c515181aa96c719caeec79eddf44d138d4972ffae60089d0e7b1eab0b0b1220"
+    },
+    "schema": 1,
+    "windowProtocol": 1,
+    "wineMetalELFSHA256": "4e89e2573e4dcdf2670019073bd2ada0866dc79e62a70a4383187f0b090f275e",
+    "wineMetalPESHA256": "8ee1d518f69cc7430e23d3ff231b43914a50fbc45d1def8eee84b1fea17dad22",
+    "wineMetalSlots": 147
+  },
+  "layer": {
+    "x86_64-windows/d3d11.dll": {
+      "source": "a16879942130a406d840b4e2e1cc9f61ff4c1d7238878f2e460d217510e4b5b2",
+      "installed": "4ca25f2686cfd0f7726a45ad29d35c05f36b94e25e16180b90a86d089c608757"
+    },
+    "x86_64-windows/dxgi.dll": {
+      "source": "870781f7631ba0390cd0590d658f451796bd66e670ea951aca1ef71ee6809ac4",
+      "installed": "b0a6d093be7fad35f4aa6ee2427386f5b02dce3ebc79e4a995d3dea7bb8d94d3"
+    },
+    "x86_64-windows/d3d10core.dll": {
+      "source": "4f05dec79ace00d7fc99623e617c79f3ce13c71a4bd5e2622a3f9b6a08b72bd7",
+      "installed": "3713a09bd43160c80260a4a0b4d204aae3d2d8ed798b23e6863260368d66c9ad"
+    },
+    "x86_64-windows/winemetal.dll": {
+      "source": "8ee1d518f69cc7430e23d3ff231b43914a50fbc45d1def8eee84b1fea17dad22",
+      "installed": "8ee1d518f69cc7430e23d3ff231b43914a50fbc45d1def8eee84b1fea17dad22"
+    },
+    "x86_64-unix/winemetal.so": {
+      "source": "4e89e2573e4dcdf2670019073bd2ada0866dc79e62a70a4383187f0b090f275e",
+      "installed": "4e89e2573e4dcdf2670019073bd2ada0866dc79e62a70a4383187f0b090f275e"
+    }
+  },
+  "baseInventorySHA256": {
+    "v0.3.2": "027d704e6e3565babaad3fc4bcb107c3d693efe03b148f6c74ea3cdcec714e4e",
+    "devRendererOnStableRF": "600e89b692d411dac268dbe0f1d152b491761fd519809b7a088ee5403324fd18"
+  },
+  "installedInventorySHA256": "a09423f09e21e545a2a647f05ffa118d2412b3496938e331945678b13ac4f1da"
+}

@@ -254,7 +254,7 @@ class GuestDeploy(unittest.TestCase):
         archive = self.runtime / "dispatch.pyz"
         build_fxfg_entry.build(archive)
         with zipfile.ZipFile(archive) as z:
-            entries = {k: z.read(k) for k in z.namelist() if k != "__main__.py"}
+            entries = {k: z.read(k) for k in z.namelist() if k not in ("__main__.py", "fxfg-compatible-beta1.json", "fxfg_compatible.py")}
         receipt = self.root / entry.RECEIPT
         info = json.loads(receipt.read_bytes())
         info["version"] = "0.3.2"
@@ -265,8 +265,10 @@ class GuestDeploy(unittest.TestCase):
         old = receipt.read_bytes()
         pins = {name: info["sha256"][name] for name in entry.STOCK}
 
+        # This test isolates exchange timing. Real renderer checks have separate fixtures.
         def invoke():
-            return entry.install(self.root, self.runtime, self.upload, BOOT, self.digest, entries)
+            with patch.object(entry.beta, "sealed"), patch.object(entry.beta, "verify_base"), patch.object(entry.beta, "assemble"), patch.object(entry.beta, "verify_active"):
+                return entry.install(self.root, self.runtime, self.upload, BOOT, self.digest, entries, {"guest": self.config})
 
         with patch.object(entry, "idle") as idle, patch.object(entry, "exchange") as swap:
             with self.assertRaises(Refused):

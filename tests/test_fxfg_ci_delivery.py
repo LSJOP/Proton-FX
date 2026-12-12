@@ -25,6 +25,10 @@ class Delivery(unittest.TestCase):
         self.feed = {"component": {"sourceCommit": self.source, "version": "0.1.0-beta.1",
                      "protonMode": "proton-fx-compatible-reclaim", "graphicsMode": "dx11-dxmt",
                      "payloadBaseURL": "invalid"}}
+        lock = ci.compatible_lock()
+        self.feed["component"].update(channel="beta", fxVersion=lock["fxVersion"], fxBuild=lock["fxVersion"],
+                                      fxGitCommit=lock["fxCommit"][:10], officialWMTRSHA256=lock["officialWMTRSHA256"])
+        (self.guest / "compatibility.json").write_text(json.dumps(lock["guest"], sort_keys=True, separators=(",", ":")) + "\n")
         (self.root / "feed.json").write_text(json.dumps(self.feed))
 
     def stage(self, signed=False):
@@ -48,6 +52,17 @@ class Delivery(unittest.TestCase):
                 self.stage(True)
             self.assertEqual([c.args[0][1] for c in run.call_args_list], ["preflight", "verify"])
         self.assertFalse(self.out.exists())
+
+    def test_wrong_guest_and_wrong_fx(self):
+        (self.guest / "dispatch.pyz").write_bytes(b"invalid")
+        for key in ("fxGitCommit", "fxVersion", "fxBuild", "channel", "officialWMTRSHA256"):
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                (self.root / "feed.json").write_text(json.dumps({"component": dict(self.feed["component"], **{key: "wrong"})}))
+                self.stage()
+        (self.root / "feed.json").write_text(json.dumps(self.feed))
+        (self.guest / "compatibility.json").write_bytes(b"{}")
+        with self.assertRaises(ValueError):
+            self.stage()
 
     def test_only_public_inputs(self):
         (self.guest / "dispatch.pyz").write_bytes(b"invalid")

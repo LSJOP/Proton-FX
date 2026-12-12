@@ -16,6 +16,10 @@ def require(ok):
         raise ValueError("FXFG public delivery input mismatch")
 
 
+def compatible_lock():
+    return json.loads((Path(__file__).resolve().parents[1] / "manifests/fxfg-compatible-beta1.json").read_bytes())
+
+
 def stage(root, out, source, approval, verifier, signed):
     require(re.fullmatch("[a-f0-9]{40}", source) and re.fullmatch("[a-f0-9]{64}", approval))
     require(root.resolve() == root and not out.exists())
@@ -32,6 +36,14 @@ def stage(root, out, source, approval, verifier, signed):
             and manifest["protonMode"] == "proton-fx-compatible-reclaim"
             and manifest["graphicsMode"] == "dx11-dxmt" and manifest.get("payloadBaseURL")
             and (payload / "Guest/dispatch.pyz").is_file())
+    lock = compatible_lock()
+    guest = json.dumps(lock["guest"], sort_keys=True, separators=(",", ":")).encode() + b"\n"
+    receipt = payload / "Guest/compatibility.json"
+    require(manifest.get("channel") == "beta"
+            and manifest.get("fxVersion") == manifest.get("fxBuild") == lock["fxVersion"]
+            and manifest.get("fxGitCommit") == lock["fxCommit"][:10]
+            and manifest.get("officialWMTRSHA256") == lock["officialWMTRSHA256"]
+            and receipt.is_file() and receipt.read_bytes() == guest)
     subprocess.run([verifier, "preflight", root/"feed.json", payload, root/"approval.json",
                     root/"evidence.json", root/"fxfg-public.raw", approval], check=True)
     if signed:

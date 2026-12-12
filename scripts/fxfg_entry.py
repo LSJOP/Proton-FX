@@ -15,6 +15,7 @@ import tempfile
 import zipfile
 
 import fxfg_guest_deploy as d
+import fxfg_compatible as beta
 
 RECEIPT = ".proton-fx-compatible.json"
 STOCK = {
@@ -25,11 +26,31 @@ STOCK = {
 }
 
 
+def unrelated_wine(maps):
+    # Steam probes sibling tools even while idle. Require both executable and
+    # ntdll in the same sibling, and refuse mixed, deleted or unknown mappings.
+    paths = {line.split(maxsplit=5)[5] for line in maps.splitlines() if len(line.split(maxsplit=5)) == 6}
+    if any(d.TOOL in path or "/proton-fx/fxfg/" in path or path.endswith(" (deleted)") and
+           "/lib/wine/" in path for path in paths):
+        return False
+    modules = {Path(path) for path in paths if path.endswith(("/ntdll.so", "/wine", "/wine64"))}
+    if len(modules) != 2:
+        return False
+    wine = next((path for path in modules if path.name == "wine"), None)
+    return bool(wine and wine.is_absolute() and wine.with_name("ntdll.so") in modules
+                and wine.parts[-5:] == ("files", "lib", "wine", "x86_64-unix", "wine")
+                and len(wine.parts) >= 8 and wine.parts[-7] == "compatibilitytools.d"
+                and wine.resolve() == wine and wine.with_name("ntdll.so").resolve() == wine.with_name("ntdll.so"))
+
+
 def idle():
     for name in Path("/proc").glob("[0-9]*/comm"):
         try:
             if name.stat().st_uid == os.getuid():
-                d.require(name.read_text().strip().lower() not in {
+                comm = name.read_text().strip().lower()
+                if comm == "wine" and unrelated_wine((name.parent / "maps").read_text()):
+                    continue
+                d.require(comm not in {
                     "reaper", "helldivers2.exe", "wineserver", "wine", "wine64", "proton", "run-proton-fx"})
         except (FileNotFoundError, ProcessLookupError):
             continue
@@ -42,7 +63,7 @@ def exchange(root, candidate):
         raise OSError(ctypes.get_errno(), "Compatible exchange unavailable")
 
 
-def install(root, state, upload, boot, digest, entries):
+def install(root, state, upload, boot, digest, entries, lock):
     d.check_boot(boot)
     d.require(root.resolve() == root and root.name == d.TOOL and root.stat().st_uid == os.getuid())
     original = d.read(root / RECEIPT, limit=8192)
@@ -55,7 +76,9 @@ def install(root, state, upload, boot, digest, entries):
     for name in entries:
         if name != "run-proton-fx":
             d.require(not os.path.lexists(root / name) and name not in pins)
-    d.check_tool(root, d.contract(upload, digest), None)
+    d.require(d.contract(upload, digest) == lock["guest"])
+    layer = beta.sealed()
+    beta.verify_base(root, pins, lock)
     idle()
     backup = Path(tempfile.mkdtemp(dir=state, prefix="fxfg-original-"))
     candidate = backup / d.TOOL
@@ -63,6 +86,7 @@ def install(root, state, upload, boot, digest, entries):
     # recursively remove candidate after the system call, even on interruption.
     try:
         shutil.copytree(root, candidate, symlinks=True)
+        beta.assemble(candidate, info, lock, layer)
         for name, data in entries.items():
             path = candidate / name
             d.require(path.resolve() == path and path.parent == candidate)
@@ -70,14 +94,17 @@ def install(root, state, upload, boot, digest, entries):
             path.chmod(0o755 if name == "run-proton-fx" else 0o600)
             pins[name] = hashlib.sha256(data).hexdigest()
         d.atomic(candidate / RECEIPT, info)
-        d.read(candidate / RECEIPT, limit=8192)
+        beta.verify_active(candidate, entries, lock, layer)
         _, data = d.variant(candidate, d.cache_dir(), digest, upload)
         d.check_boot(boot)
         d.require(root.resolve() == root and d.read(root / RECEIPT, limit=8192) == original)
+        beta.verify_base(root, json.loads(original)["sha256"], lock)
         idle()
     except Exception:
         shutil.rmtree(backup)
         raise
+    # The retained original is addressed by its verified receipt, never a
+    # caller-supplied path or the user's existing Stable rollback slot.
     exchange(root, candidate)
     return dict(boot=boot, sha256=digest, files=data["files"])
 
@@ -86,13 +113,14 @@ def main():
     archive, verb, *args = sys.argv
     steam = Path.home() / ".local/share/Steam"
     root = steam / "compatibilitytools.d" / d.TOOL
+    lock = beta.contract(archive)
     with zipfile.ZipFile(archive) as z:
-        entries = {name: z.read(name) for name in z.namelist() if name != "__main__.py"}
+        entries = {name: z.read(name) for name in z.namelist() if name not in ("__main__.py", beta.LOCK, "fxfg_compatible.py")}
     if verb != "prepare" or os.path.lexists(root / "fxfg_guest_deploy.py"):
         # Compare the installed entry to the signed archive, independently
         # of the local tool receipt. No imports from the installed directory.
-        for name, data in entries.items():
-            d.require(d.read(root / name, limit=2 << 20) == data)
+        if verb not in ("witness", "disarm"):
+            beta.verify_active(root, entries, lock, beta.sealed())
         print(json.dumps(d.main([verb, *args], root)))
         return
     directory, boot, digest = args
@@ -106,7 +134,7 @@ def main():
         fd = os.open(state / "lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            print(json.dumps(install(root, state, upload, boot, digest, entries)))
+            print(json.dumps(install(root, state, upload, boot, digest, entries, lock)))
         finally:
             os.close(fd)
 
