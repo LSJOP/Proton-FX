@@ -109,6 +109,8 @@ jobs:
           "${RUNNER_TEMP}/fxfg_dev_guest_wire"
           xcrun clang -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_guest_window_endpoint.c -o "${RUNNER_TEMP}/fxfg_guest_window_endpoint"
           "${RUNNER_TEMP}/fxfg_guest_window_endpoint"
+          xcrun clang -std=c11 -Wall -Wextra -Werror -I fxfg tests/test_fxfg_guest_companion_path.c -o "${RUNNER_TEMP}/fxfg_guest_companion_path"
+          "${RUNNER_TEMP}/fxfg_guest_companion_path"
           xcrun clang -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_dev_wine_pair.c -o "${RUNNER_TEMP}/fxfg_dev_wine_pair"
           "${RUNNER_TEMP}/fxfg_dev_wine_pair"
       - name: Check drawable ordering and original fallback without GPU execution

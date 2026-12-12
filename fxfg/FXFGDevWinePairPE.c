@@ -7,7 +7,7 @@
 #error Only the pinned x86-64 DEV Wine self-process dispatcher is supported.
 #endif
 
-#ifndef FXFG_DEV_DXMT_COMPONENT_ROOT
+#if !defined(FXFG_DEV_DXMT_COMPONENT_ROOT) && !defined(FXFG_GUEST_WINDOW_SESSION)
 #error The separately verified DEV tool must supply the exact component root.
 #endif
 
@@ -27,8 +27,22 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID unused)
 
 static bool find_exact_unix_peer(void)
 {
+#if defined(FXFG_GUEST_WINDOW_SESSION)
+    WCHAR dos[MAX_PATH], absolute[MAX_PATH + 4] = L"\\??\\";
+    if (!fxfg_guest_windows_component(FXFG_GUEST_UNIX, dos)) return false;
+    unsigned count = 0;
+    while (count < MAX_PATH && dos[count]) {
+        absolute[4 + count] = dos[count];
+        ++count;
+    }
+    if (count == MAX_PATH) return false;
+    absolute[4 + count] = 0;
+    const USHORT length = (USHORT)((count + 4) * sizeof(WCHAR));
+#else
     static const WCHAR dos[] = FXFG_DEV_DXMT_COMPONENT_ROOT L"\\fxfg_devlayer_v1.so";
     static const WCHAR absolute[] = L"\\??\\" FXFG_DEV_DXMT_COMPONENT_ROOT L"\\fxfg_devlayer_v1.so";
+    const USHORT length = sizeof absolute - sizeof(WCHAR);
+#endif
     HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
     if (!ntdll || !fxfg_dev_approved_path(dos)) return false;
     const dispatch_fn *wine_entry = (const dispatch_fn *)(uintptr_t)GetProcAddress(
@@ -40,7 +54,7 @@ static bool find_exact_unix_peer(void)
     // operation. Its helper is not shipped by the cached DXMT winecrt0.
     // ntdll resolves the explicit NT path (not its dll_paths search list).
     enum { WineLoadUnixLibByName = 1002 };
-    UNICODE_STRING name = {(USHORT)(sizeof absolute - sizeof(WCHAR)), sizeof absolute, (WCHAR *)absolute};
+    UNICODE_STRING name = {length, (USHORT)(length + sizeof(WCHAR)), (WCHAR *)absolute};
     uint64_t response[2] = {0};
     if (query(GetCurrentProcess(), &name, WineLoadUnixLibByName, response, sizeof response, NULL)
         || !response[0] || !response[1]) return false;

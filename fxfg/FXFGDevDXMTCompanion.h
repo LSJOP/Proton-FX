@@ -26,18 +26,57 @@ static inline bool fxfg_dev_approved_path(const WCHAR *path)
     return true;
 }
 
+#if defined(FXFG_GUEST_WINDOW_SESSION)
+#include "FXFGGuestCompanionPath.h"
+#if defined(FXFG_DEV_DXMT_COMPONENT_ROOT)
+#error Choose exactly one companion scope.
+#endif
+/* These are launch-scoped path inputs, not admission. The launch adapter must
+ * verify the live DOS mapping and signed bytes; the Guest receiver must verify
+ * the mapped files and process independently before Host window admission. */
+static inline bool fxfg_guest_windows_component(enum fxfg_guest_role role, WCHAR out[MAX_PATH])
+{
+    WCHAR drive[2], uid[11], session[33];
+    if (GetEnvironmentVariableW(L"FXFG_WINDOW_DOS_DRIVE_V1", drive, 2) != 1
+        || GetEnvironmentVariableW(L"FXFG_WINDOW_SESSION_V1", session, 33) != 32) return false;
+    const DWORD n = GetEnvironmentVariableW(L"FXFG_WINDOW_UID_V1", uid, 11);
+    if (n < 1 || n > 10 || uid[0] < '1' || uid[0] > '9') return false;
+    uint32_t parsed = 0;
+    for (DWORD i = 0; i < n; ++i) {
+        if (uid[i] < '0' || uid[i] > '9') return false;
+        const uint32_t digit = uid[i] - '0';
+        if (parsed > (UINT32_MAX - digit) / 10) return false;
+        parsed = parsed * 10 + digit;
+    }
+    uint16_t raw[MAX_PATH], token[33];
+    for (DWORD i = 0; i < 33; ++i) token[i] = session[i];
+    if (!fxfg_companion_path(drive[0], parsed, token, role, raw, MAX_PATH)) return false;
+    for (DWORD i = 0; i < MAX_PATH; ++i) {
+        out[i] = raw[i];
+        if (!raw[i]) return true;
+    }
+    return false;
+}
+#endif
+
 static inline bool fxfg_dev_dxmt_event(unsigned call, const struct fxfg_dxmt_provenance *proof)
 {
-#if defined(FXFG_DEV_DXMT_COMPONENT_ROOT)
+#if defined(FXFG_DEV_DXMT_COMPONENT_ROOT) || defined(FXFG_GUEST_WINDOW_SESSION)
     if ((call != 72 && call != 73) || !proof || !proof->xid) return false;
-    static const WCHAR path[] = FXFG_DEV_DXMT_COMPONENT_ROOT L"\\fxfg_devlayer_v1.dll";
     typedef BOOL (WINAPI *event_fn)(unsigned, const struct fxfg_dxmt_provenance *);
     static event_fn event;
     static LONG state;
     const DWORD error = GetLastError();
     LONG selected = InterlockedCompareExchange(&state, 1, 0);
     if (selected == 0) {
-        if (fxfg_dev_approved_path(path)) {
+#if defined(FXFG_GUEST_WINDOW_SESSION)
+        WCHAR path[MAX_PATH];
+        const bool scoped = fxfg_guest_windows_component(FXFG_GUEST_PE, path);
+#else
+        static const WCHAR path[] = FXFG_DEV_DXMT_COMPONENT_ROOT L"\\fxfg_devlayer_v1.dll";
+        const bool scoped = true;
+#endif
+        if (scoped && fxfg_dev_approved_path(path)) {
             HMODULE dll = LoadLibraryExW(path, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
             if (dll) {
                 WCHAR loaded[MAX_PATH];
