@@ -31,7 +31,8 @@ flags = ("realGame p0Fixed fiveMinutes targetWindow basicQuality dynamicControl 
 manifest = dict(schema=1, version="0.1.0-preflight.fixture", channel="beta", sourceCommit="a"*40,
                 fxVersion="1.10.1", fxBuild="1.10.1", fxGitCommit="62e3371f3a", officialWMTRSHA256="b"*64,
                 wmtrABI=1, controlSchema=1, minimumMacOS="26.0", architecture="arm64",
-                protonMode="fixture", graphicsMode="dx11-dxmt", acceptance=dict.fromkeys(flags, True),
+                protonMode="fixture", graphicsMode="dx11-dxmt", renderExtent=dict(width=1920,height=1080),
+                acceptance=dict.fromkeys(flags, True),
                 files=json.loads(Path("inventory.json").read_bytes()))
 expires = datetime.now(timezone.utc) + timedelta(hours=1)
 feed = dict(schema=1, channel="beta", revision=2, revoked=[],
@@ -42,6 +43,15 @@ approval = dict(feedSHA256=digest("feed"), evidenceSHA256=digest("evidence"),
                 signingKeySHA256=digest("public"))
 write("approval", approval)
 Path("approved-digest").write_text(digest("approval"), encoding="utf-8")
+del manifest["renderExtent"]
+write("missing-extent-feed", feed)
+approval["feedSHA256"] = digest("missing-extent-feed")
+write("missing-extent-approval", approval)
+manifest["renderExtent"] = dict(width=2560, height=1440)
+write("bad-extent-feed", feed)
+approval["feedSHA256"] = digest("bad-extent-feed")
+write("bad-extent-approval", approval)
+manifest["renderExtent"] = dict(width=1920,height=1080)
 manifest["acceptance"]["launcherIndependent"] = False
 write("incomplete-feed", feed)
 approval["feedSHA256"] = digest("incomplete-feed")
@@ -65,6 +75,10 @@ cp evidence tampered-evidence; printf 'x' >> tampered-evidence
 denied 'does not match feed, evidence or trusted key' preflight feed approval tampered-evidence
 incomplete_digest="$(shasum -a 256 incomplete-approval | awk '{print $1}')"
 denied 'incompatible, revoked or not accepted' preflight incomplete-feed incomplete-approval evidence public "$incomplete_digest"
+for name in missing-extent bad-extent; do
+    extent_digest="$(shasum -a 256 "$name-approval" | awk '{print $1}')"
+    denied 'renderExtent must be exactly 1920x1080' preflight "$name-feed" "$name-approval" evidence public "$extent_digest"
+done
 denied 'independently authorized SHA-256' ./delivery sign-approved feed payload substituted-approval evidence public "$approved" absent-private signature
 [[ ! -e signature ]]
 printf 'unexpected' > payload/extra

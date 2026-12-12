@@ -16,6 +16,12 @@ gate treats the current unsigned DEV tree as non-shipping.
   protected reviewer/custody record, **not** the artifact or runner that
   built it. An attacker must not be able to substitute both approval and
   that expected digest.
+- The first production manifest must sign `"renderExtent":{"width":1920,"height":1080}`
+  together with the rest of the manifest. `preflight` and `sign-approved`
+  reject a missing or different extent before reading any private key;
+  verification also requires the extent for `0.1.0-beta.1`. This limits
+  delivery; runtime must still verify the actual native game drawable
+  separately and fall back to original presentation on mismatch.
 - Resolve one successful reviewed `LSJOP/Proton-FX` artifact using exact
   Actions run/artifact ID and expected archive digest. Independently check
   source repository, run head SHA, reviewed build workflow identity, artifact

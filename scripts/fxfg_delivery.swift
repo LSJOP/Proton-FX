@@ -22,6 +22,9 @@ struct Acceptance: Codable {
     let realGame, p0Fixed, fiveMinutes, targetWindow, basicQuality, dynamicControl, safeFallback, officialRestore, launcherIndependent: Bool
     var passed: Bool { realGame && p0Fixed && fiveMinutes && targetWindow && basicQuality && dynamicControl && safeFallback && officialRestore && launcherIndependent }
 }
+struct RenderExtent: Codable, Equatable {
+    let width, height: Int
+}
 struct Manifest: Codable {
     let schema: Int
     let version, channel, sourceCommit, fxVersion, fxBuild, fxGitCommit, officialWMTRSHA256: String
@@ -30,6 +33,7 @@ struct Manifest: Codable {
     let acceptance: Acceptance
     let files: [Inventory]
     let payloadBaseURL: URL?
+    let renderExtent: RenderExtent?
 }
 struct Feed: Codable {
     let schema, revision: Int
@@ -92,7 +96,7 @@ func inventory(_ root: URL) throws -> [Inventory] {
     try require(required.isSubset(of: Set(result.map(\.path))), "required FXFG runtime files/notices missing")
     return result.sorted { $0.path < $1.path }
 }
-func decodeFeed(_ envelope: Data, root: URL) throws -> Feed {
+func decodeFeed(_ envelope: Data, root: URL, requiresProductionExtent: Bool = false) throws -> Feed {
     let feed = try JSONDecoder().decode(Feed.self, from: envelope)
     try require(feed.schema == 1 && feed.channel == "beta" && feed.revision >= 0 && feed.expires > Date(), "invalid or expired Beta feed")
     guard let m = feed.component else { throw DeliveryError("component delivery requires selected manifest") }
@@ -102,6 +106,10 @@ func decodeFeed(_ envelope: Data, root: URL) throws -> Feed {
         m.version.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$"#, options: .regularExpression) != nil &&
         hex(m.sourceCommit, 40) && hex(m.fxGitCommit, 10) && hex(m.officialWMTRSHA256, 64) &&
         !feed.revoked.contains(m.version) && m.acceptance.passed, "component manifest is incompatible, revoked or not accepted")
+    if requiresProductionExtent || m.version == "0.1.0-beta.1" || m.renderExtent != nil {
+        try require(m.renderExtent == RenderExtent(width: 1920, height: 1080),
+                    "signed FXFG renderExtent must be exactly 1920x1080")
+    }
     if let base = m.payloadBaseURL {
         let parts = URLComponents(url: base, resolvingAgainstBaseURL: false)
         let path = parts?.percentEncodedPath ?? ""
@@ -128,7 +136,7 @@ func approvedDelivery(_ feedPath: String, _ rootPath: String, _ approvalPath: St
                       _ evidencePath: String, _ publicKeyPath: String, expectedApproval: String?) throws
     -> (feed: Data, component: Manifest, key: Curve25519.Signing.PublicKey) {
     let feed = try load(file(feedPath), max: 2 * 1024 * 1024)
-    let component = try decodeFeed(feed, root: file(rootPath)).component!
+    let component = try decodeFeed(feed, root: file(rootPath), requiresProductionExtent: expectedApproval != nil).component!
     let approvalBytes = try load(file(approvalPath), max: 64 * 1024)
     if let expectedApproval {
         try require(hex(expectedApproval, 64) && expectedApproval == hash(approvalBytes),
