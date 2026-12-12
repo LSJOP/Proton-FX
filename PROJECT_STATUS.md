@@ -2,7 +2,7 @@
 
 ## FXFG Beta.1 delivery held · 2026-12-13
 
-Guest and Host integration through `dd37938` and launcher `0195db9` retain the [five-minute DEV result](docs/handoff/fxfg.md#five-minute-dev-result). The signed 1.10.1 layer fails the existing Compatible 0.3.2 preflight. The private DEV WineMetal pair also differs from the proposed Guest contract. See [delivery evidence](docs/handoff/fxfg.md#delivery-compatibility) before attempting App acceptance. No signature, feed or release.
+Proton-FX `cec6af6` and launcher `59332c2` add Compatible 0.3.3-beta.1 through the FXFG dispatcher. [Isolated SteamOS deployment](docs/handoff/fxfg.md#delivery-compatibility) passed with the FX 1.10.1 layer and a temporary tool tree. No production signature or game launch. Resolve first-candidate admission before App acceptance. Stable v0.3.2 remains unchanged.
 
 ### Previous queue baseline
 
