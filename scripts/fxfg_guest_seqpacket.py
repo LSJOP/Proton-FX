@@ -10,7 +10,7 @@ import select
 import socket
 import struct
 import sys
-from typing import Callable
+from typing import Callable, Optional
 
 _FRAME = struct.Struct(">8sBBHIQQQ")
 _PEER = struct.Struct("=iII")
@@ -119,7 +119,7 @@ class Receiver:
         if self._pidfd < 0 or self._liveness.poll(0) or not self._incarnation():
             raise Refused("process incarnation lost")
 
-    def receive(self) -> WindowEvent | None:
+    def receive(self) -> Optional[WindowEvent]:
         if self._pidfd < 0:
             raise Refused("epoch already retired")
         try:
