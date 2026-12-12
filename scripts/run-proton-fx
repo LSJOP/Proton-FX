@@ -94,6 +94,15 @@ def main():
         env.setdefault("VKD3D_CONFIG", "single_queue")
     env.setdefault("tu_override_uncached_as_cache_coherent", "true")
     args = launch_arguments(app_id, arguments)
+    if app_id == HD2 and (root / "fxfg_steam_session.py").is_file():
+        try:
+            from fxfg_steam_session import run_if_claimed
+        except Exception:
+            pass  # incomplete optional installation, keep the original route
+        else:
+            status = run_if_claimed(root, data, runtime, args, env)
+            if status is not None:
+                sys.exit(status)
     os.execve(runtime, [str(runtime), f"--verb={args[0]}", "--", str(proton), *args], env)
 
 
