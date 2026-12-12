@@ -1,9 +1,51 @@
 # FXFG protected signing readiness (inactive)
 
-This is a workflow scaffold, **not** a configured signing job or approval to
-sign. There is no workflow trigger in this change. Do not create the signing
-or feed refs, import production secrets, or publish from this scaffold. The
-gate treats the current unsigned DEV tree as non-shipping.
+This is a local workflow candidate, **not** a configured signing job or
+approval to sign. The candidate runs only from a non-forced owner push to a
+separately protected exact `fxfg-signing` branch. The ref and all approved
+intake inputs are deliberately absent. Do not touch main to register
+`workflow_dispatch`: no manual or default-branch trigger is needed.
+The gate treats the current unsigned DEV tree as non-shipping.
+
+## Hosted candidate prerequisites
+
+- Review this exact commit (including the build-time workflow and verifier),
+  then configure repository rules that make `fxfg-signing` protected.
+  Preserve the existing environment's exact ref restriction and owner
+  reviewer and verify the protection behavior before adding custody secrets.
+  The workflow checks owner actor and triggering actor, exact ref and exact
+  checked-out event SHA. No push or activation has been done.
+- The accepted build would have to produce an immutable, reviewed
+  `fxfg-accepted-signing-inputs` artifact from `checks.yml` on canonical
+  `dev/fxfg`. Existing compile/fixture artifacts are not this. Public repo
+  artifacts can be visible to other authorized GitHub users; **never** use
+  this route to upload private evidence, accounts/credentials, diagnostic
+  secrets or unpublished payload not approved for Actions visibility. Use a
+  reviewed, redacted evidence record with immutable proof hashes kept
+  privately. If the accepted inputs cannot be exposed through this route,
+  use the isolated owner-held offline signer.
+- Create a reviewed `.github/fxfg-signing/approved.json` in the exact signer
+  ref, only after those inputs exist. Schema 1 keys: numeric `runId`,
+  `runAttempt`, `artifactId`, `workflowId`, full hex `sourceCommit`, and
+  SHA-256 hex `archiveSHA256`, `approvalSHA256`,
+  `ownerReceiveKeySHA256`. Store the SHA-256 of the exact descriptor bytes
+  in the protected environment variable `FXFG_OWNER_INTAKE_SHA256` via an
+  independently reviewed operation; the descriptor cannot authorize
+  its own replacement. The intake validates exact repo, workflow/branch,
+  run/attempt and date interval, archive metadata/hash and ZIP bounds.
+  It will fail closed on unrecognized GitHub artifact storage or layout.
+- To keep plaintext signing output off public artifact storage, the owner
+  must independently supply and pin a separate 3072- or 4096-bit RSA public
+  receiving key, keeping the corresponding private key outside Actions.
+  The only workflow artifact is a short-lived RSA-OAEP SHA-256 encrypted
+  detached signature. No plaintext signature, payload, key, receipt, or
+  evidence is uploaded by the signer. Recover the signature privately
+  with the matching owner RSA PEM private key, then run the independent
+  FXFG verifier over the exact retained feed and payload. RSA is solely
+  output confidentiality; Ed25519 still signs the component bytes.
+- The current checkout cannot sign: there is no approved intake descriptor,
+  approved artifact, configured receiver, or independently pinned review.
+  Absent these, even a valid production signing secret is not consumed.
 
 ## Inputs and authority
 
@@ -81,12 +123,12 @@ gate treats the current unsigned DEV tree as non-shipping.
    approval digest and payload before opening the private path, then checks
    private/public correspondence and verifies its own signature. The only
    signature is detached base64 Ed25519 over the exact original feed bytes.
-   Release only the allowlisted public manifest, detached signature, approved
-   package and public receipt; never upload a staging directory or the
-   evidence/approval inputs by wildcard. Signer carries no publication or feed
-   maintenance credentials; a separate publisher verifies exact signed bytes,
-   authenticates the owner authorization with release gates, and publishes
-   the immutable payload before updating manifest and signature together.
+   Seal only the detached signature to the independently pinned owner
+   receiving key; never upload a staging directory or evidence/approval
+   inputs by wildcard. Signer carries no publication or feed maintenance
+   credentials; a separate publisher verifies exact signed bytes, authenticates
+   the owner authorization with release gates, and publishes the immutable
+   payload before updating manifest and signature together.
 
 Do not infer that step 2 can be dispatched on a new ref just because the
 file exists: verify an owner-approved exact-ref trigger mechanism and

@@ -1,0 +1,135 @@
+name: FXFG protected signing
+
+on:
+  push:
+    branches: [fxfg-signing]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fxfg-protected-signing
+  cancel-in-progress: false
+
+jobs:
+  readiness:
+    if: >-
+      github.repository == 'LSJOP/Proton-FX' &&
+      github.ref == 'refs/heads/fxfg-signing' &&
+      github.ref_protected &&
+      github.actor == 'LSJOP' &&
+      github.triggering_actor == 'LSJOP' &&
+      !github.event.forced &&
+      !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Require a reviewed immutable intake descriptor
+        env:
+          EVENT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EVENT_SHA"
+          if ! test -f .github/fxfg-signing/approved.json ||
+             test -L .github/fxfg-signing/approved.json; then
+            echo 'No FXFG signing inputs have been reviewed; signing remains disabled.'
+            exit 1
+          fi
+
+  sign:
+    needs: readiness
+    # Keep the exact restricted trigger here too; the existing owner-review
+    # environment further restricts the ref and supplies custody variables.
+    if: >-
+      github.repository == 'LSJOP/Proton-FX' &&
+      github.ref == 'refs/heads/fxfg-signing' &&
+      github.ref_protected &&
+      github.actor == 'LSJOP' &&
+      github.triggering_actor == 'LSJOP' &&
+      !github.event.forced &&
+      !github.event.deleted
+    environment: fxfg-signing
+    permissions:
+      contents: read
+      actions: read
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify exact reviewed input without reading the signing key
+        env:
+          EVENT_SHA: ${{ github.sha }}
+          FXFG_REVIEW_SHA256: ${{ vars.FXFG_OWNER_INTAKE_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test "$(git rev-parse HEAD)" = "$EVENT_SHA"
+          test "$(uname -m)" = arm64
+          work="$RUNNER_TEMP/fxfg-protected-signing"
+          python3 -B scripts/fxfg_signing_intake.py .github/fxfg-signing/approved.json "$work"
+          xcrun swiftc -warnings-as-errors scripts/fxfg_delivery.swift -o "$work/fxfg_delivery"
+          input="$work/input"
+          approval_sha="$(cat "$work/approved-approval-sha256")"
+          "$work/fxfg_delivery" preflight "$input/feed.json" "$input/payload" "$input/approval.json" \
+            "$input/evidence.json" "$input/fxfg-public.raw" "$approval_sha"
+          # Validate the separate owner receive key before exposing any signing
+          # key. No owner-held RSA private key is supplied to this workflow.
+          /usr/bin/openssl pkey -pubin -in "$input/owner-receive-public.pem" -text -noout 2>/dev/null |
+            /usr/bin/grep -E '^(RSA )?Public-Key: \((3072|4096) bit\)$' >/dev/null
+          printf 'FXFG owner receive-key probe\n' |
+            /usr/bin/openssl pkeyutl -encrypt -pubin -inkey "$input/owner-receive-public.pem" \
+              -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256 \
+              -out "$work/receive-key-probe" 2>/dev/null
+      - name: Sign exact approved bytes and seal the detached signature for the owner
+        env:
+          FXFG_SIGNING_KEY_BASE64: ${{ secrets.FXFG_SIGNING_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/fxfg-protected-signing"
+          input="$work/input"
+          key="$work/ephemeral-signing-key"
+          signature="$work/detached-signature"
+          trap 'rm -f -- "$key" "$signature"' EXIT
+          python3 -I - "$key" <<'PY'
+          import base64, os, sys
+          try:
+              key = base64.b64decode(os.environ["FXFG_SIGNING_KEY_BASE64"], validate=True)
+              if len(key) != 32:
+                  raise ValueError
+              with os.fdopen(os.open(sys.argv[1], os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600), "wb") as out:
+                  out.write(key)
+          except Exception:
+              sys.exit("FXFG production custody unavailable or invalid.")
+          PY
+          unset FXFG_SIGNING_KEY_BASE64
+          approval_sha="$(cat "$work/approved-approval-sha256")"
+          receiver_sha="$(/usr/bin/shasum -a 256 "$input/owner-receive-public.pem" | /usr/bin/cut -d' ' -f1)"
+          test "$receiver_sha" = "$(cat "$work/approved-receiver-sha256")"
+          "$work/fxfg_delivery" sign-approved "$input/feed.json" "$input/payload" "$input/approval.json" \
+            "$input/evidence.json" "$input/fxfg-public.raw" "$approval_sha" "$key" "$signature"
+          "$work/fxfg_delivery" verify "$input/feed.json" "$input/payload" "$signature" "$input/fxfg-public.raw"
+          /usr/bin/openssl pkeyutl -encrypt -pubin -inkey "$input/owner-receive-public.pem" \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256 \
+            -in "$signature" -out "$work/fxfg-owner-encrypted-signature.bin" 2>/dev/null
+          test -s "$work/fxfg-owner-encrypted-signature.bin"
+      # Public repo workflow artifacts must be treated as potentially
+      # downloadable: only the RSA-encrypted signature is exported.
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: fxfg-owner-encrypted-signature-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fxfg-protected-signing/fxfg-owner-encrypted-signature.bin
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+      - name: Discard isolated staging
+        if: always()
+        run: rm -rf -- "$RUNNER_TEMP/fxfg-protected-signing"
