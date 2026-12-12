@@ -22,6 +22,22 @@ FIXTURE_PASSWORD = b"a-test-only-key-password-not-for-real-use"
 
 
 class CustodyTests(unittest.TestCase):
+    def test_only_anonymous_pipe(self):
+        r, w = os.pipe()
+        try:
+            self.assertTrue(c.anonymous_pipe(w))
+        finally:
+            os.close(r)
+            os.close(w)
+        with tempfile.TemporaryDirectory() as temp:
+            fifo = Path(temp) / "named"
+            os.mkfifo(fifo)
+            fd = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
+            try:
+                self.assertFalse(c.anonymous_pipe(fd))
+            finally:
+                os.close(fd)
+
     def test_media_and_path_guards(self):
         with patch.object(c, "diskutil") as disk:
             with self.assertRaises(c.Refused):

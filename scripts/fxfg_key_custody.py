@@ -3,6 +3,8 @@
 import argparse
 import base64
 import contextlib
+import errno
+import fcntl
 import getpass
 import hashlib
 import os
@@ -216,6 +218,18 @@ def create(directory):
     return public, sha(stored)
 
 
+def anonymous_pipe(fd):
+    if not stat.S_ISFIFO(os.fstat(fd).st_mode) or not hasattr(fcntl, "F_GETPATH"):
+        return False
+    try:
+        fcntl.fcntl(fd, fcntl.F_GETPATH, b"\0" * 1024)
+    except OSError as exc:
+        # Darwin F_GETPATH reports EBADF for anonymous pipes. Reject
+        # pathname-capable FIFO descriptors and all unrecognized behavior.
+        return exc.errno == errno.EBADF
+    return False
+
+
 def main():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     parser = argparse.ArgumentParser(description=__doc__)
@@ -230,7 +244,7 @@ def main():
     with open("/dev/tty", "rb") as tty:
         require(os.isatty(tty.fileno()), "没有可供所有者秘密输入的本机终端。")
     if args.operation == "emit-for-sealed-transfer":
-        require(stat.S_ISFIFO(os.fstat(sys.stdout.fileno()).st_mode), "私钥仅可经匿名管道交付，拒绝打印或写文件。")
+        require(anonymous_pipe(sys.stdout.fileno()), "私钥仅可经匿名管道交付，拒绝打印或写文件。")
         print("只有审阅过接收命令且签名托管已批准时，输入 TRANSFER：", file=sys.stderr, flush=True)
         require(input() == "TRANSFER",
                 "所有者未确认管道接收方。")
