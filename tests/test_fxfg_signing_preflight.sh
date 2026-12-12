@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root="$(cd "$(dirname "$0")/.." && pwd -P)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+cd "$work"
+xcrun swiftc -warnings-as-errors "$root/scripts/fxfg_delivery.swift" -o delivery
+mkdir payload
+for name in libwmtr_host.dylib FXFGInputs.metallib FG-Metal-LICENSE.txt FG-Metal-SOURCE.md; do
+    printf 'synthetic bytes only: %s\n' "$name" > "payload/$name"
+done
+./delivery inventory payload > inventory.json
+python3 - <<'PY'
+from datetime import datetime, timedelta, timezone
+from hashlib import sha256
+import json
+from pathlib import Path
+
+def write(path, data):
+    Path(path).write_text(json.dumps(data), encoding="utf-8")
+
+def digest(path):
+    return sha256(Path(path).read_bytes()).hexdigest()
+
+# RFC 8032 public test vector only. There is no private key in this test.
+Path("public").write_bytes(bytes.fromhex("d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a"))
+Path("other-public").write_bytes(bytes.fromhex("3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c"))
+Path("evidence").write_text("SYNTHETIC; not game acceptance", encoding="utf-8")
+flags = ("realGame p0Fixed fiveMinutes targetWindow basicQuality dynamicControl "
+         "safeFallback officialRestore launcherIndependent").split()
+manifest = dict(schema=1, version="0.1.0-preflight.fixture", channel="beta", sourceCommit="a"*40,
+                fxVersion="1.10.1", fxBuild="1.10.1", fxGitCommit="62e3371f3a", officialWMTRSHA256="b"*64,
+                wmtrABI=1, controlSchema=1, minimumMacOS="26.0", architecture="arm64",
+                protonMode="fixture", graphicsMode="dx11-dxmt", acceptance=dict.fromkeys(flags, True),
+                files=json.loads(Path("inventory.json").read_bytes()))
+expires = datetime.now(timezone.utc) + timedelta(hours=1)
+feed = dict(schema=1, channel="beta", revision=2, revoked=[],
+            expires=(expires-datetime(2001, 1, 1, tzinfo=timezone.utc)).total_seconds(), component=manifest)
+write("feed", feed)
+approval = dict(feedSHA256=digest("feed"), evidenceSHA256=digest("evidence"),
+                sourceCommit=manifest["sourceCommit"], componentVersion=manifest["version"],
+                signingKeySHA256=digest("public"))
+write("approval", approval)
+Path("approved-digest").write_text(digest("approval"), encoding="utf-8")
+manifest["acceptance"]["launcherIndependent"] = False
+write("incomplete-feed", feed)
+approval["feedSHA256"] = digest("incomplete-feed")
+write("incomplete-approval", approval)
+PY
+approved="$(cat approved-digest)"
+preflight() { ./delivery preflight "${1:-feed}" payload "${2:-approval}" "${3:-evidence}" "${4:-public}" "${5:-$approved}"; }
+denied() {
+    local expected="$1"; shift
+    if "$@" >denial.log 2>&1; then echo "unexpected success: $*" >&2; exit 1; fi
+    grep -Fq "$expected" denial.log
+}
+preflight
+denied 'independently authorized SHA-256' preflight feed approval evidence public bad
+cp approval substituted-approval; printf ' ' >> substituted-approval
+denied 'independently authorized SHA-256' preflight feed substituted-approval
+denied 'does not match feed, evidence or trusted key' preflight feed approval evidence other-public
+cp feed substituted-feed; printf ' ' >> substituted-feed
+denied 'does not match feed, evidence or trusted key' preflight substituted-feed
+cp evidence tampered-evidence; printf 'x' >> tampered-evidence
+denied 'does not match feed, evidence or trusted key' preflight feed approval tampered-evidence
+incomplete_digest="$(shasum -a 256 incomplete-approval | awk '{print $1}')"
+denied 'incompatible, revoked or not accepted' preflight incomplete-feed incomplete-approval evidence public "$incomplete_digest"
+denied 'independently authorized SHA-256' ./delivery sign-approved feed payload substituted-approval evidence public "$approved" absent-private signature
+[[ ! -e signature ]]
+printf 'unexpected' > payload/extra
+denied 'payload differs from exact signed inventory' preflight
+rm payload/extra
+mv payload/libwmtr_host.dylib dumped
+ln -s "$work/dumped" payload/libwmtr_host.dylib
+denied 'links and special files not allowed' preflight
+[[ ! -e signature ]]
+echo 'FXFG signing preflight fixtures passed (public inputs only; no private key used)'
