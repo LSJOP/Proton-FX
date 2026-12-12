@@ -9,6 +9,8 @@ if [[ $# != 4 ]]; then
 fi
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd -P)
 out=$1 source=$2 cache=$3 app=$4
+mode=${FXFG_DXMT_WITNESS_MODE:-dev}
+[[ "$mode" == dev || "$mode" == session ]]
 [[ "$out" = /* && ! -e "$out" && ! -L "$out" && "$out" != */ ]]
 parent=$(cd -- "$(dirname -- "$out")" && pwd -P)
 [[ "$parent/$(basename -- "$out")" = "$out" ]]
@@ -58,11 +60,11 @@ src=work/src/dxmt
 grep -qx "DXMT_COMMIT=$dxmt" host/dxmt/pin.env
 git -C "$src" apply --check "$repo/patches/fxfg-dev-dxmt-provenance.patch"
 git -C "$src" apply "$repo/patches/fxfg-dev-dxmt-provenance.patch"
-python3 - "$repo" "$src/src/d3d11/meson.build" <<'PY'
+python3 - "$repo" "$src/src/d3d11/meson.build" "$mode" <<'PY'
 from pathlib import Path
 import sys
 
-root, path = sys.argv[1:]
+root, path, mode = sys.argv[1:]
 if any(c in root for c in ("'", "\\", "\n", "\r")):
     raise SystemExit("unsupported source path")
 cfg = Path(path)
@@ -70,10 +72,14 @@ text = cfg.read_text()
 prefix = "  name_prefix         : '',"
 link = "d3d11_ld_args      = ['-L' + windows_native_install_dir]"
 assert text.count(prefix) == text.count(link) == 1
-flags = (
-    "  cpp_args            : ['-I" + root + "/fxfg', '-DFXFG_DEV_DXMT_PROVENANCE=1', "
-    "'-DFXFG_DEV_DXMT_COMPONENT_ROOT=L\"C:\\\\fxfg-dev-pair-qa\"'],"
-)
+base = "  cpp_args            : ['-I" + root + "/fxfg', '-DFXFG_DEV_DXMT_PROVENANCE=1', "
+if mode == "session":
+    flags = base + "'-DFXFG_GUEST_WINDOW_SESSION=1'],"
+else:
+    flags = (
+        "  cpp_args            : ['-I" + root + "/fxfg', '-DFXFG_DEV_DXMT_PROVENANCE=1', "
+        "'-DFXFG_DEV_DXMT_COMPONENT_ROOT=L\"C:\\\\fxfg-dev-pair-qa\"'],"
+    )
 text = text.replace(prefix, prefix + "\n" + flags)
 text = text.replace(link, link[:-1] + ", '-Wl,--no-insert-timestamp']")
 cfg.write_text(text)
@@ -98,7 +104,7 @@ for pair in "$built:candidate" vendor-reference/d3d11.dll:vendor-d3d11 vendor-re
   "$tools/llvm-readobj" --file-headers --coff-imports --coff-exports "${pair%:*}" > "evidence/${pair##*:}.abi"
 done
 "$tools/llvm-readelf" -h -W --dyn-syms vendor-reference/winemetal.so > evidence/vendor-winemetal-unix.abi
-python3 "$repo/scripts/check_fxfg_dev_dxmt_abi.py" "$built" evidence > evidence/verified-abi.json
+python3 "$repo/scripts/check_fxfg_dev_dxmt_abi.py" "$built" evidence "$mode" > evidence/verified-abi.json
 cp -- "$built" local-candidate/d3d11.dll
 (
   cd local-candidate
@@ -107,7 +113,8 @@ cp -- "$built" local-candidate/d3d11.dll
 {
   printf 'FX source: %s\nDXMT base: %s\nDXMT reconstructed tree: ' "$fx" "$dxmt"
   git -C "$src" rev-parse HEAD^{tree}
-  printf 'FXFG witness source:\n'
+  printf 'FXFG witness source (%s):\n' "$mode"
+  if [[ "$mode" == session ]]; then shasum -a 256 "$repo/fxfg/FXFGGuestCompanionPath.h"; fi
   shasum -a 256 "$repo/patches/fxfg-dev-dxmt-provenance.patch" "$repo"/fxfg/FXFGDev{DXMTCompanion,DXMTProbe,WinePair}.h
   printf 'Inputs:\n'
   shasum -a 256 "$cache/dxmt/dxmt-$dxmt.tar.gz" "$cache/dxmt/$llvm.tar.xz" \

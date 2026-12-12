@@ -41,15 +41,22 @@ def winemetal_imports(report):
     return set(rows)
 
 
-def verify(blob, candidate, stock, vendor, elf):
+def verify(blob, candidate, stock, vendor, elf, mode="dev"):
     if blob[:2] != b"MZ" or b"Wine builtin DLL" not in blob[:128] or len(blob) < 128:
         raise ValueError("candidate is not a Wine builtin DLL")
     offset = struct.unpack_from("<I", blob, 60)[0]
     if (blob[offset:offset+6] != b"PE\x00\x00\x64\x86"
             or "TimeDateStamp: 1970-01-01 00:00:00 (0x0)" not in candidate):
         raise ValueError("candidate machine or timestamp not expected")
-    if blob.count(DEV_PATH.encode("utf-16le")) != 1:
-        raise ValueError("candidate must pin one DEV companion path")
+    if mode == "dev":
+        if blob.count(DEV_PATH.encode("utf-16le")) != 1:
+            raise ValueError("candidate must pin one DEV companion path")
+    elif mode == "session":
+        hints = ("FXFG_WINDOW_DOS_DRIVE_V1", "FXFG_WINDOW_SESSION_V1", "FXFG_WINDOW_UID_V1")
+        if DEV_PATH.encode("utf-16le") in blob or not all(x.encode("utf-16le") in blob for x in hints):
+            raise ValueError("session candidate must use all scoped inputs and no DEV path")
+    else:
+        raise ValueError("unknown witness mode")
     for report in (stock, vendor):
         if "IMAGE_FILE_MACHINE_AMD64" not in report:
             raise ValueError("signed-vendor PE architecture mismatch")
@@ -64,7 +71,7 @@ def verify(blob, candidate, stock, vendor, elf):
     if missing:
         raise ValueError(f"WineMetal provider missing named imports: {sorted(missing)}")
     return {
-        "scope": "DEV build and static ABI only; not production, installed identity or real-game proof",
+        "scope": f"{mode} build and static ABI only; not production, installed identity or real-game proof",
         "candidate_sha256": hashlib.sha256(blob).hexdigest(),
         "candidate_public_exports": len(candidate_exports),
         "candidate_winemetal_imports_satisfied": len(needed),
@@ -73,9 +80,10 @@ def verify(blob, candidate, stock, vendor, elf):
 
 
 def main():
-    blob_path, evidence_dir = map(Path, sys.argv[1:])
+    blob_path, evidence_dir = map(Path, sys.argv[1:3])
+    mode = sys.argv[3] if len(sys.argv) == 4 else "dev"
     names = ("candidate.abi", "vendor-d3d11.abi", "vendor-winemetal.abi", "vendor-winemetal-unix.abi")
-    print(json.dumps(verify(blob_path.read_bytes(), *((evidence_dir / name).read_text() for name in names)), indent=2))
+    print(json.dumps(verify(blob_path.read_bytes(), *((evidence_dir / name).read_text() for name in names), mode=mode), indent=2))
 
 
 if __name__ == "__main__":

@@ -52,5 +52,15 @@ class ABIContract(unittest.TestCase):
             verify(blob(), STOCK + IMPORT, STOCK, VENDOR, CLIENT)
 
 
+    def test_session_does_not_consume_the_dev_path(self):
+        intro = blob().removesuffix(DEV_PATH.encode("utf-16le"))
+        hints = b"".join(name.encode("utf-16le") for name in
+                         ("FXFG_WINDOW_DOS_DRIVE_V1", "FXFG_WINDOW_SESSION_V1", "FXFG_WINDOW_UID_V1"))
+        self.assertTrue(verify(intro + hints, STOCK + STAMP + IMPORT, STOCK, VENDOR, CLIENT, mode="session"))
+        for changed in (blob() + hints, intro + hints[:-2]):
+            with self.assertRaisesRegex(ValueError, "no DEV path"):
+                verify(changed, STOCK + STAMP + IMPORT, STOCK, VENDOR, CLIENT, mode="session")
+
+
 if __name__ == "__main__":
     unittest.main()
