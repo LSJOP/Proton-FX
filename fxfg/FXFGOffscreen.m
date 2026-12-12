@@ -308,7 +308,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         // Refused/busy offers must not accumulate future playout latency.
         const double realAt=fmin(now+3*dt,fmax(now+1.25*dt,state.imageClock+dt));
         const double midpoint=realAt-dt/2;
-        const uint64_t epoch=state.epoch, frame=target.loan.serial;
+        const uint64_t epoch=state.epoch;
         BOOL staged=[state.image encodeOn:buffer previous:state.textures[1-target.loan.slot] current:real
             pair:(FXFGOffscreenColors){stamp(target,true),stamp(target,false)} deadline:midpoint
             completion:^(id<MTLCommandBuffer> cb,id<MTLTexture> generated) {
@@ -330,7 +330,6 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                         fxfg_session_receipt(streamFrame,mid ? "generated" : "real",time);
                         if(time>0 && isfinite(time)) {
                             fxfg_offscreen_record_feedback(epoch,mid,NO,time);
-                            if (!getenv("PROTON_FX_FXFG_TRACE")) fprintf(stderr,"FXFG_IMAGE_RECEIPT %llu,%s,%.9f\n",(unsigned long long)frame,mid ? "generated" : "real",time);
                         }
                     } completion:^(BOOL rendered) {
                         if (!rendered) {
