@@ -22,6 +22,19 @@ struct Acceptance: Codable {
     let realGame, p0Fixed, fiveMinutes, targetWindow, basicQuality, dynamicControl, safeFallback, officialRestore, launcherIndependent: Bool
     var passed: Bool { realGame && p0Fixed && fiveMinutes && targetWindow && basicQuality && dynamicControl && safeFallback && officialRestore && launcherIndependent }
 }
+struct RenderExtent: Codable, Equatable {
+    let width, height: Int
+}
+struct GuestRuntime: Codable {
+    let schema, windowProtocol, wineMetalSlots: Int
+    let componentVersion, baseTool, wineMetalPESHA256, wineMetalELFSHA256: String
+    let deploymentManifestSHA256, productionWindowEvidenceSHA256: String
+}
+struct GuestDeployment: Codable {
+    let schema, windowProtocol, wineMetalSlots: Int
+    let componentVersion, baseTool, wineMetalPESHA256, wineMetalELFSHA256: String
+    let files: [String: String]
+}
 struct Manifest: Codable {
     let schema: Int
     let version, channel, sourceCommit, fxVersion, fxBuild, fxGitCommit, officialWMTRSHA256: String
@@ -30,6 +43,8 @@ struct Manifest: Codable {
     let acceptance: Acceptance
     let files: [Inventory]
     let payloadBaseURL: URL?
+    let renderExtent: RenderExtent?
+    let guestRuntime: GuestRuntime?
 }
 struct Feed: Codable {
     let schema, revision: Int
@@ -81,7 +96,8 @@ func inventory(_ root: URL) throws -> [Inventory] {
         let entry = root.appendingPathComponent(path)
         let attr = try fm.attributesOfItem(atPath: entry.path)
         if attr[.type] as? FileAttributeType == .typeDirectory { continue }
-        try require((attr[.referenceCount] as? NSNumber)?.intValue == 1, "links not allowed in payload")
+        try require(attr[.type] as? FileAttributeType == .typeRegular &&
+                    (attr[.referenceCount] as? NSNumber)?.intValue == 1, "links and special files not allowed in payload")
         let n = (attr[.size] as? NSNumber)?.int64Value ?? -1
         try require(n > 0 && n <= maxFile && total <= maxTotal - n && result.count < 128, "payload exceeds limits")
         let data = try load(entry, max: maxFile)
@@ -91,7 +107,7 @@ func inventory(_ root: URL) throws -> [Inventory] {
     try require(required.isSubset(of: Set(result.map(\.path))), "required FXFG runtime files/notices missing")
     return result.sorted { $0.path < $1.path }
 }
-func decodeFeed(_ envelope: Data, root: URL) throws -> Feed {
+func decodeFeed(_ envelope: Data, root: URL, requiresProductionExtent: Bool = false) throws -> Feed {
     let feed = try JSONDecoder().decode(Feed.self, from: envelope)
     try require(feed.schema == 1 && feed.channel == "beta" && feed.revision >= 0 && feed.expires > Date(), "invalid or expired Beta feed")
     guard let m = feed.component else { throw DeliveryError("component delivery requires selected manifest") }
@@ -101,6 +117,42 @@ func decodeFeed(_ envelope: Data, root: URL) throws -> Feed {
         m.version.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$"#, options: .regularExpression) != nil &&
         hex(m.sourceCommit, 40) && hex(m.fxGitCommit, 10) && hex(m.officialWMTRSHA256, 64) &&
         !feed.revoked.contains(m.version) && m.acceptance.passed, "component manifest is incompatible, revoked or not accepted")
+    if requiresProductionExtent || m.version == "0.1.0-beta.1" || m.renderExtent != nil {
+        try require(m.renderExtent == RenderExtent(width: 1920, height: 1080),
+                    "signed FXFG renderExtent must be exactly 1920x1080")
+    }
+    let actual = try inventory(root)
+    try require(actual == m.files.sorted(by: { $0.path < $1.path }), "payload differs from exact signed inventory")
+    if requiresProductionExtent || m.version == "0.1.0-beta.1" {
+        guard let pair = m.guestRuntime else { throw DeliveryError("missing signed production Guest pair") }
+        let companion = Set(["Guest/x86_64-windows/d3d11.dll", "Guest/x86_64-unix/winepulse.so",
+                             "Guest/x86_64-windows/fxfg_window_v1.dll", "Guest/x86_64-unix/fxfg_window_v1.so"])
+        try require(pair.schema == 1 && pair.windowProtocol == 1 && pair.wineMetalSlots == 147 &&
+            pair.componentVersion == m.version && pair.baseTool == m.protonMode &&
+            pair.baseTool.range(of: #"^[a-z0-9][a-z0-9.-]{0,95}$"#, options: .regularExpression) != nil &&
+            [pair.wineMetalPESHA256, pair.wineMetalELFSHA256, pair.deploymentManifestSHA256,
+             pair.productionWindowEvidenceSHA256].allSatisfy { hex($0, 64) } &&
+            m.files.contains { $0.path == "Guest/compatibility.json" && $0.sha256 == pair.deploymentManifestSHA256 } &&
+            companion.isSubset(of: Set(m.files.map(\.path))) &&
+            !m.files.contains {
+                let name = $0.path.lowercased()
+                return name.hasPrefix("guest/") &&
+                    ["winemetal.dll", "winemetal.so"].contains(name.split(separator: "/").last ?? "")
+            }, "production Guest pair differs from the signed payload or includes vendor binaries")
+        let bytes = try load(root.appendingPathComponent("Guest/compatibility.json"), max: 16_384)
+        try require(hash(bytes) == pair.deploymentManifestSHA256, "Guest deployment receipt contents changed")
+        let receipt = try JSONDecoder().decode(GuestDeployment.self, from: bytes)
+        let expected = m.files.filter { companion.contains($0.path) }
+        let files = expected.reduce(into: [String: String]()) {
+            $0[String($1.path.dropFirst("Guest/".count))] = $1.sha256
+        }
+        try require(expected.count == companion.count && receipt.files == files &&
+            receipt.schema == pair.schema && receipt.windowProtocol == pair.windowProtocol &&
+            receipt.wineMetalSlots == pair.wineMetalSlots && receipt.componentVersion == pair.componentVersion &&
+            receipt.baseTool == pair.baseTool && receipt.wineMetalPESHA256 == pair.wineMetalPESHA256 &&
+            receipt.wineMetalELFSHA256 == pair.wineMetalELFSHA256,
+            "Guest deployment receipt differs from the signed Guest runtime")
+    }
     if let base = m.payloadBaseURL {
         let parts = URLComponents(url: base, resolvingAgainstBaseURL: false)
         let path = parts?.percentEncodedPath ?? ""
@@ -114,14 +166,46 @@ func decodeFeed(_ envelope: Data, root: URL) throws -> Feed {
             safePath(components.dropFirst(3).joined(separator: "/")),
             "payload URL must pin an immutable Proton-FX commit on the approved origin")
     }
-    let actual = try inventory(root)
-    try require(actual == m.files.sorted(by: { $0.path < $1.path }), "payload differs from exact signed inventory")
     return feed
 }
 func signature(_ path: String) throws -> Data {
     let data = try load(file(path), max: 128)
     guard let s = Data(base64Encoded: data), s.count == 64 else { throw DeliveryError("invalid detached signature") }
     return s
+}
+func approvedDelivery(_ feedPath: String, _ rootPath: String, _ approvalPath: String,
+                      _ evidencePath: String, _ publicKeyPath: String, expectedApproval: String?) throws
+    -> (feed: Data, component: Manifest, key: Curve25519.Signing.PublicKey) {
+    let feed = try load(file(feedPath), max: 2 * 1024 * 1024)
+    let component = try decodeFeed(feed, root: file(rootPath), requiresProductionExtent: expectedApproval != nil).component!
+    let approvalBytes = try load(file(approvalPath), max: 64 * 1024)
+    if let expectedApproval {
+        try require(hex(expectedApproval, 64) && expectedApproval == hash(approvalBytes),
+                    "approval bytes differ from the independently authorized SHA-256")
+    }
+    let approval = try JSONDecoder().decode(Approval.self, from: approvalBytes)
+    let evidence = try load(file(evidencePath), max: 16 * 1024 * 1024)
+    let pinned = try Curve25519.Signing.PublicKey(rawRepresentation: load(file(publicKeyPath), max: 32))
+    try require(approval.evidenceSHA256 == hash(evidence) && approval.feedSHA256 == hash(feed) &&
+        approval.sourceCommit == component.sourceCommit && approval.componentVersion == component.version &&
+        approval.signingKeySHA256 == hash(pinned.rawRepresentation), "approval does not match feed, evidence or trusted key")
+    if let pair = component.guestRuntime, expectedApproval != nil || component.version == "0.1.0-beta.1" {
+        try require(pair.productionWindowEvidenceSHA256 == approval.evidenceSHA256,
+                    "production Guest window evidence differs from the independently approved evidence")
+    }
+    return (feed, component, pinned)
+}
+func signApprovedDelivery(_ request: (feed: Data, component: Manifest, key: Curve25519.Signing.PublicKey),
+                          privateKeyPath: String, outputPath: String) throws {
+    let keyURL = file(privateKeyPath)
+    let keyAttr = try fm.attributesOfItem(atPath: keyURL.path)
+    let mode = (keyAttr[.posixPermissions] as? NSNumber)?.intValue ?? 0o777
+    try require(mode & 0o077 == 0 && keyAttr[.type] as? FileAttributeType == .typeRegular, "signing key must be private owner-only regular file")
+    let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: load(keyURL, max: 32))
+    try require(privateKey.publicKey.rawRepresentation == request.key.rawRepresentation, "signing key differs from pinned FXFG identity")
+    let sig = try privateKey.signature(for: request.feed)
+    try require(request.key.isValidSignature(sig, for: request.feed), "local detached signature verification failed")
+    try sig.base64EncodedData().write(to: file(outputPath), options: .withoutOverwriting)
 }
 func main(_ arguments: [String]) throws {
     switch arguments.first {
@@ -130,22 +214,16 @@ func main(_ arguments: [String]) throws {
         FileHandle.standardOutput.write(try enc.encode(inventory(file(arguments[1]))))
         FileHandle.standardOutput.write(Data([10]))
     case "sign" where arguments.count == 8:
-        let feed = try load(file(arguments[1]), max: 2 * 1024 * 1024)
-        let component = try decodeFeed(feed, root: file(arguments[2])).component!
-        let approval = try JSONDecoder().decode(Approval.self, from: load(file(arguments[3]), max: 64 * 1024))
-        let evidence = try load(file(arguments[4]), max: 16 * 1024 * 1024)
-        let pinned = try Curve25519.Signing.PublicKey(rawRepresentation: load(file(arguments[5]), max: 32))
-        try require(approval.evidenceSHA256 == hash(evidence) && approval.feedSHA256 == hash(feed) &&
-            approval.sourceCommit == component.sourceCommit && approval.componentVersion == component.version &&
-            approval.signingKeySHA256 == hash(pinned.rawRepresentation), "approval does not match feed, evidence or trusted key")
-        let keyURL = file(arguments[6])
-        let keyAttr = try fm.attributesOfItem(atPath: keyURL.path)
-        let mode = (keyAttr[.posixPermissions] as? NSNumber)?.intValue ?? 0o777
-        try require(mode & 0o077 == 0 && keyAttr[.type] as? FileAttributeType == .typeRegular, "signing key must be private owner-only regular file")
-        let privateKey = try Curve25519.Signing.PrivateKey(rawRepresentation: load(keyURL, max: 32))
-        try require(privateKey.publicKey.rawRepresentation == pinned.rawRepresentation, "signing key differs from pinned FXFG identity")
-        let sig = try privateKey.signature(for: feed)
-        try sig.base64EncodedData().write(to: file(arguments[7]), options: .withoutOverwriting)
+        let request = try approvedDelivery(arguments[1], arguments[2], arguments[3], arguments[4], arguments[5], expectedApproval: nil)
+        try signApprovedDelivery(request, privateKeyPath: arguments[6], outputPath: arguments[7])
+    case "preflight" where arguments.count == 7:
+        let request = try approvedDelivery(arguments[1], arguments[2], arguments[3], arguments[4], arguments[5], expectedApproval: arguments[6])
+        print("FXFG proof and payload match reviewed approval for \(request.component.version), feed SHA-256 \(hash(request.feed)); not signed")
+    case "sign-approved" where arguments.count == 9:
+        // Recheck the independent digest in the secret-bearing stage instead
+        // of trusting a preflight on inputs that could have changed.
+        let request = try approvedDelivery(arguments[1], arguments[2], arguments[3], arguments[4], arguments[5], expectedApproval: arguments[6])
+        try signApprovedDelivery(request, privateKeyPath: arguments[7], outputPath: arguments[8])
     case "verify" where arguments.count == 5:
         let feed = try load(file(arguments[1]), max: 2 * 1024 * 1024)
         let sig = try signature(arguments[3])
@@ -154,7 +232,7 @@ func main(_ arguments: [String]) throws {
         let verified = try decodeFeed(feed, root: file(arguments[2]))
         print("Verified FXFG \(verified.component!.version) revision \(verified.revision), feed SHA-256 \(hash(feed))")
     default:
-        throw DeliveryError("usage: fxfg_delivery.swift inventory PAYLOAD | sign FEED PAYLOAD APPROVAL EVIDENCE PINNED_PUBLIC_KEY PRIVATE_KEY SIG_OUT | verify FEED PAYLOAD SIG PINNED_PUBLIC_KEY")
+        throw DeliveryError("usage: fxfg_delivery.swift inventory PAYLOAD | preflight FEED PAYLOAD APPROVAL EVIDENCE PINNED_PUBLIC_KEY APPROVAL_SHA256 | sign-approved FEED PAYLOAD APPROVAL EVIDENCE PINNED_PUBLIC_KEY APPROVAL_SHA256 PRIVATE_KEY SIG_OUT | sign FEED PAYLOAD APPROVAL EVIDENCE PINNED_PUBLIC_KEY PRIVATE_KEY SIG_OUT | verify FEED PAYLOAD SIG PINNED_PUBLIC_KEY")
     }
 }
 do {

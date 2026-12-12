@@ -1,0 +1,58 @@
+"""Stage public, reviewed FXFG bytes from a separate pinned data checkout."""
+import argparse
+import base64
+from hashlib import sha256
+import json
+from pathlib import Path
+import re
+import shutil
+import subprocess
+
+PUBLIC = "52513d198add47a845e4a6301085146d6e687a4498671b51a82a563a47bfb7da"
+
+
+def require(ok):
+    if not ok:
+        raise ValueError("FXFG public delivery input mismatch")
+
+
+def stage(root, out, source, approval, verifier, signed):
+    require(re.fullmatch("[a-f0-9]{40}", source) and re.fullmatch("[a-f0-9]{64}", approval))
+    require(root.resolve() == root and not out.exists())
+    payload = root / "payload"
+    for path in (root, payload, *root.rglob("*")):
+        require(not path.is_symlink() and (path.is_dir() or path.is_file()))
+    files = {"feed.json", "approval.json", "evidence.json", "fxfg-public.raw", "owner-receive-public.pem"}
+    require(set(p.name for p in root.iterdir()) == files | {"payload"} | ({"manifest.json.sig"} if signed else set()))
+    require(sha256((root / "fxfg-public.raw").read_bytes()).hexdigest() == PUBLIC)
+    require(sha256((root / "approval.json").read_bytes()).hexdigest() == approval)
+    feed = (root / "feed.json").read_bytes()
+    manifest = json.loads(feed)["component"]
+    require(manifest["sourceCommit"] == source and manifest["version"] == "0.1.0-beta.1"
+            and manifest["protonMode"] == "proton-fx-compatible-reclaim"
+            and manifest["graphicsMode"] == "dx11-dxmt" and manifest.get("payloadBaseURL")
+            and (payload / "Guest/dispatch.pyz").is_file())
+    subprocess.run([verifier, "preflight", root/"feed.json", payload, root/"approval.json",
+                    root/"evidence.json", root/"fxfg-public.raw", approval], check=True)
+    if signed:
+        subprocess.run([verifier, "verify", root/"feed.json", payload, root/"manifest.json.sig",
+                        root/"fxfg-public.raw"], check=True)
+    out.mkdir(mode=0o700)
+    shutil.copytree(payload, out/"payload")
+    if signed:
+        receipt = dict(bytes=base64.b64encode(feed).decode(), signature=(root/"manifest.json.sig").read_text())
+        (out/"receipt.json").write_text(json.dumps(receipt, separators=(",", ":")))
+    else:
+        for name in files:
+            shutil.copyfile(root/name, out/name)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("root", type=Path)
+    parser.add_argument("out", type=Path)
+    parser.add_argument("source")
+    parser.add_argument("approval")
+    parser.add_argument("verifier", type=Path)
+    parser.add_argument("--signed", action="store_true")
+    stage(**vars(parser.parse_args()))

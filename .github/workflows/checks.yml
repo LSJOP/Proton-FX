@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      fxfg_signed_commit:
+        description: Reviewed public FXFG delivery data commit after protected signing
+        type: string
+        required: false
       package:
         type: boolean
         default: false
@@ -17,6 +21,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
+    if: inputs.fxfg_signed_commit == ''
     runs-on: ubuntu-24.04
     outputs:
       dot-fxfg: ${{ steps.scope.outputs.dot-fxfg }}
@@ -145,6 +150,49 @@ jobs:
         with:
           name: fxfg-arm64-compile-fixture
           path: ${{ runner.temp }}/fxfg-arm64-compile-fixture.tar.gz
+          if-no-files-found: error
+          retention-days: 14
+  fxfg-delivery:
+    needs: check
+    if: >-
+      always() && !cancelled() && github.repository == 'LSJOP/Proton-FX' &&
+      github.ref == 'refs/heads/dev/fxfg' &&
+      ((github.event_name == 'push' && needs.check.result == 'success' &&
+        vars.FXFG_ACCEPTED_SOURCE == github.sha && vars.FXFG_ACCEPTED_COMMIT != '') ||
+       (github.event_name == 'workflow_dispatch' && inputs.fxfg_signed_commit != '' && !inputs.package))
+    runs-on: macos-26
+    permissions:
+      contents: read
+    env:
+      DATA_COMMIT: ${{ inputs.fxfg_signed_commit || vars.FXFG_ACCEPTED_COMMIT }}
+      APPROVAL: ${{ vars.FXFG_ACCEPTED_APPROVAL_SHA256 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Require pinned public data
+        run: |
+          [[ "$DATA_COMMIT" =~ ^[0-9a-f]{40}$ && "$APPROVAL" =~ ^[0-9a-f]{64}$ ]]
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ env.DATA_COMMIT }}
+          path: reviewed-data
+          persist-credentials: false
+      - name: Verify exact source, public evidence, dispatcher and component
+        run: |
+          set -eu
+          test "$(git -C reviewed-data rev-parse HEAD)" = "$DATA_COMMIT"
+          python3 -B scripts/build_fxfg_entry.py "$RUNNER_TEMP/dispatch.pyz"
+          cmp "$RUNNER_TEMP/dispatch.pyz" reviewed-data/delivery/payload/Guest/dispatch.pyz
+          xcrun swiftc -warnings-as-errors scripts/fxfg_delivery.swift -o "$RUNNER_TEMP/verify"
+          mode=
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then mode=--signed; fi
+          python3 -I -B scripts/fxfg_ci_delivery.py "$PWD/reviewed-data/delivery" "$RUNNER_TEMP/export" \
+            "$GITHUB_SHA" "$APPROVAL" "$RUNNER_TEMP/verify" $mode
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ github.event_name == 'push' && 'fxfg-accepted-signing-inputs' || 'fxfg-beta1-signed-launcher-input' }}
+          path: ${{ runner.temp }}/export/
           if-no-files-found: error
           retention-days: 14
   package:
