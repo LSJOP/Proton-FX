@@ -22,6 +22,23 @@ FIXTURE_PASSWORD = b"a-test-only-key-password-not-for-real-use"
 
 
 class CustodyTests(unittest.TestCase):
+    def test_ciphertext_attachment_guard(self):
+        with c.attachment_stage() as (directory, fd):
+            self.assertEqual(directory.parent, Path("/private/tmp"))
+            self.assertEqual(Path(directory).stat().st_mode & 0o777, 0o700)
+        try:
+            with c.attachment_stage(directory) as (_, fd):
+                self.assertEqual(os.fstat(fd).st_ino, directory.stat().st_ino)
+            directory.chmod(0o755)
+            with self.assertRaises(c.Refused):
+                with c.attachment_stage(directory):
+                    self.fail("unsafe attachment staging permission accepted")
+            with self.assertRaises(c.Refused):
+                with c.attachment_stage(Path("/private/tmp")):
+                    self.fail("root itself accepted")
+        finally:
+            directory.rmdir()
+
     def test_only_anonymous_pipe(self):
         r, w = os.pipe()
         try:

@@ -14,6 +14,7 @@ import resource
 import stat
 import subprocess
 import sys
+import tempfile
 import warnings
 from pathlib import Path
 
@@ -23,6 +24,8 @@ FILENAME = "fxfg-ed25519-recovery.pkcs8.pem"
 LIMIT = 16384
 PRIVATE_PREFIX = bytes.fromhex("302e020100300506032b657004220420")
 PUBLIC_PREFIX = bytes.fromhex("302a300506032b6570032100")
+ATTACHMENT_ROOT = Path("/private/tmp")
+ATTACHMENT_PREFIX = "fxfg-custody-attachment."
 
 
 class Refused(Exception):
@@ -87,10 +90,42 @@ def recovery_media(path):
     first = media_identity(path)
     fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
-        actual, named = os.fstat(fd), path.stat(follow_symlinks=False)
+        actual, named = os.fstat(fd), os.lstat(path)
         require((actual.st_dev, actual.st_ino) == (named.st_dev, named.st_ino)
                 and first == media_identity(path), "挂载介质在核验时发生变化。")
         yield fd
+    finally:
+        os.close(fd)
+
+
+def attachment_root():
+    root = ATTACHMENT_ROOT
+    require(root.resolve(strict=True) == root, "暂存根目录不是本机指定路径。")
+    info = os.lstat(root)
+    require(stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and bool(info.st_mode & stat.S_ISVTX)
+            and info.st_dev == Path("/private/var").stat().st_dev,
+            "无法确认 Mac 本地且受 sticky bit 保护的临时卷。")
+    return root, info.st_dev
+
+
+@contextlib.contextmanager
+def attachment_stage(path=None):
+    # Unlike an owner-selected offline disk, this mode stages only the
+    # encrypted file in a new Mac-only temporary directory for attachment.
+    root, local_device = attachment_root()
+    if path is None:
+        path = Path(tempfile.mkdtemp(prefix=ATTACHMENT_PREFIX, dir=root))
+    require(path.is_absolute() and path.parent == root and path.resolve(strict=True) == path
+            and re.fullmatch(r"fxfg-custody-attachment\.[A-Za-z0-9_-]{8,32}", path.name),
+            "拒绝非本工具生成的安全暂存路径、别名或符号链接。")
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        actual, named = os.fstat(fd), os.lstat(path)
+        require(actual.st_uid == os.getuid() and stat.S_IMODE(actual.st_mode) == 0o700
+                and actual.st_dev == local_device and not path.is_mount()
+                and (actual.st_dev, actual.st_ino) == (named.st_dev, named.st_ino),
+                "拒绝非所有者独占的 0700 本机临时目录。")
+        yield path, fd
     finally:
         os.close(fd)
 
@@ -233,37 +268,55 @@ def anonymous_pipe(fd):
 def main():
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("operation", choices=["create", "check", "emit-for-sealed-transfer"])
-    parser.add_argument("volume", type=Path)
+    parser.add_argument("operation", choices=["create", "check", "emit-for-sealed-transfer",
+                                             "attachment-create", "attachment-check",
+                                             "attachment-emit-for-sealed-transfer"])
+    parser.add_argument("target", type=Path, nargs="?")
     parser.add_argument("--expected-public-sha256")
     parser.add_argument("--expected-ciphertext-sha256")
     args = parser.parse_args()
+    attachment = args.operation.startswith("attachment-")
+    operation = args.operation.removeprefix("attachment-")
+    if attachment and operation == "create":
+        require(args.target is None, "附件模式只使用新建的 Mac 本机临时目录，不接受自选路径。")
+    else:
+        require(args.target is not None, "需要明确的恢复介质或生成后的附件暂存路径。")
     require(sys.platform == "darwin" and sys.stdin.isatty() and sys.stderr.isatty()
             and os.tcgetpgrp(sys.stdin.fileno()) == os.getpgrp(),
             "请由所有者在本机前台终端运行（不支持聊天、CI 或重定向口令）。")
     with open("/dev/tty", "rb") as tty:
         require(os.isatty(tty.fileno()), "没有可供所有者秘密输入的本机终端。")
-    if args.operation == "emit-for-sealed-transfer":
+    if operation == "emit-for-sealed-transfer":
         require(anonymous_pipe(sys.stdout.fileno()), "私钥仅可经匿名管道交付，拒绝打印或写文件。")
         print("只有审阅过接收命令且签名托管已批准时，输入 TRANSFER：", file=sys.stderr, flush=True)
         require(input() == "TRANSFER",
                 "所有者未确认管道接收方。")
     else:
         require(sys.stdout.isatty(), "请在终端查看安全的公钥及指纹输出。")
-    if args.operation != "create":
+    if operation != "create":
         for value in (args.expected_public_sha256, args.expected_ciphertext_sha256):
             require(value and re.fullmatch(r"[a-f0-9]{64}", value), "需要独立记录中的两个 SHA-256 值。")
     check_openssl()
-    with recovery_media(args.volume) as directory:
-        if args.operation == "create":
+    if operation == "create":
+        if attachment:
+            require(input("仅准备经验证的密文附件，随后由所有者保存到离线介质；输入 ATTACH：") == "ATTACH",
+                    "所有者未确认密文附件模式。")
+        else:
             require(input("确认这是所有者批准的独立恢复介质，输入 CREATE：") == "CREATE", "所有者未确认介质。")
+    staged_path = None
+    with contextlib.ExitStack() as stack:
+        if attachment:
+            staged_path, directory = stack.enter_context(attachment_stage(args.target))
+        else:
+            directory = stack.enter_context(recovery_media(args.target))
+        if operation == "create":
             public, ciphertext_sha = create(directory)
         else:
             encrypted = read_backup(directory)
             ciphertext_sha = sha(encrypted)
             require(ciphertext_sha == args.expected_ciphertext_sha256, "已保存密文的 SHA-256 不符合独立记录。")
             raw, public = recover(encrypted, args.expected_public_sha256)
-            if args.operation == "emit-for-sealed-transfer":
+            if operation == "emit-for-sealed-transfer":
                 # Only payload on stdout; no newline or log metadata.
                 sys.stdout.buffer.write(base64.b64encode(raw))
                 sys.stdout.buffer.flush()
@@ -272,6 +325,8 @@ def main():
     print("public_key_base64=" + base64.b64encode(public).decode("ascii"))
     print("public_sha256=" + sha(public))
     print("ciphertext_sha256=" + ciphertext_sha)
+    if staged_path is not None:
+        print("ciphertext_attachment=" + str(staged_path / FILENAME))
 
 
 if __name__ == "__main__":
