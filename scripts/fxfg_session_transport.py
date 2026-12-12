@@ -258,6 +258,9 @@ class SessionTransport:
         No arbitrary frame-rate estimates or caller-defined bin boundaries.
         """
         def refuse():
+            # The rejected batch breaks the continuous OFF span immediately.
+            # The next independently proven window may start a new span.
+            self._last_batch = None
             self.bind(None, None, ())
             return self._session.ingest(None, ())
 
@@ -296,7 +299,7 @@ class SessionTransport:
             stream = self.bind_worker_snapshot(before, after, verified_worker_pid=verified_worker_pid,
                                                snapshot=batches[-1])
             if stream is None:
-                return self._session.ingest(None, ())
+                return refuse()
         self._off_proof_mode = mode
         start, stop = batches[0].get("opened_at"), batches[-1].get("closed_at")
         window = EvidenceWindow(stream, start, stop, True, True, True, False, True, True)

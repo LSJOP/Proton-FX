@@ -198,8 +198,8 @@ class TransportTests(unittest.TestCase):
                 values = {"now": 22.1, "current_stream": current, "requested": False} | correction
                 self.assertFalse(pipe.consume_enable_admission(pipe.current_enable_admission(), **values))
 
-    def _consecutive_off_receipts(self, nonce, kinds):
-        for i in range(7):
+    def _consecutive_off_receipts(self, nonce, kinds, count=7):
+        for i in range(count):
             start = 16 + i * 1.75
             guest = GuestWitness(start - .05, "boot", "wine", 553850, 553850,
                                  33, 33, 100, 200, 123, 345, True, True)
@@ -220,6 +220,22 @@ class TransportTests(unittest.TestCase):
                                   "visible": True, "foreground": True}],
                       "frames": rows}})
             yield i, guest, after, statuses
+
+    def test_late_screen_receipt_restarts_off_continuity_at_next_clean_window(self):
+        with TemporaryDirectory() as p:
+            pipe = SessionTransport(Path(p).resolve(), worker_pid=17)
+            nonce = "12345678-1234-1234-1234-123456789abc"
+            for i, guest, after, statuses in self._consecutive_off_receipts(nonce, ("render", "real"), count=10):
+                if i == 2:
+                    batch = statuses[0]["wmtr_session_receipts"]
+                    batch["frames"][1]["time"] = batch["opened_at"] - .01
+                rates, approved = pipe.submit_owned_off_window(guest, after, off_held=True,
+                    verified_worker_pid=17, statuses=statuses)
+                if i == 2:
+                    self.assertIsNone(rates["original_presented_fps"])
+                if i == 3:
+                    self.assertIsNotNone(rates["original_presented_fps"])
+                self.assertEqual(approved, i == 9)
 
     def test_render_completion_without_screen_presentation_never_admits(self):
         with TemporaryDirectory() as p:
