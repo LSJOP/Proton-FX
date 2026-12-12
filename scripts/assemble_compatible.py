@@ -17,6 +17,10 @@ DXVK = WINE / "dxvk/x86_64-windows"
 STANDALONE_SCHEMA = 2
 
 
+FXFG_MODULES = ("fxfg_steam_session", "fxfg_guest_deploy", "fxfg_guest_runtime_pair",
+                "fxfg_guest_launch", "fxfg_guest_seqpacket", "fxfg_guest_endpoint", "fxfg_guest_focus")
+
+
 def manifest():
     lock_path = TOOLS / "compatible.json"
     if not lock_path.is_file():
@@ -97,7 +101,8 @@ def assemble(stage, archive, rf, fx_payload, module):
     check_machine((stage / "rf-fex/usr/bin/FEX").read_bytes(), 183, "RF FEX")
     server = verified(tool / "files/bin/wineserver", w["wineserver_sha256"])
     check_machine(server.read_bytes(), 62, "wineserver")
-    for name in ("run-proton-fx", "compatible_profile.py"):
+    entry_files = ["run-proton-fx", "compatible_profile.py", *(name + ".py" for name in FXFG_MODULES)]
+    for name in entry_files:
         shutil.copy2(TOOLS / name, stage / name)
     # The Linux Runtime is invoked by our entry point so its emulator is selected
     # before pressure-vessel starts. Keep Steam's normal Proton verbs.
@@ -109,7 +114,7 @@ def assemble(stage, archive, rf, fx_payload, module):
         f'      "install_path" "."\n      "display_name" "{tool_label("compatible")}"\n'
         '      "from_oslist" "windows"\n      "to_oslist" "linux"\n    }\n  }\n}\n')
     critical = [
-        "run-proton-fx", "compatible_profile.py", "toolmanifest.vdf", "compatibilitytool.vdf",
+        *entry_files, "toolmanifest.vdf", "compatibilitytool.vdf",
         "tool/proton", "tool/version", "tool/files/bin/wine", "tool/files/bin/wineserver",
         f"tool/{MODULE}", *(f"tool/{DXVK}/{name}.dll" for name in ("d3d11", "dxgi", "d3d10core")),
         *(f"tool/{WINE}/{name}" for name in ("x86_64-unix/winemetal.so", "x86_64-windows/winemetal.dll")),

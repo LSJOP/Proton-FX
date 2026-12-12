@@ -7,6 +7,7 @@ import shutil
 import tarfile
 import tempfile
 
+from assemble_compatible import FXFG_MODULES
 from protonfx_version import ROOT, sha256, stamp, version
 
 
@@ -44,7 +45,7 @@ def package(artifact, license_file, output, expected_tag, repository):
             ROOT / "scripts/run-proton-fx",
             *patches,
             *(ROOT / f"scripts/{script}.py" for script in
-              ("assemble_compatible", "compatible_profile", "dev_steam", "manage_compatible",
+              (*FXFG_MODULES, "assemble_compatible", "compatible_profile", "dev_steam", "manage_compatible",
                "manage_native_overlay", "protonfx_version", "select_compatible", "fetch_stable")),
         ]
         for source in assets:

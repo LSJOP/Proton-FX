@@ -246,3 +246,44 @@ class GuestDeploy(unittest.TestCase):
             self.assertFalse(verify(rows + [rows[0] + " (deleted)"]))
             paths[-1].write_bytes(b"changed in place")
             self.assertFalse(verify(rows))
+
+    def test_legacy_install_prepares_before_one_exchange(self):
+        import build_fxfg_entry
+        import fxfg_entry as entry
+        import zipfile
+        archive = self.runtime / "dispatch.pyz"
+        build_fxfg_entry.build(archive)
+        with zipfile.ZipFile(archive) as z:
+            entries = {k: z.read(k) for k in z.namelist() if k != "__main__.py"}
+        receipt = self.root / entry.RECEIPT
+        info = json.loads(receipt.read_bytes())
+        info["version"] = "0.3.2"
+        for name in entries.keys() - {"run-proton-fx"}:
+            (self.root / name).unlink()
+            del info["sha256"][name]
+        receipt.write_text(json.dumps(info))
+        old = receipt.read_bytes()
+        pins = {name: info["sha256"][name] for name in entry.STOCK}
+
+        def invoke():
+            return entry.install(self.root, self.runtime, self.upload, BOOT, self.digest, entries)
+
+        with patch.object(entry, "idle") as idle, patch.object(entry, "exchange") as swap:
+            with self.assertRaises(Refused):
+                invoke()
+            with patch.object(entry, "STOCK", pins):
+                idle.side_effect = [None, Refused("became busy")]
+                with self.assertRaises(Refused):
+                    invoke()
+                swap.assert_not_called()
+                self.assertEqual(receipt.read_bytes(), old)
+                idle.side_effect = None
+                result = invoke()
+                swap.assert_called_once()
+                root, candidate = swap.call_args.args
+                self.assertEqual(result["sha256"], self.digest)
+                self.assertEqual(root, self.root)
+                self.assertEqual(receipt.read_bytes(), old)
+                self.assertEqual((root / "run-proton-fx").read_bytes(), b"run-proton-fx")
+                self.assertTrue(deploy.source_id(candidate))
+                self.assertEqual((candidate / "run-proton-fx").read_bytes(), entries["run-proton-fx"])
