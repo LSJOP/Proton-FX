@@ -98,3 +98,39 @@ one-to-one native layer join for the signed App path. Do not add a
 user-required terminal procedure or change the game, EAC, FX vendor
 module, prefix or saved settings. No production transport, Guest overlay
 deployment, or Beta acceptance is established by this change.
+
+### Rebuilt scoped DXMT candidate (static qualification)
+
+`scripts/build_fxfg_dev_dxmt.sh` now runs the bounded fresh staging
+recipe for review. It pins FX 1.10.1 commit
+`62e3371f3ae2aaa0af12dec304e5cc14e105c345`, verifies the original
+DXMT/directx/Wine/LLVM MinGW cache archives against the exact upstream
+hashes, reconstructs the official patches on DXMT
+`e94c312f5c054263acf261cfa109edf13e757587`, applies the single tracked
+DXMT window observer, and adds only target-scoped build flags. It builds
+just D3D11 plus its prerequisites, disables the PE timestamp and checks
+the expected DEV companion literal. It never edits the cached inputs or
+runs a Guest. No input objects from a different source tree are reused.
+
+Compare the complete public export/ordinal surface against official D3D11
+and all named WineMetal imports against the version-matched provider.
+The reference is taken read-only from the signed FX 1.10.1 EROFS layer
+sealed by `CodeResources`, not inferred from the running host version:
+layer SHA-256 `9dfacb62667bbd10f357b76a5f56fcd083f40e4bdd85e209b9238df823a6de77`;
+x86-64 WineMetal PE `8ee1d518f69cc7430e23d3ff231b43914a50fbc45d1def8eee84b1fea17dad22`;
+x86-64 WineMetal ELF `4e89e2573e4dcdf2670019073bd2ada0866dc79e62a70a4383187f0b090f275e`.
+The ELF's Unix-call symbol occupies 1,176 bytes (147 x86-64 slots).
+ABI compatibility is a static check only. The reference bytes are never
+placed in `local-candidate` and should not be redistributed from here.
+
+**Important scope mismatch:** this official reference's D3D11 hash
+`a1687994…` is not the Compatible-stock backup `e586f785…` used in the
+historic endurance run. No evidence obtained its actual installed WineMetal
+pair hashes. Require a new boot-bound check of that active pair and the
+expected source/payload identity; do not treat the sealed FX layer as
+proof that Compatible installed the same pair. Preserve the historic
+`86bf048…` output and raw samples separately. The new candidate must
+pass a standalone owned-window fixture and bundled 1080p acceptance, with
+a non-DEV lifetime/ownership bridge, before any promotion.
+
+Local build result: `fb0dd5dadb4f061d3a6e39ec703668d2d51d5bfa7d24e4f28d7981e88cc83c6f`; 4 public exports/ordinals exactly match; all 116 named WineMetal imports resolved in the static check. The PE timestamp is zero. No load/run or distributable package was produced.
