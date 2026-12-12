@@ -7,6 +7,7 @@ import errno
 import fcntl
 import getpass
 import hashlib
+import json
 import os
 import plistlib
 import re
@@ -215,6 +216,27 @@ def persist_backup(directory, encrypted):
     os.fsync(directory)
 
 
+def persist_public_receipt(directory, public, ciphertext_sha):
+    """Attachment relay reads this metadata, never the password or private key."""
+    require(len(public) == 32 and re.fullmatch(r"[a-f0-9]{64}", ciphertext_sha),
+            "公开恢复记录的格式无效。")
+    receipt = {
+        "schema": 1,
+        "algorithm": "Ed25519",
+        "public_key_base64": base64.b64encode(public).decode("ascii"),
+        "public_sha256": sha(public),
+        "ciphertext_sha256": ciphertext_sha,
+    }
+    fd = os.open("public-recovery-receipt.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                 0o600, dir_fd=directory)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        json.dump(receipt, handle, sort_keys=True)
+        handle.write("\n")
+        handle.flush()
+        os.fsync(handle.fileno())
+    os.fsync(directory)
+
+
 def recover(encrypted, expected_public_sha):
     private_der = password_tool("pkcs8", "-inform", "PEM", "-outform", "DER",
                                 data=pem_envelope(encrypted), password=read_passphrase("再次输入恢复口令"),
@@ -311,6 +333,8 @@ def main():
             directory = stack.enter_context(recovery_media(args.target))
         if operation == "create":
             public, ciphertext_sha = create(directory)
+            if attachment:
+                persist_public_receipt(directory, public, ciphertext_sha)
         else:
             encrypted = read_backup(directory)
             ciphertext_sha = sha(encrypted)
