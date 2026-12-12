@@ -153,9 +153,15 @@ def stage_pair(scope: Path, pair: VerifiedPairInput) -> PairLease:
             written[name] = _write(staging, name, data)
         os.fsync(staging)
         tree = os.fstat(staging)
+        lease = PairLease(scope, (info.st_dev, info.st_ino), (tree.st_dev, tree.st_ino), tuple(written.items()))
         _publish(root, pending, final)
-        os.fsync(root)
-        return PairLease(scope, (info.st_dev, info.st_ino), (tree.st_dev, tree.st_ino), tuple(written.items()))
+        try:
+            os.fsync(root)
+        except OSError:
+            # Dispatch has not received the lease. Retire only this exact pair.
+            lease.retire()
+            raise
+        return lease
     except BaseException:
         if staging is not None:
             # Never remove from a potentially newly published directory.
