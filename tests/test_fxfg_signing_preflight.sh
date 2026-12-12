@@ -10,14 +10,14 @@ for name in libwmtr_host.dylib FXFGInputs.metallib FG-Metal-LICENSE.txt FG-Metal
     printf 'synthetic bytes only: %s\n' "$name" > "payload/$name"
 done
 mkdir -p payload/Guest/{x86_64-windows,x86_64-unix}
-for name in compatibility.json x86_64-windows/{d3d11,fxfg_window_v1}.dll x86_64-unix/{winepulse,fxfg_window_v1}.so; do
+for name in x86_64-windows/{d3d11,fxfg_window_v1}.dll x86_64-unix/{winepulse,fxfg_window_v1}.so; do
     printf 'synthetic Guest bytes only: %s\n' "$name" > "payload/Guest/$name"
 done
-./delivery inventory payload > inventory.json
 python3 - <<'PY'
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
 import json
+import subprocess
 from pathlib import Path
 
 def write(path, data):
@@ -36,12 +36,15 @@ manifest = dict(schema=1, version="0.1.0-preflight.fixture", channel="beta", sou
                 fxVersion="1.10.1", fxBuild="1.10.1", fxGitCommit="62e3371f3a", officialWMTRSHA256="b"*64,
                 wmtrABI=1, controlSchema=1, minimumMacOS="26.0", architecture="arm64",
                 protonMode="fixture", graphicsMode="dx11-dxmt", renderExtent=dict(width=1920,height=1080),
-                acceptance=dict.fromkeys(flags, True),
-                files=json.loads(Path("inventory.json").read_bytes()))
+                acceptance=dict.fromkeys(flags, True))
 guest_pair = dict(schema=1, windowProtocol=1, wineMetalSlots=147, componentVersion=manifest["version"],
-                  baseTool=manifest["protonMode"], wineMetalPESHA256="c"*64, wineMetalELFSHA256="d"*64,
-                  deploymentManifestSHA256=digest("payload/Guest/compatibility.json"),
+                  baseTool=manifest["protonMode"], wineMetalPESHA256="c"*64, wineMetalELFSHA256="d"*64)
+guest = Path("payload/Guest")
+roles = {path.relative_to(guest).as_posix(): digest(path) for path in guest.glob("*/*")}
+write(guest / "compatibility.json", dict(guest_pair, files=roles))
+guest_pair.update(deploymentManifestSHA256=digest(guest / "compatibility.json"),
                   productionWindowEvidenceSHA256=digest("evidence"))
+manifest["files"] = json.loads(subprocess.check_output(["./delivery", "inventory", "payload"]))
 manifest["guestRuntime"] = guest_pair
 expires = datetime.now(timezone.utc) + timedelta(hours=1)
 feed = dict(schema=1, channel="beta", revision=2, revoked=[],
