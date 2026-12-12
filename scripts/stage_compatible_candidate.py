@@ -17,6 +17,13 @@ from protonfx_version import ROOT, sha256
 NATIVE_DLLS = ("d3d11.dll", "d3d10core.dll", "dxgi.dll")
 UNIX_METAL = "x86_64-unix/winemetal.so"
 PE_METAL = "x86_64-windows/winemetal.dll"
+WINEPULSE = "tool/files/lib/wine/x86_64-unix/winepulse.so"
+FXFG_PULSE = {
+    "wine_commit": "d360cd46d58bf6d2601dba414e0f84ad3ec0bd98",
+    "source_commit": "b9fe6e805a18b331ba0c05e555aa2d9ff58c531a",
+    "original_sha256": "01029934d6f53641e9a07cbe8fbff59326651e33e574c8f1752134a16ebb26b4",
+    "candidate_sha256": "8b3e5335f6d62692ce8e10c6856f475b0aa94cebf2a622fb4076e9287af30bb3",
+}
 RF_REBUILT = (
     "FEXCompatTool", "VERSIONS.txt", "usr/bin/FEX", "usr/bin/FEXGetConfig",
     "usr/bin/FEXServer", "usr/bin/FEXServerManager",
@@ -54,7 +61,18 @@ def stage_rf(work, artifact, checksum_sha, lock):
     return updated
 
 
-def stage(base, destination, dxmt, dxmt_receipt_sha, wmtr=None, rf=None):
+def verify_winepulse(base, library, wine_commit):
+    """Accept exactly the input pair used by the 1080p endurance run."""
+    if wine_commit != FXFG_PULSE["wine_commit"]:
+        raise ValueError("WinePulse candidate uses a different Wine source")
+    original = verified(base / WINEPULSE, FXFG_PULSE["original_sha256"])
+    candidate = verified(library, FXFG_PULSE["candidate_sha256"])
+    check_machine(original.read_bytes(), 62, "stock WinePulse")
+    check_machine(candidate.read_bytes(), 62, "FXFG WinePulse")
+    return candidate
+
+
+def stage(base, destination, dxmt, dxmt_receipt_sha, wmtr=None, rf=None, fxfg_pulse=None):
     lock = manifest()
     receipt = check(base)
     module = f"tool/{MODULE}"
@@ -70,6 +88,9 @@ def stage(base, destination, dxmt, dxmt_receipt_sha, wmtr=None, rf=None):
         raise ValueError("Candidate requires a new path in an existing directory")
     if destination.is_relative_to(base):
         raise ValueError("Candidate path must be outside the base tool")
+    # Verify before copying the large tool tree. This stages immutable build
+    # inputs only; it is not an installer and never modifies the selected tool.
+    pulse = verify_winepulse(base, fxfg_pulse, lock["wine"]["commit"]) if fxfg_pulse else None
 
     with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".candidate-") as directory:
         work = Path(directory) / "tool"
@@ -101,6 +122,13 @@ def stage(base, destination, dxmt, dxmt_receipt_sha, wmtr=None, rf=None):
             updated.update(stage_rf(work, *rf, lock["fex"]))
             receipt["rf_candidate_checksums_sha256"] = rf[1]
 
+        if pulse:
+            copy_component(pulse, work / WINEPULSE, 0o755)
+            # Reverify the bytes in the staging tree before the atomic rename.
+            verified(work / WINEPULSE, FXFG_PULSE["candidate_sha256"])
+            updated[WINEPULSE] = FXFG_PULSE["candidate_sha256"]
+            receipt["fxfg_winepulse_candidate"] = dict(FXFG_PULSE)
+
         receipt["sha256"].update(updated)
         receipt["renderer_candidate"] = {"dxmt_receipt_sha256": dxmt_receipt_sha, "wmtr_sha256": wmtr[1] if wmtr else stock}
         (work / RECEIPT).write_text(json.dumps(receipt, indent=2) + "\n")
@@ -117,12 +145,15 @@ def main():
     parser.add_argument("--dxmt-receipt-sha256", required=True)
     parser.add_argument("--wmtr", nargs=2, metavar=("LIBRARY", "SHA256"))
     parser.add_argument("--rf", nargs=2, metavar=("ARTIFACT", "SHA256SUMS_SHA256"))
+    parser.add_argument("--fxfg-winepulse", type=Path, metavar="WINEPULSE_SO",
+                        help="Stage the exact pinned 1080p WinePulse candidate in the new tool only")
     args = parser.parse_args()
     try:
         wmtr = (Path(args.wmtr[0]).absolute(), args.wmtr[1]) if args.wmtr else None
         rf = (Path(args.rf[0]).absolute(), args.rf[1]) if args.rf else None
+        pulse = args.fxfg_winepulse.absolute() if args.fxfg_winepulse else None
         receipt = stage(args.base.absolute(), args.destination.absolute(), args.dxmt.absolute(),
-                        args.dxmt_receipt_sha256, wmtr, rf)
+                        args.dxmt_receipt_sha256, wmtr, rf, pulse)
         print(json.dumps(receipt, indent=2))
     except (OSError, ValueError, KeyError) as error:
         parser.exit(1, f"Compatible candidate: {error}\n")
