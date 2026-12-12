@@ -24,7 +24,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
 }
 
 @implementation FXFGImageInput {
-    id<MTLCommandQueue> _queue;
+    id<MTLCommandQueue> _generationQueue;
     FXFGVTBridge *_bridge;
     FXFGInterpolator *_interpolator;
     id<MTLComputePipelineState> _register, _compare;
@@ -45,7 +45,10 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     if (!path) return nil;
     id<MTLLibrary> lib=[queue.device newLibraryWithURL:[NSURL fileURLWithPath:@(path)] error:NULL];
     if (!lib) return nil;
-    _queue=queue;
+    // Source completion orders the texture reads across queues. The caller
+    // retains both source textures until the presenter finishes its GPU copy.
+    _generationQueue = native1440 ? queue : [queue.device newCommandQueue];
+    if (!_generationQueue) return nil;
     atomic_init(&_busy,false);
     _encoding=dispatch_queue_create("Proton-FX.FXFG.ImageEncode",DISPATCH_QUEUE_SERIAL);
     id<MTLComputePipelineState> luma=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_color_luma"] error:NULL];
@@ -98,7 +101,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     __block double motionDeadline=deadline;
     void (^deliverOriginal)(void) = ^{
         [self->_interpolator invalidateBoundHistory];
-        id<MTLCommandBuffer> fallback = [self->_queue commandBuffer];
+        id<MTLCommandBuffer> fallback = [self->_generationQueue commandBuffer];
         fxfg_trace_inherit(producer,fallback);
         fxfg_trace_event(producer,"motion_fallback",0,0);
         completion(fallback,nil);
@@ -140,7 +143,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
             fxfg_image_record_fallback(FXFGImageDeadlineMissed);
             deliverOriginal(); return;
         }
-        id<MTLCommandBuffer> cb=[self->_queue commandBuffer];
+        id<MTLCommandBuffer> cb=[self->_generationQueue commandBuffer];
         fxfg_trace_inherit(producer,cb);
         fxfg_trace_event(cb,"metalfx_begin",0,0);
         id<MTLTexture> generated=nil;
@@ -176,6 +179,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
             fxfg_trace_event(done,"metalfx_gpu_done",done.GPUStartTime,done.GPUEndTime);
         }];
         completion(cb,generated);
+        fxfg_trace_event(cb,"metalfx_commit",0,0);
         [cb commit];
       });
     }];
