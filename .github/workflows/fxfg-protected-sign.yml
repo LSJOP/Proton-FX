@@ -67,6 +67,7 @@ jobs:
         env:
           EVENT_SHA: ${{ github.sha }}
           FXFG_REVIEW_SHA256: ${{ vars.FXFG_OWNER_INTAKE_SHA256 }}
+          FXFG_CUSTODY_PUBLIC_SHA256: ${{ vars.FXFG_SIGNING_PUBLIC_SHA256 }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -77,6 +78,9 @@ jobs:
           python3 -B scripts/fxfg_signing_intake.py .github/fxfg-signing/approved.json "$work"
           xcrun swiftc -warnings-as-errors scripts/fxfg_delivery.swift -o "$work/fxfg_delivery"
           input="$work/input"
+          [[ "$FXFG_CUSTODY_PUBLIC_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          public_sha="$(/usr/bin/shasum -a 256 "$input/fxfg-public.raw" | /usr/bin/cut -d' ' -f1)"
+          test "$public_sha" = "$FXFG_CUSTODY_PUBLIC_SHA256"
           approval_sha="$(cat "$work/approved-approval-sha256")"
           "$work/fxfg_delivery" preflight "$input/feed.json" "$input/payload" "$input/approval.json" \
             "$input/evidence.json" "$input/fxfg-public.raw" "$approval_sha"
