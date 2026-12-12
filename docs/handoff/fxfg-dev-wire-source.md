@@ -170,3 +170,32 @@ Four actual candidate files passed the offline verifier with the exact
 reference pair; the result still reports `mayInstallOrActivate: false`.
 Five focused tests cover the held gate, pair-vs-payload separation,
 same-size tamper, PE type, symlink/hardlink and manifest tamper.
+
+### Component-owned atomic offline staging
+
+`scripts/stage_fxfg_guest_variant.py` exercises the external payload
+validation + copy + commit/restore boundary without ever writing a
+Steam tool, prefix, FX app, VM or Guest. It initializes only a new
+canonical `fxfg-guest-stage.*` directory, with an owner marker, a
+nonblocking lock and state. Stage requires independent exact
+four-file input and a separate two-file WineMetal snapshot matching
+the pinned static reference. Matching these files verifies only the
+on-disk snapshot bytes, not the active Guest tool or process.
+
+The copy uses exclusive no-follow files into a private pending
+directory, reverifies the exact staged bytes, then atomically
+renames and syncs the tree. One atomic, synced state replacement is
+the commit point. Identical input reuses the same tree without
+replacing it; rollback selects nothing and retains the verified
+tree. Explicit recovery preserves the last valid state and removes
+only recognized pending files; tampering, foreign paths/markers,
+active lock, mismatched input and unexpected interrupted metadata
+are refused. It cannot install, activate or grant production trust.
+
+Six offline transaction tests passed, including interrupted selection
+and recovery, active lock, symlink and failed pair. An additional
+check used the four exact candidate files and two sealed FX reference
+files only as test snapshot; stage, reuse, rollback and recovery all
+worked, returning deployment/production attestation false throughout.
+The boot-bound live pair, real target binding and App-managed
+transaction still require separate verification.
