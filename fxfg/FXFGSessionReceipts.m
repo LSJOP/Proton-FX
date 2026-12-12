@@ -11,7 +11,7 @@
 enum { maxReceipts = 2048, maxLayers = 32 };
 typedef struct {
     uint64_t view, hwnd, layer;
-    double observedAt;
+    double observedAt, drawableWidth, drawableHeight;
     BOOL visible, foreground, tagged;
     uint8_t devTag[FXFG_DEV_TAG_BYTES];
 } Attachment;
@@ -183,11 +183,14 @@ static void requestVisibility(void) {
                 && !view.isHiddenOrHasHiddenAncestor && !layer.isHidden && !CGRectIsEmpty(layer.bounds);
             const BOOL foreground = visible && NSApp.isActive && window.isKeyWindow;
             const double at = CACurrentMediaTime();
+            const CGSize drawable = layer.drawableSize;
             os_unfair_lock_lock(&lock);
             if (attachments[i].layer == id) {
                 attachments[i].observedAt = at;
                 attachments[i].visible = visible;
                 attachments[i].foreground = foreground;
+                attachments[i].drawableWidth = isfinite(drawable.width) ? drawable.width : 0;
+                attachments[i].drawableHeight = isfinite(drawable.height) ? drawable.height : 0;
                 if (!visible || !foreground) fxfg_layer_gate_revoke(&gate, sequence);
             }
             os_unfair_lock_unlock(&lock);
@@ -232,6 +235,8 @@ NSDictionary *fxfg_session_drain(void) {
             hex[FXFG_DEV_TAG_HEX] = '\0';
             NSMutableDictionary *tagged = [row mutableCopy];
             tagged[@"dev_attach_tag"] = @(hex);
+            tagged[@"dev_drawable_width"] = @(layerCopy[i].drawableWidth);
+            tagged[@"dev_drawable_height"] = @(layerCopy[i].drawableHeight);
             row = tagged;
         }
         [layers addObject:row];

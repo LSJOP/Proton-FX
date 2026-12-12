@@ -166,7 +166,11 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
         CGSize size = layer.drawableSize;
         uint64_t epoch = fxfg_offscreen_layer_epoch(layer);
         uint64_t admission = epoch ? fxfg_session_admission_sequence(layer) : 0;
-        BOOL eligible = admission && !layer.hidden && layer.superlayer &&
+        const char *imageMode = getenv("PROTON_FX_FXFG_IMAGE");
+        const BOOL imageExtentUnsupported = admission && imageMode && !strcmp(imageMode,"1") &&
+            (size.width != 1920 || size.height != 1080);
+        if (imageExtentUnsupported) fxfg_image_record_fallback(FXFGImageUnsupported);
+        BOOL eligible = admission && !imageExtentUnsupported && !layer.hidden && layer.superlayer &&
             !layer.framebufferOnly && !layer.presentsWithTransaction &&
             isfinite(size.width) && isfinite(size.height) && size.width >= 1 && size.height >= 1 &&
             size.width <= 8192 && size.height <= 8192;
@@ -403,6 +407,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
     BOOL accepted = [state.presenter offerReal:real generated:generated after:buffer
         frameInterval:interval latestGeneratedAt:deadline generatedTargetAt:generatedAt realTargetAt:realAt
         authorizeGenerated:^BOOL{ return hasAdmission(state); } feedback:^(BOOL midpoint, CFTimeInterval time) {
+            fxfg_session_receipt(streamFrame, midpoint ? "generated" : "real", time);
             fxfg_offscreen_record_feedback(epoch, midpoint, fixture, time);
             if (fixture) {
                 if (!midpoint && epoch == fxfg_offscreen_epoch())
