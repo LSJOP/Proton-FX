@@ -1,8 +1,10 @@
 # Project status
 
-## FXFG 1080p takeover — Beta remains held · 2026-12-12
+## FXFG 1080p DEV endurance passed — Beta held · 2026-12-12
 
-[Candidate d9306b0](docs/handoff/fxfg.md#1080p-midpoint-submission-and-source-stop) keeps the dedicated queue and the original display targets. On the authenticated 1080p DEV layer the first 99.98 s yielded 59.82 original + 59.01 generated FPS. The five-minute attempt failed. The first menu transition had a 1.50 s display gap, and source submissions stopped at 208.7 s with the window still foreground. Including the stalled tail, 254.50 s yielded 96.84 unique positive displays/s. The same waiting pattern occurred with generation disabled. Identify the Guest wait dependency before another acceptance attempt. Component signing and Beta.8 remain held.
+[Five-minute bridge run](docs/handoff/fxfg.md#five-minute-dev-result) on d9306b0 with the separate [b9fe6e8 WinePulse candidate](docs/handoff/fxfg.md#dev-winepulse-candidate) sustained 315.232 s in foreground. The first 300.000 s had 17,969 original and 17,602 additional positive display timestamps (59.90 + 58.67 = 118.57 FPS). No missing receipts or empty render intervals. OFF settled at 59.98 original FPS. Keep the dedicated queue and 1080p scheduler unchanged.
+
+[Guest source interruption](docs/handoff/fxfg.md#guest-source-interruption) remains the only P0. OFF evidence points upstream of DXMT to an unsignaled next frame event and a Wwise critical section. The driver bounds a real WinePulse spin, but this successful run did not establish the exact fault in game. The original stop did not recur during play. Keep this evidence separate from the exit watchdog after window loss. The DEV tool, config and signed vendor state were restored. The unsigned host inventory passed launcher file checks. Production binding, tool delivery, normal exit on the final package, quality, launcher lifecycle and signed component transactions remain open. No Beta.8 release or Stable change.
 
 ### Previous queue baseline
 

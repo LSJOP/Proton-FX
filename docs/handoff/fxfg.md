@@ -1,5 +1,51 @@
 # FXFG · WMTR host MetalFX
 
+## Guest source interruption
+
+The 2026-12-12 investigation keeps d9306b0 and 09ef530 as the host and evidence baselines. All new game captures use the isolated 1080p DEV route. A stop also reproduced with generation disabled on this instrumented route. This rules out a requirement for active interpolation in those captures. The older ON capture has no ownership trace, and the OFF runs still include the DEV adapter. Neither a common cause for every stop nor a stock-renderer defect is proven.
+
+### Waits in the disabled runs
+
+Private evidence lives under `.local/evidence/fxfg-1080p-*`. Handles and thread IDs below are specific to each run.
+
+- `waits.LUlO8QxA` and `waitedge.4I6DsvLJ` show the renderer in NTSYNC_IOC_WAIT_ANY and DXMT in Wine per-thread futex alert waits. The latter addresses are alert slots. The progressing control links RtlWakeAddressAll, NtAlertThreadByThreadId and returning encode/finish workers. See JE Wine d360cd46 `dlls/ntdll/unix/sync.c` and DXMT `dxmt_command_queue.cpp`.
+- `waitsignal.BnoQ1kci/stall.txt` shows main 015c last setting event 0x274 at 176.530917. Renderer 02b8 reset it at 176.539342 and entered an infinite wait at 176.539345. No later set or wait return appears through 184.407580. Main waited on address 0x6ffff53cb528 at 176.544817, timed out after five seconds and retried. Encoder 0278 released a different semaphore (0x2f4) at 176.546972. Encode and finish reached their address waits at 176.547127 and 176.559059. No missing DXMT completion or lost kernel wake is established.
+- `waitowner.nvNrvTwP` orders the same main wait (.225095) just before the renderer wait on 0x28c (.225495), then encode (.232761) and finish (.247489). Wine identified 0328 as owner of critical section 0x6ffff53cb510. The event producer stopped setting the next event while downstream work drained. The relative order of the last two producer/renderer wait entries varies.
+- `lockmap.Cg5X6kd0/host-run.log` records PartyChatWorker waiting on PartyAudio at 381.801808, then 015c waiting on 0320 inside the Wwise module at 383.861623. These are timeout reports. In three snapshots, Linux TIDs 4597, 4672 (PartyAudio) and 4683 (FAudio) were in FUTEX_LOCK_PI at 0x7fffcb218420, matching the loaded winepulse.so pulse_mutex at +0x17420. The audio main loop stayed runnable as CPU ticks advanced 2541 → 2628 → 2715. Neither the exact PI owner nor the mapping of 0320 to 4597 was observed. High-volume trace `pulse.rtvz0t2J` ended with writable size 4294967295 and lost the title. It cannot prove a particular capture callback was executing at a stall.
+
+### DEV WinePulse candidate
+
+[b9fe6e8](https://github.com/LSJOP/Proton-FX/commit/b9fe6e8) changes only the opt-in driver build, patch and progress regression. In the pinned driver an unsuccessful or empty peek can spin indefinitely with pulse_mutex held. Reject [invalid size results](https://www.freedesktop.org/software/pulseaudio/doxygen/stream_8h.html), stop dereferencing capture attributes in trace, return on no progress and silence only the remaining bytes of an allocated packet with discontinuity marked. The original fails the bounded failure injection. The patched driver passed [component CI](https://github.com/LSJOP/Proton-FX/actions/runs/48963541762) and [source CI](https://github.com/LSJOP/Proton-FX/actions/runs/48963540937). No ntsync, futex, Metal or queue changes. No claim of audio recovery on server failure.
+
+The loaded DEV driver SHA-256 was `8b3e5335f6d62692ce8e10c6856f475b0aa94cebf2a622fb4076e9287af30bb3`, replacing `01029934d6f53641e9a07cbe8fbff59326651e33e574c8f1752134a16ebb26b4` temporarily. This is a separate compatibility-tool candidate outside the FXFG host payload. In `pulsefix.thbvZoq0`, the first 132.25 s had 7,827 original and 7,727 additional positive presentations (117.61 FPS, including a 1.441 s first-menu gap). Foreground loss at receipt 1033 revoked admission. Guest rendering continued with generation off. In-game quit, configuration and tool restoration and disk release succeeded. No five-minute credit.
+
+In `pulseverify.f2FrBZBI`, the 10.001 s OFF baseline gave 592 unique original presentations. The first ON interval (558–676) yielded 1,774 originals and 1,735 additional generated timestamps in 29.743 s (59.645 + 58.333 = 117.978 FPS). Receipt 677 lost host foreground with Guest focus intact. On fallback, receipts 678–1877 covered 300.001 s without a missing receipt or an empty render interval, with 10–18 render callbacks per receipt and a maximum render gap of 41.397 ms. No generated callbacks appeared after the first OFF second. All 1,200 fallback receipts were in the background. This tests source progress only. Never splice the two foreground intervals or convert the background series into displayed FPS.
+
+`report-source.py`, `postoff-summary.txt`, `live.jsonl` and the console record retain the worker, attachment, sequence and progress checks. Guest monitor attempts timed out. A separate output-only meter restricted to the FX process measured peak 0 in background, then 0.07989 over 299,520 float samples at menu return after the long OFF interval (`audio.swift`, `audio.log`). No microphone or raw audio was stored. This confirms signal at the latter check only. It does not show continuous audio or prove an error path executed.
+
+### Five-minute DEV result
+
+`fxfg-1080p-pulsecheck.yGNapz7f` reused the same host, inputs and loaded driver on signed FX 1.10.1 (62e3371f3a). Low-volume WinePulse warnings and thread observations replaced full tracing. The Steam AppID 553850 bridge used 1920×1080 and a 60 FPS source cap. The first menu was opened and closed during OFF. Walking, turning, reopening the menu and walking back worked during ON. A network interruption and recovery message appeared, without a sustained rendering stop. No multiplayer. Screenshots document the scene and controls. They cannot establish the quality of every generated occlusion or HUD transition.
+
+| Interval | Original | Additional generated | Unique displays/s |
+| --- | ---: | ---: | ---: |
+| OFF baseline, 10.001 s | 598 | 0 | 59.795 |
+| First 300.000 s ON | 17,969 | 17,602 | 118.570 |
+| Full 315.232 s ON | 18,879 | 18,512 | 118.614 |
+| Settled OFF, 8.003 s | 480 | 0 | 59.978 |
+
+`evaluate.py` checks the loaded driver, attachment, same worker and single live layer. All 1,261 ON receipts (533–1793) were visible and foreground with no loss, gaps or empty render/real intervals. Count positive display times once, prioritizing originals over three shared timestamps. The exact first five minutes filter by display time from the opening of receipt 533, excluding the end boundary. Minute rates were 118.95, 119.28, 115.55, 119.58 and 119.48. Maximum ON render/display gaps were 45.685/60.941 ms. The bounded tail has 1,545 bracketed generated samples with no ordering reversal. The first two OFF receipts still returned 15 and 1 generated callbacks. The settled sample uses 1798–1829. See `validated.txt`, `live.jsonl`, `bounded-fxfg-trace.jsonl` and `host-run.log`.
+
+After an initial zero, the 11 subsequent output-monitor probes all had positive peaks. No stream context or update-timing failure appeared in the bounded log. No prior lock-chain symptom recurred in play. This run demonstrates DEV endurance and sampled audio, without showing that the error branch executed in game. Keep the deterministic regression separate. Do not claim stock parity or a definitive root cause.
+
+After in-game quit confirmation, PartyAudio disappeared, Guest focus was lost and primary renderer 4528 left by Guest time 519.66. Idle secondary renderer entries and DXMT remained. The observer triggered `QA_NO_RENDER_PROGRESS` and `QA_END observer_end` before title exit was established. Steam shutdown completed restoration. This tail is outside the ON interval. The active-game watchdog counts residual thread names, so require a title lifecycle check for normal exit. The earlier `pulsefix.thbvZoq0` quit did finish before its deadline without this watchdog. All three candidate sessions restored the exact DEV settings and tool hashes and released the disk with original WMTR unchanged.
+
+### Release boundary
+
+The local `internal-0.1.0-beta.1` directory under the successful run contains an unsigned DEV inventory, evidence hashes, source correspondence and notices. The owner inventory and launcher 523c41b `FXFGComponent.verifyTree` agreed on all 14 files (inventory SHA-256 `6a83c199a769d60952602d3d03fdd689d863dbab15d52b834af30f6cb54460ef`). No signed receipt or installable feed was created. The host has only its build-time ad hoc code signature. The temporary driver and private DXMT witness are outside this package. Do not install this tree into production.
+
+Preserve the exact DEV evidence. Next resolve compatibility-tool delivery and qualify the production target independently of private DEV injection. Require quality, exit and control/lifecycle with the exact package, including reopening the launcher and stock recovery. On 2026-12-12 the protected signing environment reported zero secrets, the signing and feed refs were absent and the launcher production key and feed were nil. Follow the existing [custody procedure](#isolated-custody-and-canonical-feed-not-active). No trusted update, rollback or Beta.8 release is claimed.
+
 ## 1080p midpoint submission and source stop
 
 On 2026-12-12 [d9306b0](https://github.com/LSJOP/Proton-FX/commit/d9306b0) retained the dedicated generation queue from 0894cfc. Only the 1080p presenter may commit a completed midpoint up to 4.17 ms after its nominal target. Motion admission, original scheduling, both requested display times, foreground checks and texture ownership are unchanged. The cutoff leaves 4.17 ms before the requested original. Actual display latency still depends on the layer. [Source CI](https://github.com/LSJOP/Proton-FX/actions/runs/48957588419) is separate from game acceptance.
@@ -15,7 +61,7 @@ The previous trace showed median VT times of 1.803/1.810 ms and generation queue
 
 These overlapping windows start at receipt 583. Count each positive display time once on the single owned foreground layer, prioritizing originals. The full window excludes three duplicate timestamps. Walking and opening/closing menus worked. First menu opening coincided with a 1,499.82 ms display gap and a 1,365.10 ms render gap. Reopening did not reproduce it. Motion, occlusion and generated image quality remain unaccepted.
 
-The final trace ends with frame 18498. Both displays were positive and the loan returned successfully. Receipts 1418–1600 had no frames. The main renderer waited in ntsync and both DXMT workers in futex waits with unchanged CPU ticks across 23 samples over 44.29 s. A separate OFF-only run stopped after receipt 326 with the same wait sites and the host WMTR executor waiting. The ON stop occurred in foreground. A focus change is insufficient to explain both stops. Wait sites alone do not identify the owner. Next capture the Guest producer and synchronization dependency at the last progressing interval before changing Wine or DXMT. Avoid repeating the same configuration without new evidence. Steam shutdown restored the verified DEV files, settings and disk ownership in all three runs. Normal in-game exit, five-minute play, final signed component and nonresident launcher lifecycle remain open. Launcher c9baa54 and Stable are unchanged.
+The final trace ends with frame 18498. Both displays were positive and the loan returned successfully. Receipts 1418–1600 had no frames. The main renderer waited in ntsync and both DXMT workers in futex waits with unchanged CPU ticks across 23 samples over 44.29 s. A separate OFF-only run stopped after receipt 326 with the same wait sites and the host WMTR executor waiting. The ON stop occurred in foreground. A focus change is insufficient to explain both stops. Wait sites alone do not identify the owner. See the subsequent [Guest wait analysis](#guest-source-interruption) for the producer and object trace. Steam shutdown restored the verified DEV files, settings and disk ownership in all three runs. Normal in-game exit, five-minute play, final signed component and nonresident launcher lifecycle remain open. Launcher c9baa54 and Stable are unchanged.
 
 Private inputs and receipts under .local/evidence are in `fxfg-1080p-phase.6bxvedic`, `fxfg-1080p-sustain.MxUITkEm` (OFF) and `fxfg-1080p-foreground.c807Lca7`. Reuse the last directory's live.jsonl, display.py, bounded-fxfg-trace.jsonl, host-run.log and screenshots. All used the same private host SHA-256 `f3c4cffbb3d76d2b24fa0010b5d96cce64be606de964246754a185f209aa31d2`.
 
@@ -33,7 +79,7 @@ Counts use positive screen feedback on the authenticated layer. The third row is
 
 After the short ON window, receipt 585 showed the bound layer still visible and no longer foreground. The worker revoked admission without receipt loss, and the QA controller cleared the request. Original-only rendering resumed. A later screen showed another player had entered the ship. No multiplayer measurements were pursued. The owned Steam shutdown restored the exact game configuration and Guest compatibility files, released the disk and test port, and preserved the signed stock FX and WMTR. This teardown did not establish normal title exit.
 
-Five-minute playback, motion and menu quality with generation active, normal title exit with the final component, and continuity across launcher quit and relaunch remain pending. The private QA witness covers the DEV target. The App still needs a trusted production path to the same render scope and a formally signed package with its own update trust.
+This earlier capture predates the five-minute DEV result. Final-package quality, normal exit and continuity across launcher quit and relaunch remain pending. The private QA witness covers the DEV target. The App still needs a trusted production path to the same render scope and a formally signed package with its own update trust.
 
 Private evidence is under the existing `.local/evidence` directory in the `fxfg-1080p-restart.*` and `fxfg-1080p-generation-queue.*` runs. See [`e257ec8` CI](https://github.com/LSJOP/Proton-FX/actions/runs/48951829762) and [`0894cfc` CI](https://github.com/LSJOP/Proton-FX/actions/runs/48953294049) for the source checks. Neither run signs or publishes a component.
 
@@ -138,13 +184,7 @@ installed FX App.
 Use [launcher d734cf1](https://github.com/LSJOP/helldivers2-fx-launcher/blob/d734cf1/native-app/Core/FXFGComponent.swift)
 as the committed compatibility baseline. The launcher implements the Beta
 schema, exact signed inventory, transactions, and worker controls with its
-production trust settings still disabled. The counterpart does not yet check
-the proposed additive `fxGitCommit` or require complete target-layer evidence.
-The current downloader validates the requested host and signed bytes, but
-only checks HTTPS on the final URL after redirects. Before enabling network
-installation, apply the configured host/path policy at each redirect (or
-decline redirects for the canonical raw endpoint); retain the signed
-inventory checks independently.
+production trust settings still disabled. Launcher c9baa54 now validates `fxGitCommit`. Production target evidence remains open. Retain signed inventory and redirect restrictions on network installation.
 
 | Object | Wire contract |
 |---|---|
