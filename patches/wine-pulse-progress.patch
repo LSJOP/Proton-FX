@@ -1,0 +1,64 @@
+--- a/dlls/winepulse.drv/pulse.c
++++ b/dlls/winepulse.drv/pulse.c
+@@ -1541,7 +1541,9 @@
+     /* write as much data to PA as we can */
+     UINT32 to_write;
+     BYTE *buf = stream->local_buffer + stream->pa_offs_bytes;
+-    UINT32 bytes = pa_stream_writable_size(stream->stream);
++    size_t bytes = pa_stream_writable_size(stream->stream);
++
++    if (bytes == (size_t)-1) return;
+
+     if (stream->just_underran)
+     {
+@@ -1567,7 +1569,7 @@
+     }
+
+     buf = stream->local_buffer + stream->pa_offs_bytes;
+-    TRACE("held: %lu, avail: %u\n", stream->pa_held_bytes, bytes);
++    TRACE("held: %lu, avail: %zu\n", stream->pa_held_bytes, bytes);
+     bytes = min(stream->pa_held_bytes, bytes);
+
+     if (stream->pa_offs_bytes + bytes > stream->real_bufsize_bytes)
+@@ -1594,7 +1596,8 @@
+ {
+     size_t bytes = pa_stream_readable_size(stream->stream);
+
+-    TRACE("Readable total: %zu, fragsize: %u\n", bytes, pa_stream_get_buffer_attr(stream->stream)->fragsize);
++    if (bytes == (size_t)-1) return;
++    TRACE("Readable total: %zu\n", bytes);
+
+     bytes += stream->peek_len - stream->peek_ofs;
+
+@@ -1602,11 +1605,12 @@
+     {
+         BYTE *dst = NULL, *src;
+         size_t src_len, copy, rem = stream->period_bytes;
++        ACPacket *p = NULL;
+
+         if (stream->started)
+         {
+             LARGE_INTEGER stamp, freq;
+-            ACPacket *p, *next;
++            ACPacket *next;
+
+             if (!(p = (ACPacket*)list_head(&stream->packet_free_head)))
+             {
+@@ -1684,6 +1688,17 @@
+
+                 pa_stream_drop(stream->stream);
+             }
++            else
++            {
++                /* The main loop holds pulse_mutex. An empty or failed peek
++                 * cannot make progress until we return to the loop. */
++                if (p)
++                {
++                    silence_buffer(stream->ss.format, dst, rem);
++                    p->discont = 1;
++                }
++                return;
++            }
+         }
+
+         bytes -= stream->period_bytes;
