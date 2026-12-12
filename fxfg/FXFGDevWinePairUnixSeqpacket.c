@@ -13,6 +13,10 @@
 #include <sys/stat.h>
 #include <sys/un.h>
 
+#if defined(FXFG_GUEST_WINDOW_SESSION)
+#include "FXFGGuestWindowEndpointLinux.h"
+#endif
+
 _Static_assert(sizeof(struct fxfg_wine_pair_request) == 56, "DEV paired record ABI");
 enum { FXFG_PAIR_REFUSED = 0xc0000001u };
 
@@ -21,11 +25,14 @@ static atomic_bool failed;
 static int owned_fd = -1;
 static unsigned sequence;
 
-/* DEV only: exact broker path lives inside the authenticated offline mount.
- * The real title and vendor module are unaffected. No inherited FD or Proton
- * hook; HELLO remains fail-closed, with no blocking connect or retries. */
+/* The archived DEV endpoint is unchanged. The candidate endpoint uses a
+ * per-session scope and requires a live, kernel-identified peer instead.
+ * Both fail closed on connect; neither blocks or retries on the renderer. */
 static int duplicate_owned_endpoint(void)
 {
+#if defined(FXFG_GUEST_WINDOW_SESSION)
+    return fxfg_guest_window_endpoint();
+#else
     const uid_t uid = geteuid();
     static const char root[] = "/run/user/1000/fxfg-dev-pair-fixture";
     static const char path[] = "/run/user/1000/fxfg-dev-pair-fixture/wire.sock";
@@ -48,6 +55,7 @@ static int duplicate_owned_endpoint(void)
         return -1;
     }
     return fd;
+#endif
 }
 
 static uint32_t pair_entry(void *args)
