@@ -196,6 +196,8 @@ void fxfg_control_start(void) {
         const char *trace = getenv("PROTON_FX_FXFG_FIXTURE_TRACE");
         const BOOL traceEnabled = trace && strcmp(trace, "1") == 0;
         atomic_store_explicit(&fixtureTrace, traceEnabled, memory_order_relaxed);
+        const char *traceScope = getenv("PROTON_FX_FXFG_TRACE_ON_ONLY");
+        const BOOL traceOnlyWhileEnabled = traceScope && strcmp(traceScope, "1") == 0;
         static dispatch_source_t timer;
         timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0,
                                        dispatch_queue_create("Proton-FX.FXFG.control", DISPATCH_QUEUE_SERIAL));
@@ -239,8 +241,11 @@ void fxfg_control_start(void) {
                     elapsed = now - start;
                     recentSource = source - lastSource;
                     recentReal = real - lastReal;
-                    const char *stall = fxfg_trace_stall_step(&traceStall, elapsed, recentSource, recentReal);
-                    if (stall) fxfg_trace_dump(stall);
+                    // Leave the single export available for the admitted ON interval.
+                    if (shouldEnable || !traceOnlyWhileEnabled) {
+                        const char *stall = fxfg_trace_stall_step(&traceStall, elapsed, recentSource, recentReal);
+                        if (stall) fxfg_trace_dump(stall);
+                    }
                     recentTemporal = temporal - lastTemporal;
                     recentImage = image - lastImage;
                     recentGame = generated - lastGame; recentFixture = fixture - lastFixture;
