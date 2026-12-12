@@ -110,7 +110,14 @@
         atomic_store_explicit(&self->_busy,false,memory_order_release);
         if (action==FXFGImageDiscard) return;
         if (action==FXFGImageOriginal) {
-            fxfg_image_record_fallback(cut ? FXFGImageSceneCut : FXFGImageMotionTimeout);
+            fxfg_image_record_fallback(producer.status!=MTLCommandBufferStatusCompleted ? FXFGImageSourceFailed
+                : cut ? FXFGImageSceneCut : FXFGImageMotionTimeout);
+            deliverOriginal(); return;
+        }
+        // A timely motion callback can still lose its slot before Metal encoding.
+        // Return the original through the same bounded path without writing stderr.
+        if (CACurrentMediaTime()>=deadline) {
+            fxfg_image_record_fallback(FXFGImageDeadlineMissed);
             deliverOriginal(); return;
         }
         id<MTLCommandBuffer> cb=[self->_queue commandBuffer];
@@ -129,7 +136,7 @@
             }
         } else {
             [self->_interpolator invalidateBoundHistory];
-            fprintf(stderr,"FXFG_IMAGE_FALLBACK %s\n",cut ? "scene_cut" : "motion_late_or_missing");
+            fxfg_image_record_fallback(FXFGImageDeadlineMissed);
         }
         if (generated) {
             MTLRenderPassDescriptor *p=[MTLRenderPassDescriptor renderPassDescriptor];
