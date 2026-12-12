@@ -240,6 +240,42 @@ class TransportTests(unittest.TestCase):
                 current_stream=pipe.stream_for_claim(), verified_worker_pid=17, status=statuses[-1]))
             self.assertFalse((root / "target.json").exists())
 
+    def test_dev_attach_tag_required_across_batches_and_at_claim(self):
+        from fxfg_guest_focus import FocusedGame
+        from fxfg_wmtr_binding import (
+            GuestBindingSample, GuestLayerEvent, GuestProcess, OwnedAttachmentJournal, WorkerIncarnation,
+        )
+
+        nonce = "12345678-1234-1234-1234-123456789abc"
+        worker = WorkerIncarnation(17, nonce)
+        process = GuestProcess("0a737198-0337-4a36-9a9a-5a1b692b16a7", 100, 200)
+        focus = FocusedGame(process.boot, 33, process.pid, process.start)
+        tag = "12" * 32
+        for changed in ("none", "first_batch", "claim"):
+            with self.subTest(changed=changed), TemporaryDirectory() as p:
+                root = Path(p).resolve()
+                pipe = SessionTransport(root, worker_pid=17)
+                journal = OwnedAttachmentJournal(worker, process)
+                self.assertTrue(journal.record(GuestLayerEvent(worker, process, 1, 72, tag, focus.xid)))
+                for i, g0, g1, statuses in self._consecutive_off_receipts(nonce, ("render", "real")):
+                    before = GuestBindingSample(focus, g0.observed_at, focus.xid, tag, 1)
+                    after = replace(before, observed_at=g1.observed_at)
+                    for status in statuses:
+                        batch = status["wmtr_session_receipts"]
+                        batch["dev_attach_tags_valid"] = True
+                        batch["layers"][0]["dev_attach_tag"] = tag
+                    if changed == "first_batch":
+                        statuses[0]["wmtr_session_receipts"]["layers"][0]["dev_attach_tag"] = "34" * 32
+                    _, approved = pipe.submit_owned_off_window(before, after, off_held=True,
+                        verified_worker_pid=17, statuses=statuses, dev_worker=worker, dev_journal=journal)
+                    self.assertEqual(approved, i == 6 and changed != "first_batch")
+                if changed == "claim":
+                    statuses[-1]["wmtr_session_receipts"]["layers"][0]["dev_attach_tag"] = "34" * 32
+                self.assertEqual(pipe.publish_worker_claim(pipe.current_enable_admission(),
+                    now=after.observed_at + .1, current_stream=pipe.stream_for_claim(),
+                    verified_worker_pid=17, status=statuses[-1]), changed == "none")
+                self.assertEqual((root / "target.json").exists(), changed == "none")
+
     def test_only_consecutive_owned_native_batches_can_publish_worker_claim(self):
         with TemporaryDirectory() as p:
             root = Path(p).resolve()

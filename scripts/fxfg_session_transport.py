@@ -16,6 +16,7 @@ from uuid import UUID
 
 from fxfg_session import EvidenceWindow, Feedback, GameSession, finite, publish_last_game
 from fxfg_window_binding import LayerWitness, positive_u32, qualify
+from fxfg_wmtr_binding import OwnedAttachmentJournal, WorkerIncarnation, native_dev_snapshot
 
 
 @lru_cache(maxsize=1)
@@ -74,6 +75,7 @@ class SessionTransport:
         self._session = GameSession()
         self._binding = None
         self._hwnd = None
+        self._dev_tag = None
         self._binding_interval = None
         self._closed = False
         self._admission = None
@@ -82,6 +84,7 @@ class SessionTransport:
         self._bound_from_native = False
         self._worker_nonce = None
         self._owned_baseline_sequence = None
+        self._off_proof_mode = None
 
     def _revoke(self):
         self._admission = self._admitted_at = self._owned_baseline_sequence = None
@@ -92,6 +95,7 @@ class SessionTransport:
         identity = qualify(before, after, layers, worker_pid=self._worker_pid, max_round_trip=2.0)
         self._bound_from_native = False
         self._binding = identity
+        self._dev_tag = None
         self._hwnd = before.hwnd if identity else None
         self._binding_interval = ((before.observed_at, after.observed_at) if identity else None)
         # Require a fresh baseline following an uncertain or different binding.
@@ -202,6 +206,9 @@ class SessionTransport:
                 native = matching[0]
                 at = native.get("observed_at")
                 if (len(layers) != 1
+                        or (self._dev_tag is not None and
+                            (snapshot.get("dev_attach_tags_valid") is not True
+                             or native.get("dev_attach_tag") != self._dev_tag))
                         or native.get("visible") is not True or native.get("foreground") is not True
                         or not finite(at) or not 0 <= closed - at <= 0.75):
                     return refuse()
@@ -224,7 +231,26 @@ class SessionTransport:
         self._last_batch = previous
         return self.submit(window, prepared)
 
-    def submit_owned_off_window(self, before, after, *, verified_worker_pid, off_held, statuses):
+    def _bind_owned_dev(self, before, after, worker, journal, status):
+        if (self._closed or type(worker) is not WorkerIncarnation or worker.pid != self._worker_pid
+                or type(journal) is not OwnedAttachmentJournal):
+            return None
+        snapshot = native_dev_snapshot(worker, status)
+        stream = journal.qualify(before, after, snapshot)
+        if stream is None:
+            return None
+        layers = status["wmtr_session_receipts"]["layers"]
+        hwnd = layers[0].get("hwnd")
+        if not positive_u32(hwnd) or (self._session.identity is not None and self._session.identity != stream):
+            return None
+        self._binding, self._hwnd = stream, hwnd
+        self._bound_from_native = True
+        self._binding_interval = before.observed_at, after.observed_at
+        self._dev_tag = snapshot.layers[0].token
+        return stream
+
+    def submit_owned_off_window(self, before, after, *, verified_worker_pid, off_held, statuses,
+                                dev_worker=None, dev_journal=None):
         """Produce one verified OFF window from authentic, consecutive worker statuses.
 
         The owner must independently hold the exact worker lease and verify
@@ -259,10 +285,19 @@ class SessionTransport:
             nonce = nonce or supplied_nonces[0]
             if not canonical_nonce(nonce) or any(value != nonce for value in supplied_nonces):
                 return refuse()
-        stream = self.bind_worker_snapshot(before, after, verified_worker_pid=verified_worker_pid,
-                                           snapshot=batches[-1])
-        if stream is None:
-            return self._session.ingest(None, ())
+        mode = "dev" if dev_worker is not None or dev_journal is not None else "wine"
+        if self._off_proof_mode is not None and self._off_proof_mode != mode:
+            return refuse()
+        if mode == "dev":
+            stream = self._bind_owned_dev(before, after, dev_worker, dev_journal, statuses[-1])
+            if stream is None:
+                return refuse()
+        else:
+            stream = self.bind_worker_snapshot(before, after, verified_worker_pid=verified_worker_pid,
+                                               snapshot=batches[-1])
+            if stream is None:
+                return self._session.ingest(None, ())
+        self._off_proof_mode = mode
         start, stop = batches[0].get("opened_at"), batches[-1].get("closed_at")
         window = EvidenceWindow(stream, start, stop, True, True, True, False, True, True)
         if (not window.valid() or start < before.observed_at or stop > after.observed_at):
@@ -313,6 +348,8 @@ class SessionTransport:
                 or type(layers) is not list or len(layers) != 1 or type(layers[0]) is not dict
                 or type(layers[0].get("layer")) is not int or layers[0]["layer"] != current_stream.layer_stream
                 or type(layers[0].get("hwnd")) is not int or layers[0]["hwnd"] != self._hwnd
+                or (self._dev_tag is not None and (snapshot.get("dev_attach_tags_valid") is not True
+                    or layers[0].get("dev_attach_tag") != self._dev_tag))
                 or layers[0].get("visible") is not True or layers[0].get("foreground") is not True
                 or snapshot.get("scope") != "unqualified_wmtr_receipts"
                 or type(snapshot.get("loss")) is not int or snapshot["loss"]
