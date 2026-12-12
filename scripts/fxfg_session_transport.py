@@ -135,7 +135,7 @@ class SessionTransport:
         self._bound_from_native = identity is not None
         return identity
 
-    def submit(self, window, receipts):
+    def submit(self, window, receipts, *, off_lower_bound=False):
         if self._closed:
             return self._session.ingest(None, ())
         # A new qualified OFF window may issue precisely one fresh admission.
@@ -159,13 +159,13 @@ class SessionTransport:
             # The 10-second admission must cover continuous bound evidence,
             # not six short islands separated by unsampled time.
             self._session.ingest(None, ())
-        rates, baseline = self._session.ingest(window, bounded)
+        rates, baseline = self._session.ingest(window, bounded, off_lower_bound=off_lower_bound)
         if baseline:
             self._admission = object()
             self._admitted_at = later
         return rates, baseline
 
-    def submit_wmtr_batches(self, window, *, verified_worker_pid, snapshots):
+    def submit_wmtr_batches(self, window, *, verified_worker_pid, snapshots, off_lower_bound=False):
         """Consume actual owned-worker receipts, not legacy FX counters.
 
         The caller's process/endpoint lease must independently establish
@@ -179,6 +179,8 @@ class SessionTransport:
 
         if (self._closed or self._binding is None or verified_worker_pid != self._worker_pid
                 or not isinstance(window, EvidenceWindow) or window.identity != self._binding
+                or (off_lower_bound and (self._dev_tag is None or window.requested
+                                         or window.render_complete or window.presentation_complete))
                 or not isinstance(snapshots, (tuple, list)) or not 1 <= len(snapshots) <= 16):
             return refuse()
         prepared = []
@@ -229,7 +231,7 @@ class SessionTransport:
         if first_open > window.start or last_close < window.end:
             return refuse()
         self._last_batch = previous
-        return self.submit(window, prepared)
+        return self.submit(window, prepared, off_lower_bound=off_lower_bound)
 
     def _bind_owned_dev(self, before, after, worker, journal, status):
         if (self._closed or type(worker) is not WorkerIncarnation or worker.pid != self._worker_pid
@@ -302,7 +304,11 @@ class SessionTransport:
                 return refuse()
         self._off_proof_mode = mode
         start, stop = batches[0].get("opened_at"), batches[-1].get("closed_at")
-        window = EvidenceWindow(stream, start, stop, True, True, True, False, True, True)
+        # DEV callbacks carry occurrence timestamps, while batches close on
+        # delivery. Use only a lower bound for admission, not FPS reporting.
+        dev_lower_bound = mode == "dev"
+        window = EvidenceWindow(stream, start, stop, True, True, True, False,
+                                not dev_lower_bound, not dev_lower_bound)
         if (not window.valid() or start < before.observed_at or stop > after.observed_at):
             return refuse()
         for batch in batches:
@@ -316,11 +322,14 @@ class SessionTransport:
                 if row.get("layer") != stream.layer_stream:
                     continue
                 stamp = row.get("time")
-                if not finite(stamp) or not opened <= stamp < closed:
-                    # A late callback cannot make two adjacent windows look
-                    # complete. Reject rather than undercounting either one.
+                if (not finite(stamp) or stamp >= closed or
+                    (stamp < opened and (not dev_lower_bound or opened - stamp > .1))
+                    or (dev_lower_bound and row.get("kind") == "generated")):
+                    # DEV only tolerates a bounded arrival delay and never
+                    # treats the evidence as complete presented FPS.
                     return refuse()
-        rates, admitted = self.submit_wmtr_batches(window, verified_worker_pid=verified_worker_pid, snapshots=batches)
+        rates, admitted = self.submit_wmtr_batches(window, verified_worker_pid=verified_worker_pid,
+                                                   snapshots=batches, off_lower_bound=dev_lower_bound)
         if self._last_batch:
             self._worker_nonce = nonce
             if admitted and nonce:

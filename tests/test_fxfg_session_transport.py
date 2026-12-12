@@ -267,7 +267,7 @@ class TransportTests(unittest.TestCase):
         process = GuestProcess("0a737198-0337-4a36-9a9a-5a1b692b16a7", 100, 200)
         focus = FocusedGame(process.boot, 33, process.pid, process.start)
         tag = "12" * 32
-        for changed in ("none", "first_batch", "claim"):
+        for changed in ("none", "late", "old", "first_batch", "claim"):
             with self.subTest(changed=changed), TemporaryDirectory() as p:
                 root = Path(p).resolve()
                 pipe = SessionTransport(root, worker_pid=17)
@@ -282,15 +282,19 @@ class TransportTests(unittest.TestCase):
                         batch["layers"][0]["dev_attach_tag"] = tag
                     if changed == "first_batch":
                         statuses[0]["wmtr_session_receipts"]["layers"][0]["dev_attach_tag"] = "34" * 32
-                    _, approved = pipe.submit_owned_off_window(before, after, off_held=True,
+                    if changed in ("late", "old"):
+                        batch = statuses[0]["wmtr_session_receipts"]
+                        batch["frames"][1]["time"] = batch["opened_at"] - (.02 if changed == "late" else .2)
+                    rates, approved = pipe.submit_owned_off_window(before, after, off_held=True,
                         verified_worker_pid=17, statuses=statuses, dev_worker=worker, dev_journal=journal)
-                    self.assertEqual(approved, i == 6 and changed != "first_batch")
+                    self.assertIsNone(rates["original_presented_fps"])
+                    self.assertEqual(approved, i == 6 and changed not in ("first_batch", "old"))
                 if changed == "claim":
                     statuses[-1]["wmtr_session_receipts"]["layers"][0]["dev_attach_tag"] = "34" * 32
                 self.assertEqual(pipe.publish_worker_claim(pipe.current_enable_admission(),
                     now=after.observed_at + .1, current_stream=pipe.stream_for_claim(),
-                    verified_worker_pid=17, status=statuses[-1]), changed == "none")
-                self.assertEqual((root / "target.json").exists(), changed == "none")
+                    verified_worker_pid=17, status=statuses[-1]), changed in ("none", "late"))
+                self.assertEqual((root / "target.json").exists(), changed in ("none", "late"))
 
     def test_only_consecutive_owned_native_batches_can_publish_worker_claim(self):
         with TemporaryDirectory() as p:

@@ -102,7 +102,7 @@ class GameSession:
         self.end = None
         self.invalid = False
 
-    def ingest(self, window, samples):
+    def ingest(self, window, samples, *, off_lower_bound=False):
         unknown = dict.fromkeys(FIELDS)
         if not isinstance(window, EvidenceWindow) or not window.valid():
             self.gate = BaselineGate()
@@ -134,9 +134,14 @@ class GameSession:
             rates["original_presented_fps"] = len(seen["real"]) / elapsed
             rates["generated_presented_fps"] = len(seen["generated"]) / elapsed
             rates["final_presented_fps"] = (len(seen["real"]) + len(seen["generated"])) / elapsed
+        gate_render, gate_present = rates["original_render_fps"], rates["original_presented_fps"]
+        if off_lower_bound and not window.requested and not ambiguous and not seen["generated"]:
+            # Conservative admission evidence, not complete performance statistics.
+            # Count only unique positive callbacks observed inside this window.
+            gate_render, gate_present = len(seen["render"]) / elapsed, len(seen["real"]) / elapsed
         baseline = self.gate.observe(now=window.end, stream=window.identity,
             game_bound=True, visible=True, foreground=True, requested=window.requested,
-            render_fps=rates["original_render_fps"], presented_fps=rates["original_presented_fps"])
+            render_fps=gate_render, presented_fps=gate_present)
         for field, rate in rates.items():
             if rate is not None:
                 self.totals[field] += rate * elapsed
