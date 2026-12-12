@@ -313,6 +313,10 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         // Refused/busy offers must not accumulate future playout latency.
         const double realAt=fmin(now+3*dt,fmax(now+1.25*dt,state.imageClock+dt));
         const double midpoint=realAt-dt/2;
+        // A completed 1080p synthesis may still catch the pending refresh.
+        // Keep the motion cutoff and both display targets unchanged. Reserve
+        // at least half a refresh for the original after midpoint submission.
+        const double submitBy=(real.width==1920 && real.height==1080) ? midpoint+dt/4 : midpoint;
         const uint64_t epoch=state.epoch;
         BOOL staged=[state.image encodeOn:buffer previous:state.textures[1-target.loan.slot] current:real
             pair:(FXFGOffscreenColors){stamp(target,true),stamp(target,false)} deadline:midpoint
@@ -329,7 +333,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                 if (!hasAdmission(state)) generated=nil;
                 fxfg_offscreen_record_request(epoch);
                 BOOL accepted=[state.presenter offerReal:real generated:generated after:cb frameInterval:dt
-                    latestGeneratedAt:generated ? midpoint : 0 generatedTargetAt:generated ? midpoint : 0 realTargetAt:realAt
+                    latestGeneratedAt:generated ? submitBy : 0 generatedTargetAt:generated ? midpoint : 0 realTargetAt:realAt
                     authorizeGenerated:^BOOL{ return hasAdmission(state); } feedback:^(BOOL mid,double time) {
                         fxfg_trace_event(buffer,mid ? "generated_feedback" : "real_feedback",time,realAt);
                         fxfg_session_receipt(streamFrame,mid ? "generated" : "real",time);
