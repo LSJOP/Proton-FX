@@ -24,7 +24,7 @@ class Delivery(unittest.TestCase):
         self.pin = hashlib.sha256(b"invalid").hexdigest()
         self.feed = {"component": {"sourceCommit": self.source, "version": "0.1.0-beta.1",
                      "protonMode": "proton-fx-compatible-reclaim", "graphicsMode": "dx11-dxmt",
-                     "payloadBaseURL": "invalid"}}
+                     "channel": "beta"}}
         lock = ci.compatible_lock()
         self.feed["component"].update(channel="beta", fxVersion=lock["fxVersion"], fxBuild=lock["fxVersion"],
                                       fxGitCommit=lock["fxCommit"][:10], officialWMTRSHA256=lock["officialWMTRSHA256"])
@@ -55,7 +55,7 @@ class Delivery(unittest.TestCase):
 
     def test_wrong_guest_and_wrong_fx(self):
         (self.guest / "dispatch.pyz").write_bytes(b"invalid")
-        for key in ("fxGitCommit", "fxVersion", "fxBuild", "channel", "officialWMTRSHA256"):
+        for key in ("payloadBaseURL", "fxGitCommit", "fxVersion", "fxBuild", "channel", "officialWMTRSHA256"):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 (self.root / "feed.json").write_text(json.dumps({"component": dict(self.feed["component"], **{key: "wrong"})}))
                 self.stage()

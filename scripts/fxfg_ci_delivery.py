@@ -34,7 +34,7 @@ def stage(root, out, source, approval, verifier, signed):
     manifest = json.loads(feed)["component"]
     require(manifest["sourceCommit"] == source and manifest["version"] == "0.1.0-beta.1"
             and manifest["protonMode"] == "proton-fx-compatible-reclaim"
-            and manifest["graphicsMode"] == "dx11-dxmt" and manifest.get("payloadBaseURL")
+            and manifest["graphicsMode"] == "dx11-dxmt" and manifest.get("payloadBaseURL") is None
             and (payload / "Guest/dispatch.pyz").is_file())
     lock = compatible_lock()
     guest = json.dumps(lock["guest"], sort_keys=True, separators=(",", ":")).encode() + b"\n"
