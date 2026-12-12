@@ -1,5 +1,24 @@
 # FXFG · WMTR host MetalFX
 
+## 1080p midpoint submission and source stop
+
+On 2026-12-12 [d9306b0](https://github.com/LSJOP/Proton-FX/commit/d9306b0) retained the dedicated generation queue from 0894cfc. Only the 1080p presenter may commit a completed midpoint up to 4.17 ms after its nominal target. Motion admission, original scheduling, both requested display times, foreground checks and texture ownership are unchanged. The cutoff leaves 4.17 ms before the requested original. Actual display latency still depends on the layer. [Source CI](https://github.com/LSJOP/Proton-FX/actions/runs/48957588419) is separate from game acceptance.
+
+The previous trace showed median VT times of 1.803/1.810 ms and generation queue waits of 0.067/0.065 ms for positive/missing generated feedback. Corresponding GPU buffer medians were 5.54/5.82 ms and p95 was 6.53/7.87 ms. These include registration and protection. Missing frames entered drawable acquisition 0.63 ms late at median. In the first candidate trace, 139 post-target commits received positive timestamps strictly between the neighboring originals. The sample ended on lost focus. This proves useful late submissions, without attributing the entire cross-boot rate difference to the cutoff.
+
+| Foreground run from enable | Unique original | Additional generated | Actual FPS |
+| --- | ---: | ---: | ---: |
+| 20.99 s | 1,253 | 1,222 | 117.91 |
+| 99.98 s | 5,981 | 5,900 | 118.83 |
+| 208.74 s through last populated receipt | 12,385 | 12,260 | 118.07 |
+| 254.50 s including the stop | 12,385 | 12,260 | 96.84 |
+
+These overlapping windows start at receipt 583. Count each positive display time once on the single owned foreground layer, prioritizing originals. The full window excludes three duplicate timestamps. Walking and opening/closing menus worked. First menu opening coincided with a 1,499.82 ms display gap and a 1,365.10 ms render gap. Reopening did not reproduce it. Motion, occlusion and generated image quality remain unaccepted.
+
+The final trace ends with frame 18498. Both displays were positive and the loan returned successfully. Receipts 1418–1600 had no frames. The main renderer waited in ntsync and both DXMT workers in futex waits with unchanged CPU ticks across 23 samples over 44.29 s. A separate OFF-only run stopped after receipt 326 with the same wait sites and the host WMTR executor waiting. The ON stop occurred in foreground. A focus change is insufficient to explain both stops. Wait sites alone do not identify the owner. Next capture the Guest producer and synchronization dependency at the last progressing interval before changing Wine or DXMT. Avoid repeating the same configuration without new evidence. Steam shutdown restored the verified DEV files, settings and disk ownership in all three runs. Normal in-game exit, five-minute play, final signed component and nonresident launcher lifecycle remain open. Launcher c9baa54 and Stable are unchanged.
+
+Private inputs and receipts under .local/evidence are in `fxfg-1080p-phase.6bxvedic`, `fxfg-1080p-sustain.MxUITkEm` (OFF) and `fxfg-1080p-foreground.c807Lca7`. Reuse the last directory's live.jsonl, display.py, bounded-fxfg-trace.jsonl, host-run.log and screenshots. All used the same private host SHA-256 `f3c4cffbb3d76d2b24fa0010b5d96cce64be606de964246754a185f209aa31d2`.
+
 ## 1080p real-game takeover · 2026-12-12
 
 The `dev/fxfg` fast-forward preserves the original local DEV checkpoint `2645a49`. Only 1920×1080 was exercised for this takeover. The exact DXMT-to-WMTR attachment joined the Steam AppID 553850 process, its foreground Gamescope window and the native FX layer. The isolated game configuration was temporarily set to 1080p and capped at 60 FPS. Steam Cloud was off. An Easy Anti-Cheat connection error stopped the first complete launch before bridge admission. Restarting through Steam reached the bridge without changing EAC.
@@ -18,7 +37,7 @@ Five-minute playback, motion and menu quality with generation active, normal tit
 
 Private evidence is under the existing `.local/evidence` directory in the `fxfg-1080p-restart.*` and `fxfg-1080p-generation-queue.*` runs. See [`e257ec8` CI](https://github.com/LSJOP/Proton-FX/actions/runs/48951829762) and [`0894cfc` CI](https://github.com/LSJOP/Proton-FX/actions/runs/48953294049) for the source checks. Neither run signs or publishes a component.
 
-Current Beta acceptance is **held** at runtime candidate `ac56406`. The focused retest reproduced low callback throughput and missed midpoint deadlines, so the five-minute and quality gates remain open. See the [Beta acceptance report](#image-level-beta-acceptance--2026-12-11). The earlier 119.65 FPS result remains historical evidence for `d169aad`.
+Earlier Beta acceptance was **held** at runtime candidate `ac56406`. The focused retest reproduced low callback throughput and missed midpoint deadlines, so the five-minute and quality gates remain open. See the [Beta acceptance report](#image-level-beta-acceptance--2026-12-11). The earlier 119.65 FPS result remains historical evidence for `d169aad`.
 
 `dev/fxfg` starts from Proton-FX integration commit `0132029`. Stable remains v0.3.2. FXFG builds a private ARM64 executor for the signed FX 1.9.17 worker, with the default presentation path intact. The branch provides a native MetalFX encoder, real-drawable feedback and runtime controls. A producer has yet to bind the required scene inputs to the HELLDIVERS 2 swapchain. Dual presentation is pending.
 

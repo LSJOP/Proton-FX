@@ -1,6 +1,6 @@
 # Handoff
 
-- [FXFG host development and held Beta acceptance](fxfg.md#image-level-beta-acceptance--2026-12-11) covers the separate `dev/fxfg` MetalFX branch, evidence and launcher contract.
+- [FXFG host development and held Beta acceptance](fxfg.md#1080p-midpoint-submission-and-source-stop) covers the separate `dev/fxfg` MetalFX branch, evidence and launcher contract.
 
 ## v0.3.3 integration
 
