@@ -1,6 +1,12 @@
 # Project status
 
-## FXFG P0 investigation — Beta remains held · 2026-12-12
+## FXFG 1080p takeover — Beta remains held · 2026-12-12
+
+The local DEV window-binding checkpoint `2645a49` is integrated in `dev/fxfg`. A same-layer HELLDIVERS 2 bridge run on the signed FX 1.10.1 DEV image confirmed positive 1920×1080 screen feedback for real and MetalFX-generated frames. With the bounded ON trace from `e257ec8`, OFF averaged 59.90 original FPS and ON averaged 54.07 original + 26.81 generated FPS over 23.99 seconds. Roughly half of the midpoints missed their time before drawable acquisition.
+
+Candidate `0894cfc` puts 1080p synthesis on a dedicated queue and keeps source texture ownership until the presenter copy drains. Over 20.98 seconds of consecutive one-second samples on the bound layer, it displayed 1,254 originals and 887 generated frames, or 102.04 FPS combined. Generation varied, and target admission was subsequently lost. The worker returned to originals. Five-minute 2×, basic quality under motion and menus, and the final launcher lifecycle remain open. Keep FXFG 0.1.0-beta.1 and HD2FXNative 1.6.1-beta.8 held. See the [1080p trace and takeover evidence](docs/handoff/fxfg.md#1080p-real-game-takeover--2026-12-12).
+
+### Earlier P0 evidence
 
 Beta.8 requires reliable target-window/output proof and five stable playable
 minutes on the exact component, not complete statistics attribution or exit

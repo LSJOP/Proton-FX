@@ -1,5 +1,23 @@
 # FXFG · WMTR host MetalFX
 
+## 1080p real-game takeover · 2026-12-12
+
+The `dev/fxfg` fast-forward preserves the original local DEV checkpoint `2645a49`. Only 1920×1080 was exercised for this takeover. The exact DXMT-to-WMTR attachment joined the Steam AppID 553850 process, its foreground Gamescope window and the native FX layer. The isolated game configuration was temporarily set to 1080p and capped at 60 FPS. Steam Cloud was off. An Easy Anti-Cheat connection error stopped the first complete launch before bridge admission. Restarting through Steam reached the bridge without changing EAC.
+
+| Private DEV sample | Duration | Originals | Generated | Combined FPS |
+| --- | ---: | ---: | ---: | ---: |
+| `e257ec8`, OFF, same camera | 10.00 s | 599 | 0 | 59.90 |
+| `e257ec8`, ON | 23.99 s | 1,297 | 643 | 80.88 |
+| `0894cfc`, ON, consecutive one-second samples | 20.98 s | 1,254 | 887 | 102.04 |
+
+Counts use positive screen feedback on the authenticated layer. The third row is a different boot and its one-second bins ranged from about 81 to 119 FPS. The first ON trace counted 659 midpoints already late at the drawable stage. For frames without positive generated feedback, median CPU encode-end to MetalFX GPU start was about 8.02 ms on the same command queue as the source. The dedicated 1080p generation queue reduced its measured commit-to-GPU-start median to 0.067 ms and kept original throughput near 60 FPS. Its remaining misses were typically late when the GPU finished. The GPU work in that command buffer includes motion registration and image protection as well as MetalFX. The dedicated-queue trace put p95 midpoint drawable acquisition at 0.051 ms, and 5% of its traced midpoints were already more than 1.77 ms late at acquisition entry. The two traces support the queue change and show the remaining timing limit. They do not identify the cause of older FX source interruptions.
+
+After the short ON window, receipt 585 showed the bound layer still visible and no longer foreground. The worker revoked admission without receipt loss, and the QA controller cleared the request. Original-only rendering resumed. A later screen showed another player had entered the ship. No multiplayer measurements were pursued. The owned Steam shutdown restored the exact game configuration and Guest compatibility files, released the disk and test port, and preserved the signed stock FX and WMTR. This teardown did not establish normal title exit.
+
+Five-minute playback, motion and menu quality with generation active, normal title exit with the final component, and continuity across launcher quit and relaunch remain pending. The private QA witness covers the DEV target. The App still needs a trusted production path to the same render scope and a formally signed package with its own update trust.
+
+Private evidence is under the existing `.local/evidence` directory in the `fxfg-1080p-restart.*` and `fxfg-1080p-generation-queue.*` runs. See [`e257ec8` CI](https://github.com/LSJOP/Proton-FX/actions/runs/48951829762) and [`0894cfc` CI](https://github.com/LSJOP/Proton-FX/actions/runs/48953294049) for the source checks. Neither run signs or publishes a component.
+
 Current Beta acceptance is **held** at runtime candidate `ac56406`. The focused retest reproduced low callback throughput and missed midpoint deadlines, so the five-minute and quality gates remain open. See the [Beta acceptance report](#image-level-beta-acceptance--2026-12-11). The earlier 119.65 FPS result remains historical evidence for `d169aad`.
 
 `dev/fxfg` starts from Proton-FX integration commit `0132029`. Stable remains v0.3.2. FXFG builds a private ARM64 executor for the signed FX 1.9.17 worker, with the default presentation path intact. The branch provides a native MetalFX encoder, real-drawable feedback and runtime controls. A producer has yet to bind the required scene inputs to the HELLDIVERS 2 swapchain. Dual presentation is pending.
