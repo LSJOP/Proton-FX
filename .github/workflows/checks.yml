@@ -103,6 +103,7 @@ jobs:
             -framework AppKit -framework QuartzCore fxfg/FXFGSessionReceipts.m tests/fxfg_session_receipts.m -o "${RUNNER_TEMP}/fxfg_session_receipts"
           "${RUNNER_TEMP}/fxfg_session_receipts"
           "${RUNNER_TEMP}/fxfg_session_receipts" --dev-lifecycle
+          "${RUNNER_TEMP}/fxfg_session_receipts" --session
           xcrun clang -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_dev_dxmt_probe.c -o "${RUNNER_TEMP}/fxfg_dev_dxmt_probe"
           "${RUNNER_TEMP}/fxfg_dev_dxmt_probe"
           xcrun clang -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_dev_guest_wire.c -o "${RUNNER_TEMP}/fxfg_dev_guest_wire"

@@ -41,4 +41,22 @@ static inline bool fxfg_layer_gate_keep(FXFGLayerGate *gate, bool live, uint64_t
     if (gate->layer && !live) fxfg_layer_gate_revoke(gate, current);
     return gate->layer != 0;
 }
+// Bound OFF samples only. Track each callback stream separately across drains.
+typedef struct {
+    uint64_t layer, proof, render, real;
+    double since, last;
+} FXFGOffProof;
+
+static inline bool fxfg_off_sample(FXFGOffProof *p, double opened, double closed,
+                                   unsigned rendered, unsigned shown, bool valid) {
+    const double dt = closed - opened;
+    if (!valid || !p->layer || !(dt > 0 && dt <= 2) || rendered < 20 * dt ||
+        shown < 20 * dt || (p->last && p->last != opened)) {
+        *p = (FXFGOffProof){0};
+        return false;
+    }
+    if (!p->since) p->since = opened;
+    p->last = closed;
+    return closed - p->since >= 10;
+}
 #endif

@@ -43,6 +43,32 @@ static void test_dev_lifecycle(void) {
 
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
+        FXFGOffProof p = {.layer=1};
+        for (unsigned i = 0; i < 40; ++i)
+            NSCAssert(fxfg_off_sample(&p, 1+i*.25, 1.25+i*.25, 15, 15, true) == (i == 39),
+                      @"Require ten seconds of continuous real OFF samples");
+        NSCAssert(!fxfg_off_sample(&p, 11, 11.25, 15, 0, true) && !p.layer, @"Submission alone is insufficient");
+        p.layer = 1;
+        NSCAssert(!fxfg_off_sample(&p, 1, 1.25, 4, 15, true) && !p.layer, @"Render floor");
+        p.layer = 2;
+        NSCAssert(!fxfg_off_sample(&p, 1, 4, 180, 180, true) && !p.layer, @"Missing interval");
+        p.layer = 3;
+        NSCAssert(!fxfg_off_sample(&p, 1, 1.25, 15, 15, false) && !p.layer, @"Owner lost");
+        if (argc == 2 && !strcmp(argv[1], "--session")) {
+            setenv("PROTON_FX_FXFG_BOUND_SESSION", "1", 1);
+            setenv("PROTON_FX_FXFG_SESSION_KEY", fixtureKey, 1);
+            CAMetalLayer *candidate = (CAMetalLayer *)[NSObject new];
+            fxfg_session_attach(7, 89, candidate, nil);
+            NSDictionary *batch = fxfg_session_drain();
+            NSDictionary *row = batch[@"layers"][0];
+            NSString *tag = row[@"session_attach_tag"];
+            NSCAssert(tag.length == 64 && !row[@"dev_attach_tag"] && !batch[@"dev_attach_tags_valid"], @"Scoped production receipt");
+            NSCAssert(!fxfg_session_admit(1, 2) && !fxfg_session_admit_tagged(1, 2, tag), @"A tag cannot replace native focus");
+            fxfg_session_detach(89);
+            fxfg_session_attach(7, 89, candidate, nil);
+            NSCAssert(!fxfg_session_drain()[@"layers"][0][@"session_attach_tag"], @"Reused address invalidates epoch");
+            return 0;
+        }
         if (argc == 2 && !strcmp(argv[1], "--dev-lifecycle")) {
             test_dev_lifecycle();
             return 0;

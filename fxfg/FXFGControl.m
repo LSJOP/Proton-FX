@@ -163,9 +163,14 @@ static void readTargetClaim(NSString *path, NSString *workerNonce) {
                                              options:0 error:nil];
     if (![raw isKindOfClass:NSDictionary.class]) return;
     NSDictionary *claim = raw;
-    if (claim.count != 5 || ![workerNonce isEqual:claim[@"worker_nonce"]] ||
+    if (claim.count != (getenv("PROTON_FX_FXFG_SESSION_KEY") ? 6u : 5u) || ![workerNonce isEqual:claim[@"worker_nonce"]] ||
         jsonPositiveInteger(claim[@"schema"]) != 1 || jsonPositiveInteger(claim[@"worker_pid"]) != (uint64_t)getpid())
         return;
+    if (claim.count == 6) {
+        (void)fxfg_session_admit_tagged(jsonPositiveInteger(claim[@"layer"]),
+                                       jsonPositiveInteger(claim[@"receipt_sequence"]), claim[@"session_attach_tag"]);
+        return;
+    }
     (void)fxfg_session_admit(jsonPositiveInteger(claim[@"layer"]), jsonPositiveInteger(claim[@"receipt_sequence"]));
 }
 

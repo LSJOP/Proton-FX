@@ -28,7 +28,8 @@ static unsigned pending;
 static os_unfair_lock lock = OS_UNFAIR_LOCK_INIT;
 static const char layerKey, frameKey;
 static uint8_t devTagKey[FXFG_DEV_TAG_BYTES];
-static BOOL devTagsEnabled;
+static BOOL devTagsEnabled, sessionMode;
+static FXFGOffProof off;
 static FXFGDevLayerTags devTags;
 
 static BOOL active(void) {
@@ -37,10 +38,10 @@ static BOOL active(void) {
     dispatch_once(&once, ^{
         const char *flag = getenv("PROTON_FX_FXFG_BOUND_SESSION");
         enabled = flag && strcmp(flag, "1") == 0;
-        // Private, separate from the published worker nonce. No DEV key means
-        // precisely the legacy status shape and no tagging on layer creation.
-        if (enabled) devTagsEnabled = fxfg_dev_layer_key(getenv("PROTON_FX_FXFG_DEV_LAYER_KEY"),
-                                                          devTagKey);
+        const char *key = getenv("PROTON_FX_FXFG_SESSION_KEY");
+        sessionMode = key != NULL;
+        if (enabled) devTagsEnabled = fxfg_dev_layer_key(
+            sessionMode ? key : getenv("PROTON_FX_FXFG_DEV_LAYER_KEY"), devTagKey);
     });
     return enabled;
 }
@@ -90,6 +91,8 @@ static BOOL uniqueLive(uint64_t candidate, double now) {
         if (found.layer || attachments[i].layer != candidate) return NO;
         found = attachments[i];
     }
+    if (sessionMode && (!found.tagged || devTags.invalid ||
+                        found.drawableWidth != 1920 || found.drawableHeight != 1080)) return NO;
     return fxfg_layer_gate_live(candidate, found.layer, found.visible, found.foreground,
                                 found.observedAt, now);
 }
@@ -97,8 +100,31 @@ static BOOL uniqueLive(uint64_t candidate, double now) {
 BOOL fxfg_session_admit(uint64_t layer, uint64_t receiptSequence) {
     if (!active()) return NO;
     os_unfair_lock_lock(&lock);
-    BOOL accepted = !loss && fxfg_layer_gate_admit(&gate, layer, receiptSequence, sequence,
+    BOOL accepted = !sessionMode && !loss && fxfg_layer_gate_admit(&gate, layer, receiptSequence, sequence,
                                                   uniqueLive(layer, CACurrentMediaTime()));
+    os_unfair_lock_unlock(&lock);
+    return accepted;
+}
+
+BOOL fxfg_session_admit_tagged(uint64_t layer, uint64_t proof, NSString *tag) {
+    uint8_t bytes[FXFG_DEV_TAG_BYTES];
+    if (!active() || !sessionMode || ![tag isKindOfClass:NSString.class] ||
+        tag.length != FXFG_DEV_TAG_HEX || !fxfg_dev_layer_key(tag.UTF8String, bytes)) return NO;
+    os_unfair_lock_lock(&lock);
+    BOOL accepted = NO;
+    const double now = CACurrentMediaTime();
+    if (!gate.layer && !loss && proof > 1 && proof > gate.lastSequence &&
+        proof <= sequence && sequence - proof <= 4 && uniqueLive(layer, now)) {
+        for (unsigned i = 0; i < maxLayers; ++i) {
+            if (attachments[i].layer != layer || memcmp(attachments[i].devTag, bytes, sizeof bytes)) continue;
+            if (off.layer != layer) off = (FXFGOffProof){.layer = layer};
+            if (proof <= off.proof) break;
+            off.proof = proof;
+            if (off.since && off.last - off.since >= 10 && now - off.last <= .75)
+                accepted = fxfg_layer_gate_admit(&gate, layer, proof, sequence, true);
+            break;
+        }
+    }
     os_unfair_lock_unlock(&lock);
     return accepted;
 }
@@ -215,6 +241,21 @@ NSDictionary *fxfg_session_drain(void) {
     const BOOL devTagValid = devTagsEnabled && !devTags.invalid && !dropped;
     const double closed = CACurrentMediaTime();
     const double opened = openedAt;
+    if (sessionMode && off.layer) {
+        BOOL valid = !gate.layer && !dropped && batch - off.proof <= 5 &&
+                     off.proof > gate.lastSequence && uniqueLive(off.layer, closed);
+        unsigned rendered = 0, shown = 0;
+        for (unsigned i = 0; valid && i < n; ++i) {
+            const Receipt r = copy[i];
+            if (r.frame.layer != off.layer || closed - r.time > 2 || r.time > closed) valid = NO;
+            else if (!strcmp(r.kind, "render")) {
+                if (r.frame.frame > off.render) { off.render = r.frame.frame; ++rendered; }
+            } else if (!strcmp(r.kind, "real")) {
+                if (r.frame.frame > off.real) { off.real = r.frame.frame; ++shown; }
+            } else valid = NO;
+        }
+        fxfg_off_sample(&off, opened, closed, rendered, shown, valid);
+    }
     openedAt = closed;
     os_unfair_lock_unlock(&lock);
 
@@ -234,9 +275,9 @@ NSDictionary *fxfg_session_drain(void) {
             }
             hex[FXFG_DEV_TAG_HEX] = '\0';
             NSMutableDictionary *tagged = [row mutableCopy];
-            tagged[@"dev_attach_tag"] = @(hex);
-            tagged[@"dev_drawable_width"] = @(layerCopy[i].drawableWidth);
-            tagged[@"dev_drawable_height"] = @(layerCopy[i].drawableHeight);
+            tagged[sessionMode ? @"session_attach_tag" : @"dev_attach_tag"] = @(hex);
+            tagged[sessionMode ? @"drawable_width" : @"dev_drawable_width"] = @(layerCopy[i].drawableWidth);
+            tagged[sessionMode ? @"drawable_height" : @"dev_drawable_height"] = @(layerCopy[i].drawableHeight);
             row = tagged;
         }
         [layers addObject:row];
@@ -247,7 +288,7 @@ NSDictionary *fxfg_session_drain(void) {
     NSDictionary *status = @{@"scope": @"unqualified_wmtr_receipts", @"sequence": @(batch),
                             @"loss": @(dropped), @"opened_at": @(opened),
                             @"closed_at": @(closed), @"layers": layers, @"frames": frames};
-    if (!devTagsEnabled) return status;
+    if (!devTagsEnabled || sessionMode) return status;
     NSMutableDictionary *devStatus = [status mutableCopy];
     devStatus[@"dev_attach_tags_valid"] = @(devTagValid);
     return devStatus;
