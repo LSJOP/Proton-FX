@@ -1,0 +1,91 @@
+trial,started_at,group,key,value,unit,source,definition,window,evidence
+OFF,2026-12-14T05:15:36.307518+08:00,performance,original_fps,59.93333333333333,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL original_fps,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,presented_fps,59.141666666666666,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL presented_fps,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,median_fps,60.0001499980247,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL median_fps,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,minimum_fps,54,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL minimum_fps,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,maximum_fps,61,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL maximum_fps,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,one_percent_low,28.444512342951047,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL one_percent_low,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,mean_frame_ms,16.908007046223283,ms,bound WMTR receipts,FX_BENCHMARK_PROTOCOL mean_frame_ms,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,p99_frame_ms,32.62220833130414,ms,bound WMTR receipts,FX_BENCHMARK_PROTOCOL p99_frame_ms,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,longest_frame_ms,44.15529166726628,ms,bound WMTR receipts,FX_BENCHMARK_PROTOCOL longest_frame_ms,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,stutters_gt_50,0,count,bound WMTR receipts,FX_BENCHMARK_PROTOCOL stutters_gt_50,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,stutters_gt_150,0,count,bound WMTR receipts,FX_BENCHMARK_PROTOCOL stutters_gt_150,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,stutters_gt_50_per_min,N/A,count/min,,,,
+OFF,2026-12-14T05:15:36.307518+08:00,performance,stutters_gt_150_per_min,N/A,count/min,,,,
+OFF,2026-12-14T05:15:36.307518+08:00,performance,cpu_mean,450.37833333333333,%,macOS ps,"mean sampled %CPU of FX worker, summed cores, 1 Hz",bridge 120s,FGoff-resources.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,gpu_mean,88.30833333333334,%,IORegistry,"AGX Device Utilization %, system wide at 1 Hz",bridge 120s,FGoff-resources.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,host_peak_gib,4.343475341796875,GiB,macOS ps,"FX worker peak sampled RSS, KiB to GiB",bridge 120s,FGoff-resources.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,guest_peak_gib,5.429622650146484,GiB,proc/meminfo,MemTotal minus MemAvailable,bridge 120s,mem.txt
+OFF,2026-12-14T05:15:36.307518+08:00,performance,swap_delta_gib,-0.0078125,GiB,vm.swapusage,"system swap used change, MiB to GiB",bridge 120s,FGoff-resources.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,performance,valid_seconds,120,s,bound WMTR receipts,FX_BENCHMARK_PROTOCOL valid_seconds,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,rendered_fps,59.93333333333333,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL rendered_fps,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,original_presented_fps,59.233333333333334,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL original_presented_fps,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,generated_presented_fps,0.0,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL generated_presented_fps,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,dedup_presented_fps,59.141666666666666,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL dedup_presented_fps,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,presentation_uplift_pct,N/A,%,,,,
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,original_change_pct,N/A,%,,,,
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,original_presented_count,7108,count,bound WMTR receipts,FX_BENCHMARK_PROTOCOL original_presented_count,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,generated_presented_count,0,count,bound WMTR receipts,FX_BENCHMARK_PROTOCOL generated_presented_count,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,actual_multiplier,0.9984524479459763,×,bound WMTR receipts,FX_BENCHMARK_PROTOCOL actual_multiplier,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,generation_compute_ms,N/A,ms,,,,
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,fallback_count,0,count,bound WMTR receipts,in-window FXFG image fallback counter increments,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,gpu_delta_pct,N/A,percentage points,,,,
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,host_delta_gib,N/A,GiB,,,,
+OFF,2026-12-14T05:15:36.307518+08:00,metalfx,valid_seconds,120,s,bound WMTR receipts,FX_BENCHMARK_PROTOCOL valid_seconds,bridge 120s,frames.jsonl
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,steam_launch,passed,,,,,Steam 553850 and verified cached variant
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,eac,passed,,,,,301 before game
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,bridge,passed,,,,,FGoff route
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,movement,passed,,,,,FGoff route
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,camera,passed,,,,,FGoff route
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,menus,not tested,,,,,
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,scene_change,not tested,,,,,
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,rendering,passed,,,,,FGoff route
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,audio,not tested,,,,,
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,stability,passed,,,,,continuous 120 s window only
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,normal_exit,passed,,,,,"shared session, after OFF, menu quit, no unhandled error"
+OFF,2026-12-14T05:15:36.307518+08:00,compatibility,fallback,partial,,,,,"OFF restored and target revoked on exit, no forced GPU fault"
+ON,2026-12-14T05:18:07.358212+08:00,performance,original_fps,58.391666666666666,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL original_fps,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,presented_fps,116.75,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL presented_fps,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,median_fps,120.00000002793968,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL median_fps,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,minimum_fps,109,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL minimum_fps,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,maximum_fps,120,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL maximum_fps,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,one_percent_low,57.161824212020136,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL one_percent_low,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,mean_frame_ms,8.565317557760528,ms,bound WMTR receipts,FX_BENCHMARK_PROTOCOL mean_frame_ms,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,p99_frame_ms,16.666666670062114,ms,bound WMTR receipts,FX_BENCHMARK_PROTOCOL p99_frame_ms,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,longest_frame_ms,33.33329167071497,ms,bound WMTR receipts,FX_BENCHMARK_PROTOCOL longest_frame_ms,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,stutters_gt_50,0,count,bound WMTR receipts,FX_BENCHMARK_PROTOCOL stutters_gt_50,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,stutters_gt_150,0,count,bound WMTR receipts,FX_BENCHMARK_PROTOCOL stutters_gt_150,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,stutters_gt_50_per_min,N/A,count/min,,,,
+ON,2026-12-14T05:18:07.358212+08:00,performance,stutters_gt_150_per_min,N/A,count/min,,,,
+ON,2026-12-14T05:18:07.358212+08:00,performance,cpu_mean,458.1533333333333,%,macOS ps,"mean sampled %CPU of FX worker, summed cores, 1 Hz",bridge 120s,FGon-resources.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,gpu_mean,97.78333333333333,%,IORegistry,"AGX Device Utilization %, system wide at 1 Hz",bridge 120s,FGon-resources.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,host_peak_gib,3.563018798828125,GiB,macOS ps,"FX worker peak sampled RSS, KiB to GiB",bridge 120s,FGon-resources.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,guest_peak_gib,5.434093475341797,GiB,proc/meminfo,MemTotal minus MemAvailable,bridge 120s,mem.txt
+ON,2026-12-14T05:18:07.358212+08:00,performance,swap_delta_gib,0.0,GiB,vm.swapusage,"system swap used change, MiB to GiB",bridge 120s,FGon-resources.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,performance,valid_seconds,120,s,bound WMTR receipts,FX_BENCHMARK_PROTOCOL valid_seconds,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,rendered_fps,58.391666666666666,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL rendered_fps,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,original_presented_fps,58.391666666666666,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL original_presented_fps,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,generated_presented_fps,58.358333333333334,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL generated_presented_fps,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,dedup_presented_fps,116.75,FPS,bound WMTR receipts,FX_BENCHMARK_PROTOCOL dedup_presented_fps,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,presentation_uplift_pct,97.40735522051571,%,bound WMTR receipts,dedup_presented_fps relative to OFF,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,original_change_pct,-1.4209341586944313,%,bound WMTR receipts,original_presented_fps relative to OFF,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,original_presented_count,7007,count,bound WMTR receipts,FX_BENCHMARK_PROTOCOL original_presented_count,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,generated_presented_count,7003,count,bound WMTR receipts,FX_BENCHMARK_PROTOCOL generated_presented_count,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,actual_multiplier,1.999429142286285,×,bound WMTR receipts,FX_BENCHMARK_PROTOCOL actual_multiplier,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,generation_compute_ms,N/A,ms,,,,
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,fallback_count,1,count,bound WMTR receipts,in-window FXFG image fallback counter increments,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,gpu_delta_pct,9.474999999999994,percentage points,IORegistry,GPU percentage points,bridge 120s,FGon/off-resources.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,host_delta_gib,-0.78045654296875,GiB,macOS ps,FX worker sampled RSS difference,bridge 120s,FGon/off-resources.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,metalfx,valid_seconds,120,s,bound WMTR receipts,FX_BENCHMARK_PROTOCOL valid_seconds,bridge 120s,frames.jsonl
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,steam_launch,passed,,,,,Steam 553850 and verified cached variant
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,eac,passed,,,,,301 before game
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,bridge,passed,,,,,FGon route
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,movement,passed,,,,,FGon route
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,camera,passed,,,,,FGon route
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,menus,not tested,,,,,
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,scene_change,not tested,,,,,
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,rendering,passed,,,,,FGon route
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,audio,not tested,,,,,
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,stability,passed,,,,,continuous 120 s window only
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,normal_exit,not tested,,,,,switched OFF before exit
+ON,2026-12-14T05:18:07.358212+08:00,compatibility,fallback,partial,,,,,"OFF restored and target revoked on exit, no forced GPU fault"

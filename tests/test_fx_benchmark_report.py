@@ -26,6 +26,16 @@ def trial(name, fps):
 
 
 class TestBenchmarkReport(unittest.TestCase):
+    def test_explicit_metalfx_axis_requires_same_stack(self):
+        a, b = trial("OFF", 60), trial("ON", 58)
+        for r in (a, b):
+            r["comparison_conditions"].update(metalfx=r["id"], runtime_stack="DXMT fixture")
+        self.assertFalse(report.matching([a,b]))
+        a["comparison_axis"] = b["comparison_axis"] = "metalfx"
+        self.assertTrue(report.matching([a,b]))
+        b["comparison_conditions"]["runtime_stack"] = "other"
+        self.assertFalse(report.matching([a,b]))
+
     def test_matched_metrics_and_missing(self):
         a, b = trial("A", 40), trial("B", 50)
         found = io.StringIO()

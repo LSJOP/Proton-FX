@@ -10,7 +10,7 @@ profile=fxfg-1.10.1
 domain=io.github.lsjop.protonfx.fxfg
 case ${PROTON_FX_BETA9:-} in
     '') ;;
-    dxmt|gptk)
+    dxmt|gptk|fxfg)
         [[ ${PROTON_FX_DEV_FXFG:-0} == 0 ]] || exit 2
         app="$data/FX/FX Steam Launcher - Beta9 1.11.0.app"
         profile=beta9-1.11.0
@@ -71,6 +71,14 @@ if [[ -n ${PROTON_FX_BETA9:-} ]]; then
     test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = 1.11.0
     test "$(shasum -a 256 < "$wmtr" | awk '{print $1}')" = cb5482c80d2af55a937c68ab9223c100102eef3997c21265bf7afe499bf4e3ee
 fi
+if [[ ${PROTON_FX_BETA9:-} == fxfg ]]; then
+    python3 scripts/stage_beta9_fxfg.py
+    test "$(shasum -a 256 < "$layer" | awk '{print $1}')" = 53538d49ce4e7e007a27c99be439a4fcefc4168175b41da5606840fd75653153
+    fxfg="$data/artifacts/fxfg-beta9"
+    vendor="$wmtr"
+    wmtr="$fxfg/libwmtr_host.dylib"
+    codesign --verify --strict "$wmtr"
+fi
 for component in "$executable" "$layer" "$wmtr"; do
     [[ -f "$component" && ! -L "$component" && $(stat -f '%l' "$component") == 1 ]] || {
         echo "Unexpected FX component identity: $component" >&2
@@ -79,12 +87,11 @@ for component in "$executable" "$layer" "$wmtr"; do
 done
 
 if [[ ${1:-} == --verify-running ]]; then
-    python3 - "$executable" "$disk" "$layer" "${2:-}" "${graphics[@]+"${graphics[@]}"}" <<'PY'
+    python3 - "$executable" "$disk" "$layer" "${2:-}" "$wmtr" "${graphics[@]+"${graphics[@]}"}" <<'PY'
 import subprocess
 import sys
 
-executable, disk, layer, network_mode, *graphics = sys.argv[1:]
-app_wmtr = executable.removesuffix("MacOS/steamac-vm") + "Frameworks/libwmtr_host.dylib"
+executable, disk, layer, network_mode, app_wmtr, *graphics = sys.argv[1:]
 baseline = disk.replace("/DEV-NATIVE/", "/BASELINE/")
 result = subprocess.run(
     ["/usr/sbin/lsof", "-nP", "-Fpfan", executable, disk, layer, baseline],
@@ -177,6 +184,17 @@ if [[ ${PROTON_FX_DEV_FXFG:-0} == 1 ]]; then
         export PROTON_FX_FXFG_FIXTURE_RATE="$fixture"
         echo "FXFG controlled fixture only: do not run a game in this session." >&2
     fi
+fi
+if [[ ${PROTON_FX_BETA9:-} == fxfg ]]; then
+    [[ ${PROTON_FX_FXFG_SESSION_KEY:-} =~ ^[0-9a-f]{64}$ ]] || exit 2
+    # A fresh directory per worker prevents stale intent and claim reuse.
+    PROTON_FX_FXFG_CONTROL=$(mktemp -d "$data/config/fxfg-beta9.XXXXXXXX")
+    export PROTON_FX_FXFG_CONTROL
+    printf 'DEV FXFG control: %s\n' "$PROTON_FX_FXFG_CONTROL" >&2
+    printf '0\n' > "$PROTON_FX_FXFG_CONTROL/enabled"
+    export PROTON_FX_FXFG_VENDOR="$vendor" PROTON_FX_FXFG_BOUND_SESSION=1
+    export PROTON_FX_FXFG_IMAGE=1 PROTON_FX_FXFG_OFFSCREEN_REAL=1
+    export PROTON_FX_FXFG_INPUT_LIBRARY="$fxfg/FXFGInputs.metallib" WMTR_DRAWABLES=3
 fi
 fx_home="$data/config/fx-home-$profile"
 logs="$data/logs"

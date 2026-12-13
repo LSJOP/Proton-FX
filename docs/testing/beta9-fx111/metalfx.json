@@ -1,0 +1,580 @@
+[
+  {
+    "schema": 1,
+    "id": "OFF",
+    "started_at": "2026-12-14T05:15:36.307518+08:00",
+    "end_epoch": 1797196656.309275,
+    "valid": true,
+    "comparison_conditions": {
+      "hardware": "M4 Pro 24 GiB",
+      "macos": "27.2.1",
+      "fx_build": "1.11.0",
+      "steamos": "0.4.5",
+      "game_build": 27243501,
+      "api": "DX11",
+      "game_resolution": "1920x1080 configured",
+      "display_resolution": "1920x1080 verified CAMetalLayer, FX windowed, 120 Hz display",
+      "refresh_hz": 120,
+      "quality": "same settings, same process, unchanged 1080p preset",
+      "vm_cpu": 8,
+      "vm_memory_gib": 10,
+      "fps_cap": 60,
+      "window": "fullscreen in windowed FX",
+      "scene": "solo bridge",
+      "route": "4 x 30 s, idle, W 850 ms, yaw both ways, S 850 ms",
+      "warmup_protocol": "at least 30s per mode",
+      "launcher_state": "direct DEV worker without launcher",
+      "metalfx": "OFF",
+      "runtime_stack": "Proton-FX Compatible 0.3.3-beta.1 DXMT FXFG CI 49150399479 PID 4826"
+    },
+    "performance": {
+      "presented_fps": {
+        "value": 59.141666666666666,
+        "definition": "FX_BENCHMARK_PROTOCOL presented_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "median_fps": {
+        "value": 60.0001499980247,
+        "definition": "FX_BENCHMARK_PROTOCOL median_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "minimum_fps": {
+        "value": 54,
+        "definition": "FX_BENCHMARK_PROTOCOL minimum_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "maximum_fps": {
+        "value": 61,
+        "definition": "FX_BENCHMARK_PROTOCOL maximum_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "one_percent_low": {
+        "value": 28.444512342951047,
+        "definition": "FX_BENCHMARK_PROTOCOL one_percent_low",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "mean_frame_ms": {
+        "value": 16.908007046223283,
+        "definition": "FX_BENCHMARK_PROTOCOL mean_frame_ms",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "p99_frame_ms": {
+        "value": 32.62220833130414,
+        "definition": "FX_BENCHMARK_PROTOCOL p99_frame_ms",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "longest_frame_ms": {
+        "value": 44.15529166726628,
+        "definition": "FX_BENCHMARK_PROTOCOL longest_frame_ms",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "stutters_gt_50": {
+        "value": 0,
+        "definition": "FX_BENCHMARK_PROTOCOL stutters_gt_50",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "stutters_gt_150": {
+        "value": 0,
+        "definition": "FX_BENCHMARK_PROTOCOL stutters_gt_150",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "valid_seconds": {
+        "value": 120,
+        "definition": "FX_BENCHMARK_PROTOCOL valid_seconds",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "original_fps": {
+        "value": 59.93333333333333,
+        "definition": "FX_BENCHMARK_PROTOCOL original_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "guest_peak_gib": {
+        "value": 5.429622650146484,
+        "definition": "MemTotal minus MemAvailable",
+        "source": "proc/meminfo",
+        "window": "bridge 120s",
+        "evidence": "mem.txt"
+      },
+      "cpu_mean": {
+        "value": 450.37833333333333,
+        "definition": "mean sampled %CPU of FX worker, summed cores, 1 Hz",
+        "source": "macOS ps",
+        "window": "bridge 120s",
+        "evidence": "FGoff-resources.jsonl"
+      },
+      "gpu_mean": {
+        "value": 88.30833333333334,
+        "definition": "AGX Device Utilization %, system wide at 1 Hz",
+        "source": "IORegistry",
+        "window": "bridge 120s",
+        "evidence": "FGoff-resources.jsonl"
+      },
+      "host_peak_gib": {
+        "value": 4.343475341796875,
+        "definition": "FX worker peak sampled RSS, KiB to GiB",
+        "source": "macOS ps",
+        "window": "bridge 120s",
+        "evidence": "FGoff-resources.jsonl"
+      },
+      "swap_delta_gib": {
+        "value": -0.0078125,
+        "definition": "system swap used change, MiB to GiB",
+        "source": "vm.swapusage",
+        "window": "bridge 120s",
+        "evidence": "FGoff-resources.jsonl"
+      }
+    },
+    "metalfx": {
+      "rendered_fps": {
+        "value": 59.93333333333333,
+        "definition": "FX_BENCHMARK_PROTOCOL rendered_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "original_presented_fps": {
+        "value": 59.233333333333334,
+        "definition": "FX_BENCHMARK_PROTOCOL original_presented_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "generated_presented_fps": {
+        "value": 0.0,
+        "definition": "FX_BENCHMARK_PROTOCOL generated_presented_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "dedup_presented_fps": {
+        "value": 59.141666666666666,
+        "definition": "FX_BENCHMARK_PROTOCOL dedup_presented_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "original_presented_count": {
+        "value": 7108,
+        "definition": "FX_BENCHMARK_PROTOCOL original_presented_count",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "generated_presented_count": {
+        "value": 0,
+        "definition": "FX_BENCHMARK_PROTOCOL generated_presented_count",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "actual_multiplier": {
+        "value": 0.9984524479459763,
+        "definition": "FX_BENCHMARK_PROTOCOL actual_multiplier",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "valid_seconds": {
+        "value": 120,
+        "definition": "FX_BENCHMARK_PROTOCOL valid_seconds",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "fallback_count": {
+        "value": 0,
+        "definition": "in-window FXFG image fallback counter increments",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      }
+    },
+    "tool": "Proton-FX Compatible 0.3.3-beta.1",
+    "component": "Beta.8 host and cached Guest, DEV 1.11.0 staging",
+    "fallbacks": {
+      "encode_failed": 0,
+      "motion_busy": 0,
+      "motion_timeout_or_missing": 0,
+      "present_deadline_missed": 0,
+      "present_failed": 0,
+      "scene_cut": 0,
+      "source_gpu_failed": 0,
+      "unsupported_extent_or_format": 0
+    },
+    "sha256": {
+      "FGoff-resources.jsonl": "2b0b0129cfa1464f996db54afa80ad7af6195be86367250b30fc91fd3048c30f",
+      "frames.jsonl": "df22a024e9d51df97474aeed3fecb99532c8838611bf67d429f62f45b2345303",
+      "mem.txt": "51794e16f7d49578af1c69410ccd46e88378bfdd72c6822767a39d2091d58c78",
+      "dev.pyz": "c6969e8bd1a8519edf2b59a38079b90676378a062630a77cd36271a30ad5e76d",
+      "console.log": "afc12ef685487acbddbe131fbc52fafcbac8f2c664b05926a9426ebf490388b8"
+    },
+    "compatibility": {
+      "movement": {
+        "status": "passed",
+        "evidence": "FGoff route"
+      },
+      "camera": {
+        "status": "passed",
+        "evidence": "FGoff route"
+      },
+      "bridge": {
+        "status": "passed",
+        "evidence": "FGoff route"
+      },
+      "rendering": {
+        "status": "passed",
+        "evidence": "FGoff route"
+      },
+      "steam_launch": {
+        "status": "passed",
+        "evidence": "Steam 553850 and verified cached variant"
+      },
+      "eac": {
+        "status": "passed",
+        "evidence": "301 before game"
+      },
+      "normal_exit": {
+        "status": "passed",
+        "evidence": "shared session, after OFF, menu quit, no unhandled error"
+      },
+      "stability": {
+        "status": "passed",
+        "evidence": "continuous 120 s window only"
+      },
+      "fallback": {
+        "status": "partial",
+        "evidence": "OFF restored and target revoked on exit, no forced GPU fault"
+      }
+    },
+    "source": "FX 6a18f3d36c, Beta.8 host CI 49150399479, retained Compatible 0.3.3-beta.1",
+    "dispatcher": "DEV precursor dev.pyz, final probe.pyz checked separately",
+    "comparison_axis": "metalfx"
+  },
+  {
+    "schema": 1,
+    "id": "ON",
+    "started_at": "2026-12-14T05:18:07.358212+08:00",
+    "end_epoch": 1797196807.359334,
+    "valid": true,
+    "comparison_conditions": {
+      "hardware": "M4 Pro 24 GiB",
+      "macos": "27.2.1",
+      "fx_build": "1.11.0",
+      "steamos": "0.4.5",
+      "game_build": 27243501,
+      "api": "DX11",
+      "game_resolution": "1920x1080 configured",
+      "display_resolution": "1920x1080 verified CAMetalLayer, FX windowed, 120 Hz display",
+      "refresh_hz": 120,
+      "quality": "same settings, same process, unchanged 1080p preset",
+      "vm_cpu": 8,
+      "vm_memory_gib": 10,
+      "fps_cap": 60,
+      "window": "fullscreen in windowed FX",
+      "scene": "solo bridge",
+      "route": "4 x 30 s, idle, W 850 ms, yaw both ways, S 850 ms",
+      "warmup_protocol": "at least 30s per mode",
+      "launcher_state": "direct DEV worker without launcher",
+      "metalfx": "ON",
+      "runtime_stack": "Proton-FX Compatible 0.3.3-beta.1 DXMT FXFG CI 49150399479 PID 4826"
+    },
+    "performance": {
+      "presented_fps": {
+        "value": 116.75,
+        "definition": "FX_BENCHMARK_PROTOCOL presented_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "median_fps": {
+        "value": 120.00000002793968,
+        "definition": "FX_BENCHMARK_PROTOCOL median_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "minimum_fps": {
+        "value": 109,
+        "definition": "FX_BENCHMARK_PROTOCOL minimum_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "maximum_fps": {
+        "value": 120,
+        "definition": "FX_BENCHMARK_PROTOCOL maximum_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "one_percent_low": {
+        "value": 57.161824212020136,
+        "definition": "FX_BENCHMARK_PROTOCOL one_percent_low",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "mean_frame_ms": {
+        "value": 8.565317557760528,
+        "definition": "FX_BENCHMARK_PROTOCOL mean_frame_ms",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "p99_frame_ms": {
+        "value": 16.666666670062114,
+        "definition": "FX_BENCHMARK_PROTOCOL p99_frame_ms",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "longest_frame_ms": {
+        "value": 33.33329167071497,
+        "definition": "FX_BENCHMARK_PROTOCOL longest_frame_ms",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "stutters_gt_50": {
+        "value": 0,
+        "definition": "FX_BENCHMARK_PROTOCOL stutters_gt_50",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "stutters_gt_150": {
+        "value": 0,
+        "definition": "FX_BENCHMARK_PROTOCOL stutters_gt_150",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "valid_seconds": {
+        "value": 120,
+        "definition": "FX_BENCHMARK_PROTOCOL valid_seconds",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "original_fps": {
+        "value": 58.391666666666666,
+        "definition": "FX_BENCHMARK_PROTOCOL original_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "guest_peak_gib": {
+        "value": 5.434093475341797,
+        "definition": "MemTotal minus MemAvailable",
+        "source": "proc/meminfo",
+        "window": "bridge 120s",
+        "evidence": "mem.txt"
+      },
+      "cpu_mean": {
+        "value": 458.1533333333333,
+        "definition": "mean sampled %CPU of FX worker, summed cores, 1 Hz",
+        "source": "macOS ps",
+        "window": "bridge 120s",
+        "evidence": "FGon-resources.jsonl"
+      },
+      "gpu_mean": {
+        "value": 97.78333333333333,
+        "definition": "AGX Device Utilization %, system wide at 1 Hz",
+        "source": "IORegistry",
+        "window": "bridge 120s",
+        "evidence": "FGon-resources.jsonl"
+      },
+      "host_peak_gib": {
+        "value": 3.563018798828125,
+        "definition": "FX worker peak sampled RSS, KiB to GiB",
+        "source": "macOS ps",
+        "window": "bridge 120s",
+        "evidence": "FGon-resources.jsonl"
+      },
+      "swap_delta_gib": {
+        "value": 0.0,
+        "definition": "system swap used change, MiB to GiB",
+        "source": "vm.swapusage",
+        "window": "bridge 120s",
+        "evidence": "FGon-resources.jsonl"
+      }
+    },
+    "metalfx": {
+      "rendered_fps": {
+        "value": 58.391666666666666,
+        "definition": "FX_BENCHMARK_PROTOCOL rendered_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "original_presented_fps": {
+        "value": 58.391666666666666,
+        "definition": "FX_BENCHMARK_PROTOCOL original_presented_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "generated_presented_fps": {
+        "value": 58.358333333333334,
+        "definition": "FX_BENCHMARK_PROTOCOL generated_presented_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "dedup_presented_fps": {
+        "value": 116.75,
+        "definition": "FX_BENCHMARK_PROTOCOL dedup_presented_fps",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "original_presented_count": {
+        "value": 7007,
+        "definition": "FX_BENCHMARK_PROTOCOL original_presented_count",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "generated_presented_count": {
+        "value": 7003,
+        "definition": "FX_BENCHMARK_PROTOCOL generated_presented_count",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "actual_multiplier": {
+        "value": 1.999429142286285,
+        "definition": "FX_BENCHMARK_PROTOCOL actual_multiplier",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "valid_seconds": {
+        "value": 120,
+        "definition": "FX_BENCHMARK_PROTOCOL valid_seconds",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "presentation_uplift_pct": {
+        "value": 97.40735522051571,
+        "definition": "dedup_presented_fps relative to OFF",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "original_change_pct": {
+        "value": -1.4209341586944313,
+        "definition": "original_presented_fps relative to OFF",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      },
+      "gpu_delta_pct": {
+        "value": 9.474999999999994,
+        "definition": "GPU percentage points",
+        "source": "IORegistry",
+        "window": "bridge 120s",
+        "evidence": "FGon/off-resources.jsonl"
+      },
+      "host_delta_gib": {
+        "value": -0.78045654296875,
+        "definition": "FX worker sampled RSS difference",
+        "source": "macOS ps",
+        "window": "bridge 120s",
+        "evidence": "FGon/off-resources.jsonl"
+      },
+      "fallback_count": {
+        "value": 1,
+        "definition": "in-window FXFG image fallback counter increments",
+        "source": "bound WMTR receipts",
+        "window": "bridge 120s",
+        "evidence": "frames.jsonl"
+      }
+    },
+    "tool": "Proton-FX Compatible 0.3.3-beta.1",
+    "component": "Beta.8 host and cached Guest, DEV 1.11.0 staging",
+    "fallbacks": {
+      "encode_failed": 0,
+      "motion_busy": 0,
+      "motion_timeout_or_missing": 0,
+      "present_deadline_missed": 1,
+      "present_failed": 0,
+      "scene_cut": 0,
+      "source_gpu_failed": 0,
+      "unsupported_extent_or_format": 0
+    },
+    "sha256": {
+      "FGon-resources.jsonl": "3e4519777e969ba59884354c1ab6ce26b3e952e5aed2d8440f2a77852473b3e6",
+      "frames.jsonl": "df22a024e9d51df97474aeed3fecb99532c8838611bf67d429f62f45b2345303",
+      "mem.txt": "51794e16f7d49578af1c69410ccd46e88378bfdd72c6822767a39d2091d58c78",
+      "dev.pyz": "c6969e8bd1a8519edf2b59a38079b90676378a062630a77cd36271a30ad5e76d",
+      "console.log": "afc12ef685487acbddbe131fbc52fafcbac8f2c664b05926a9426ebf490388b8"
+    },
+    "compatibility": {
+      "movement": {
+        "status": "passed",
+        "evidence": "FGon route"
+      },
+      "camera": {
+        "status": "passed",
+        "evidence": "FGon route"
+      },
+      "bridge": {
+        "status": "passed",
+        "evidence": "FGon route"
+      },
+      "rendering": {
+        "status": "passed",
+        "evidence": "FGon route"
+      },
+      "steam_launch": {
+        "status": "passed",
+        "evidence": "Steam 553850 and verified cached variant"
+      },
+      "eac": {
+        "status": "passed",
+        "evidence": "301 before game"
+      },
+      "normal_exit": {
+        "status": "not tested",
+        "evidence": "switched OFF before exit"
+      },
+      "stability": {
+        "status": "passed",
+        "evidence": "continuous 120 s window only"
+      },
+      "fallback": {
+        "status": "partial",
+        "evidence": "OFF restored and target revoked on exit, no forced GPU fault"
+      }
+    },
+    "source": "FX 6a18f3d36c, Beta.8 host CI 49150399479, retained Compatible 0.3.3-beta.1",
+    "dispatcher": "DEV precursor dev.pyz, final probe.pyz checked separately",
+    "comparison_axis": "metalfx"
+  }
+]

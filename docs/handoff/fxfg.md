@@ -1,5 +1,11 @@
 # FXFG · WMTR host MetalFX
 
+## Beta.9 retained installation · 2026-12-14
+
+[DEV bridge evidence](../testing/beta9-fx111/README.md). FX 1.11.0 6a18f3d36c uses a different vendor WMTR digest but the same ABI 1 and 147 slots. All five sealed renderer files changed. Keep the complete verified Compatible 0.3.3-beta.1 inventory. No fresh upgrade from 0.3.2. Verify the vendor library actually opened by the worker because the reused host still labels itself 1.10.1.
+
+Use scripts/stage_beta9_fxfg.py with the extracted verified CI 49150399479 directory for the immutable cache. Build a separate dispatcher with scripts/build_fxfg_entry.py --beta9-dev OUTPUT. PROTON_FX_BETA9=fxfg selects the DEV worker with GPTK disabled and fresh control state. Keep the existing private binding and session-key procedure. The signed cache retains its original dispatcher. The game run used the precursor c6969e8b with cached Guest payload. Final dispatcher 08b6446c passed idle Guest check only. The fresh control directory change also needs integrated rehearsal. Public Beta.8 admission remains unchanged.
+
 ## Delivery compatibility
 
 2026-12-13 · Proton-FX `cec6af6`, launcher `59332c2`, signing preflight `342b995`. The [Beta lock](../../manifests/fxfg-compatible-beta1.json) pairs the signed FX 1.10.1 layer at `62e3371f3a` with the 0.3.2 RF base. All five renderer files differ from 1.9.17. The DEV pair `fe0b3c850949` / `73bb0dbeced0` came from the private advanced renderer. The old proposed Guest expected `6d6c5bea44c3` / `187eb37633f1`. The new dispatcher uses the local official WineMetal pair `8ee1d518f69c` / `4e89e2573e4d`, normalizes the three DXMT markers and preserves the Steam ID and prefix. Native session DXMT `81c06bec6a20` resolves 116 imports, DXGI 17 and WineMetal exposes 147 slots. WinePulse uses b9fe6e8 from run 48963541762. Static ABI checks exclude live calls.

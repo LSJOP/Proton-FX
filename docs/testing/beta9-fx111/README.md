@@ -70,3 +70,41 @@ CPU 为 FX worker 每秒采样的多核合计，GPU 为全机 AGX 利用率。Ho
 ## 恢复与后续
 
 Steam Cloud 在两次启动和退出时均禁用。已恢复并核验 Proton-FX 映射和启动参数，原设置哈希未变。已关闭 DEV。保留独立 Prefix 和备份。先复核 DXMT 游戏内退出与窗口关闭的差异，并跟踪官方 Proton ARM64 的 EAC 兼容性。B 能通过官方校验进入舰桥后再补同条件采样。FX 1.11.0 的 WMTR 哈希与 1.10.1 不同，旧 MetalFX 组件未获新版本运行验证。本轮未启用插帧，未发布。
+
+## 续测 · c03b121 / f24bcb5
+
+以上恢复段只描述首轮 A/B。本次继续使用隔离 DEV。原始材料保留于宿主 .local/evidence/beta9-111/{control,menu,fg} 和 Guest ~/beta9-111-backup/diag，不分发转储、账号信息或游戏文件。
+
+### 官方 B 的兼容性阻塞
+
+B.log（SHA-256 前缀 c5e0e8f9）中 linux64 请求在 20:57:05.304 返回 HTTP 200，05.340 Wine 模块映射失败，06.450 返回 206。日志未给出待映射文件名、errno 或 NTSTATUS，206 是上层结果。实机 Proton 11.0-3 bin-arm64 的 Wine 和 wineserver 为 AArch64 ELF，已安装 EAC Runtime v2/lib64 下 easyanticheat.so、easyanticheat_x64.so 为 x86-64，lib32 下 easyanticheat_x86.so 为 i386。这些是运行库清单，无法确定具体失败文件。
+
+历史 ae00c20 同样在 ARM64 Wine、ARM64EC、FEX、DXMT 出现 206，早期记录还有 Runtime 缺失。744d409 记录经 JE x86-64 Wine 和 RF FEX 通过 301，2556c5a 将其用于 Compatible。未发现已修复 ARM64 映射的证据。本次官方 Rosetta 路径有 Runtime，不能套用缺包结论。不同图形栈重现相同阶段错误，优先怀疑 ARM64 Wine 与 EAC 桥接架构。仅凭 ELF 和 206 无法证明两次底层原因相同。参见 [FX #36](https://github.com/fxgl/steamac/issues/36#issuecomment-6508215754)、[注册路径](https://github.com/fxgl/steamac/blob/v1.11.0/guest/layer/usr/lib/steamac/stage-d3dmetal-tool.py#L93-L100)、[Valve 构建](https://github.com/ValveSoftware/Proton/blob/proton-11.0-3/Makefile.in#L959-L987)。暂停 B，等待上游支持或可定位的加载日志。保留独立 Prefix，未修改游戏、EAC 或验证流程。
+
+### 退出链
+
+|FX / 原厂 WMTR|操作|Wine PID:TID|执行访问异常 → 未处理 409（日志秒）|日志 SHA-256 前缀|
+|---|---|---|---|---|
+|1.10.1|关闭窗口|0154:04fc|149.461 @ 0x2dc80 → 150.462|control.log 8ef07d90|
+|1.11.0|关闭窗口|0154:065c|268.199 @ 0x2dd80 → 269.180|A.log 179d26ca|
+|1.11.0|菜单退出|0154:0520|201.110 @ 0x2dd80 → 202.063|stock.log 609b9b0f|
+
+同一 DXMT 4ca25f26、WineMetal 4e89e257。三次 0xc0000005 的参数 0 为 8，参数 1 为上表地址。old.dmp 和 stock.dmp 的 ExceptionStream 也记录首次异常。可用的首次异常栈按展开顺序如下，偏移为十六进制。
+
+    unknown → PartyWin.dll+B93D4 → +1AB940 → +1AC157
+    → WINHTTP.dll+16CCB → +14638 → +1C0E7
+    → ntdll+6D79A → +6C628 → kernel32+11649 → ntdll+10E0F
+
+随后同线程 0xc0000409 @ 0x14134c031 flags 1。未取得 409 自身的完整栈和 Fast Fail 子码，不能把 flags 或前次参数当子码。优先调查 PartyWin 与 Wine WINHTTP 异步回调在退出时的生命周期。无证据判定栈溢出、音频或图形析构引起故障。旧版也复现，菜单退出未解决。原厂菜单测试约 05:33:35 游戏消失，仍见 winedevice，随后错误报告进程，05:33:46 Steam 移除 553850、外层退出码 0。未证明所有资源按正常顺序释放。可用 python3 scripts/compatible_exit_trace.py < 单轮日志 提取同线程两秒内的前序异常，依然需要核对所属进程。未屏蔽崩溃或强制结束游戏。
+
+### 舰桥前间隔
+
+首轮 5361 ms 内 FX 在约 2.2 和 3.7 秒记录 GPU 空闲，Guest 仍约占 3.6 核。1.10.1 同阶段 5334 ms，old.process 的 18 个采样主线程 5042 在 ntsync_schedule，渲染线程 5158 可运行，DXMT 5140/5141 等待 futex，audio_client_ma 在 poll，FAudio 等待 ntsync。FXFG 会话亦有 5526 ms。符合场景切换中暂时停止呈现的特征，尚未定位等待对象、加载或释放耗时。不能认定为单次 GPU 渲染耗时或纯统计错误。[FrameMeter](https://github.com/fxgl/steamac/blob/v1.11.0/host/launcher/Sources/steamac-vm/GameStats.swift#L274-L299) 保留最大值，超过一秒不进入直方图。上述间隔均在舰桥采样前。
+
+### DXMT FXFG 单独对照
+
+[Markdown](metalfx.md) · [CSV](metalfx.csv) · [JSON](metalfx.json)。同一进程、相同画质，先 OFF 再 ON，分别预热并测 120 秒。各四段 30 秒，包含前后移动和转镜，视角存在偏差。沿用 60 上限。此处 OFF 仍经 FXFG 组件，不能替代首轮原厂 A。WMTR 回执按 worker、nonce、会话及 1920×1080 前台层核验，以 updated_at 和 closed_at 对齐时钟。按帧类型与 ID 去重，再对实际呈现时间去重。最低和最高为逐秒计数，中位数为中位帧间隔的倒数，1% Low 为最慢 1% 间隔均值的倒数。
+
+EAC 301 后 PID 4826 获准，05:17:37 开启，05:20:08 关闭，05:21:10 层解绑并撤销准入，05:21:12 游戏消失，05:21:14 Steam 移除，quit.log fddbbf4c 未见未处理异常。仅此轮正常，不能推断 FXFG 修复退出。ON 一次 present_deadline_missed，GPU 均值 88.31% → 97.78%，原始渲染下降 2.57%，原始呈现下降 1.42%，去重呈现增加 97.41%。未验证持续倍频、强制故障或启动器端到端操作。优先测量生成任务排队和呈现期限，再决定是否调整调度。
+
+核对 Steam 工具和启动参数后，按 DEV 测试前 state.tgz 中对应 Prefix 的设置恢复三项浮点序列化漂移（恢复后 SHA-256 前缀 2f19d909）。与首轮记录 d0cc9984 不同，不声称跨轮字节一致。已关闭 DEV 并确认磁盘释放。

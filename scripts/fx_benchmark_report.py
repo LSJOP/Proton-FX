@@ -105,9 +105,17 @@ def matching(records):
         return False
     a, b = records
     ae, be = (row.get("comparison_conditions", {}) for row in records)
+    keys = MATCH_KEYS
+    # Only a declared, same-stack FXFG experiment may vary MetalFX.
+    if a.get("comparison_axis") == b.get("comparison_axis") == "metalfx":
+        if (ae.get("metalfx"), be.get("metalfx")) != ("OFF", "ON"):
+            return False
+        if not ae.get("runtime_stack") or ae["runtime_stack"] != be.get("runtime_stack"):
+            return False
+        keys = tuple(k for k in MATCH_KEYS if k != "metalfx")
     return (
         all(k in ae and k in be and ae[k] is not None and ae[k] != "" and ae[k] == be[k]
-            for k in MATCH_KEYS)
+            for k in keys)
         and a.get("valid") is True and b.get("valid") is True
         and metric(a, "performance", "valid_seconds")[0] is not None
         and metric(a, "performance", "valid_seconds")[0] == metric(b, "performance", "valid_seconds")[0]
