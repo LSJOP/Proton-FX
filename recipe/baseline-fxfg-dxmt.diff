@@ -1,0 +1,69 @@
+diff --git a/src/d3d11/d3d11_swapchain.cpp b/src/d3d11/d3d11_swapchain.cpp
+index 4aba50e..ced480a 100644
+--- a/src/d3d11/d3d11_swapchain.cpp
++++ b/src/d3d11/d3d11_swapchain.cpp
+@@ -1,4 +1,7 @@
+ #include "d3d11_swapchain.hpp"
++#ifdef FXFG_DEV_DXMT_PROVENANCE
++#include "FXFGDevDXMTCompanion.h"
++#endif
+ #include "com/com_guid.hpp"
+ #include "config/config.hpp"
+ #include "d3d11_private.h"
+@@ -132,7 +135,17 @@ public:
+       monitor_(wsi::getWindowMonitor(hWnd)),
+       hud(WMT::DeveloperHUDProperties::instance()) {
+ 
++#ifdef FXFG_DEV_DXMT_PROVENANCE
++    const auto fxfg_before = fxfg_dxmt_sample_own_window((uintptr_t)hWnd);
++#endif
+     native_view_ = WMT::CreateMetalViewFromHWND((intptr_t)hWnd, pDevice->GetMTLDevice(), layer_weak_);
++#ifdef FXFG_DEV_DXMT_PROVENANCE
++    const auto fxfg_after = fxfg_dxmt_sample_own_window((uintptr_t)hWnd);
++    if (fxfg_dxmt_capture_create(&fxfg_provenance_, GetCurrentProcessId(), fxfg_before,
++                                 fxfg_after, (uintptr_t)hWnd,
++                                 (obj_handle_t)native_view_, (obj_handle_t)layer_weak_) == FXFG_DXMT_EXACT)
++      (void)fxfg_dev_dxmt_event(72, &fxfg_provenance_); // never gate normal rendering
++#endif
+ 
+     if (!native_view_) {
+       ERR("Failed to create metal view, it seems like your Wine has no exported symbols needed by DXMT.");
+@@ -208,6 +221,10 @@ public:
+   };
+ 
+   ~MTLD3D11SwapChain() {
++#ifdef FXFG_DEV_DXMT_PROVENANCE
++    (void)fxfg_dev_dxmt_event(73, &fxfg_provenance_);
++    fxfg_dxmt_capture_release(&fxfg_provenance_);
++#endif
+     device_context_->WaitUntilGPUIdle();
+     WMT::ReleaseMetalView(native_view_);
+     native_view_ = {};
+@@ -1074,6 +1091,9 @@ private:
+   Com<IMTLDXGIDevice> dxgi_device_;
+   WMT::Object native_view_;
+   WMT::MetalLayer layer_weak_;
++#ifdef FXFG_DEV_DXMT_PROVENANCE
++  fxfg_dxmt_provenance fxfg_provenance_{};
++#endif
+   ULONG presentation_count_;
+   bool submit_before_present_ = true;
+   DXGI_SWAP_CHAIN_DESC1 desc_;
+diff --git a/src/d3d11/meson.build b/src/d3d11/meson.build
+index 948db2a..ef93885 100644
+--- a/src/d3d11/meson.build
++++ b/src/d3d11/meson.build
+@@ -38,11 +38,12 @@ d3d10_src = [
+   '../d3d10/d3d10_view.cpp',
+ ]
+ 
+-d3d11_ld_args      = ['-L' + windows_native_install_dir] # a nice trick to force relink
++d3d11_ld_args      = ['-L' + windows_native_install_dir, '-Wl,--no-insert-timestamp'] # a nice trick to force relink
+ d3d11_link_depends = []
+ 
+ d3d11_dll = shared_library('d3d11', d3d11_src, d3d10_src, d3d11_res,
+   name_prefix         : '',
++  cpp_args            : ['-I/ABSOLUTE_RELEASE_SOURCE/recipe', '-DFXFG_DEV_DXMT_PROVENANCE=1', '-DFXFG_GUEST_WINDOW_SESSION=1'],
+   dependencies        : [ 
+     dxgi_dep, 
+     dxbc_parser_dep,
