@@ -50,6 +50,7 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
     dispatch_queue_t _presentThread;
     BOOL _busy;
     BOOL _stopped;
+    CFTimeInterval _lastImageEndpointAt; // Owned by the serial presentation queue.
     NSMutableArray<dispatch_block_t> *_drainCallbacks;
 }
 
@@ -234,16 +235,22 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
     [realDrawable addPresentedHandler:^(id<MTLDrawable> drawable) {
         feedback(NO, drawable.presentedTime);
     }];
+    const double now = CACurrentMediaTime();
+    // Without a midpoint there is no reason to reserve a display slot for it.
+    // Keep the planned deadline if an earlier original is still scheduled:
+    // a fresh ASAP presentation must not overtake a waiting original.
+    const double endpoint = imageMode && !submittedMidpoint && _lastImageEndpointAt <= now ? 0 : realAt;
+    if (imageMode) _lastImageEndpointAt = endpoint;
     if (realAt > 0) {
-        if (realAt > CACurrentMediaTime())
-            [realBuffer presentDrawable:realDrawable atTime:realAt];
+        if (endpoint > now)
+            [realBuffer presentDrawable:realDrawable atTime:endpoint];
         else
             [realBuffer presentDrawable:realDrawable];
     } else if (interval > 0)
         [realBuffer presentDrawable:realDrawable afterMinimumDuration:generated ? interval / 2 : interval];
     else
         [realBuffer presentDrawable:realDrawable];
-    fxfg_trace_event(realBuffer,"real_commit",realAt,0);
+    fxfg_trace_event(realBuffer,"real_commit",endpoint,0);
     [realBuffer commit];
     [realBuffer waitUntilCompleted];
     fxfg_trace_event(realBuffer,"present_gpu_done",realBuffer.GPUStartTime,realBuffer.GPUEndTime);
