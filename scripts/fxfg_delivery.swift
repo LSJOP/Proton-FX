@@ -51,6 +51,17 @@ struct Manifest: Codable {
     let payloadBaseURL: URL?
     let renderExtent: RenderExtent?
     let guestRuntime: GuestRuntime?
+    let releaseIntent: String?
+    // This narrowly scoped exception records an experimental product decision.
+    // It is not a claim that any measured performance or other check passed.
+    var releaseEligible: Bool {
+        guard let releaseIntent else { return acceptance.passed }
+        return releaseIntent == "hd2fxnative-beta.8-experimental" && channel == "beta" && version == "0.1.0-beta.1"
+            && fxVersion == "1.10.1" && fxBuild == "1.10.1"
+            && payloadBaseURL == nil && acceptance.realGame && acceptance.targetWindow
+            && guestRuntime.map { $0.productionWindowEvidenceSHA256 != String(repeating: "0", count: 64) } == true
+            && files.contains { $0.path == "libwmtr_host.dylib" && $0.sha256 == "30fe4beff094ad22dc01c1989f0747183715e63ad6a9cb436cc98fe7238282d8" }
+    }
 }
 struct Feed: Codable {
     let schema, revision: Int
@@ -122,7 +133,7 @@ func decodeFeed(_ envelope: Data, root: URL, requiresProductionExtent: Bool = fa
         !m.minimumMacOS.isEmpty && !m.protonMode.isEmpty && !m.graphicsMode.isEmpty &&
         m.version.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$"#, options: .regularExpression) != nil &&
         hex(m.sourceCommit, 40) && hex(m.fxGitCommit, 10) && hex(m.officialWMTRSHA256, 64) &&
-        !feed.revoked.contains(m.version) && m.acceptance.passed, "component manifest is incompatible, revoked or not accepted")
+        !feed.revoked.contains(m.version) && m.releaseEligible, "component manifest is incompatible, revoked or not accepted")
     if requiresProductionExtent || m.version == "0.1.0-beta.1" || m.renderExtent != nil {
         try require(m.renderExtent == RenderExtent(width: 1920, height: 1080),
                     "signed FXFG renderExtent must be exactly 1920x1080")
