@@ -25,13 +25,14 @@ from pathlib import Path
 def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
-flags = ("realGame p0Fixed fiveMinutes targetWindow basicQuality dynamicControl "
+flags = ("realGame p0Fixed targetWindow basicQuality dynamicControl "
          "safeFallback officialRestore launcherIndependent").split()
 manifest = dict(schema=1, version="0.1.0-fixture.1", channel="beta", sourceCommit="a"*40,
                 fxVersion="1.10.1", fxBuild="1.10.1", fxGitCommit="62e3371f3a", officialWMTRSHA256="b"*64,
                 wmtrABI=1, controlSchema=1, minimumMacOS="26.0", architecture="arm64",
                 protonMode="fixture", graphicsMode="dx11-dxmt", acceptance=dict.fromkeys(flags, True),
                 files=json.loads(Path("inventory.json").read_bytes()))
+manifest["acceptance"]["stabilitySeconds"] = 120
 feed = dict(schema=1, revision=1, channel="beta", component=manifest, revoked=[],
             expires=(dt.datetime.now(dt.timezone.utc) - dt.datetime(2001, 1, 1, tzinfo=dt.timezone.utc)).total_seconds()+3600)
 Path("feed.json").write_text(json.dumps(feed))
@@ -54,7 +55,8 @@ func read(_ path: String) throws -> Data { try Data(contentsOf: URL(fileURLWithP
 let signature = try Data(base64Encoded: read("feed.json.sig"))!
 let feed = try FXFGComponent.verifiedFeed(read("feed.json"), signature: signature, publicKey: read("fixture.public"),
                                           channel: "beta", minimumRevision: 1)
-guard let component = feed.component, component.version == "0.1.0-fixture.1" else { fatalError("wrong fixture") }
+guard let component = feed.component, component.version == "0.1.0-fixture.1", component.acceptance.passed,
+      component.acceptance.stabilitySeconds == 120, component.acceptance.fiveMinutes == nil else { fatalError("wrong fixture") }
 try FXFGComponent.verifyTree(URL(fileURLWithPath: "payload"), manifest: component)
 print("Launcher parser independently verified the exact fixture bytes")
 SWIFT

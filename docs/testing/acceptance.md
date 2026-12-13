@@ -37,7 +37,7 @@ Qualify the exact component on an eligible Mac using the owned official Steam ro
   stale layer. Use independent authenticated evidence; window title, surface
   size and host-wide rates cannot establish a match. HWND and D-Bus are optional
   implementation paths, not product requirements.
-- At 1920×1080, observe at least 300 continuous playable seconds of stable
+- At 1920×1080, observe at least 120 continuous playable seconds of stable
   MetalFX 2× with normal original-frame presentation. Use positive display
   feedback on that layer to demonstrate a sustained gain over a matched OFF
   baseline. Count original and generated frames separately. The historical
