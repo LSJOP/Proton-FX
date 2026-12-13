@@ -90,6 +90,16 @@ kernel void fxfg_image_compare(texture2d<float,access::read> a [[texture(0)]],
  if(any(p>=uint2(64))) return;
  uint2 at=min(uint2((float2(p)+.5)/64*float2(a.get_width(),a.get_height())),uint2(a.get_width()-1,a.get_height()-1));
  float3 delta=abs(a.read(at).rgb-b.read(at).rgb);
+#if defined(FXFG_BRIDGE_OCCLUSION_GUARD)
+ // DEV only. The existing host rejects scores >2048. For the 1080p
+ // image approximation, prefer an original over a risky midpoint when
+ // more than 128 of 4096 sites change substantially in one interval.
+ if (a.get_width()==1920 && a.get_height()==1080) {
+    if (!all(isfinite(delta)) || max(delta.r,max(delta.g,delta.b))>.075f)
+       atomic_fetch_add_explicit(changed,16,memory_order_relaxed);
+    return;
+ }
+#endif
  if (!all(isfinite(delta)) || max(delta.r,max(delta.g,delta.b))>.25)
     atomic_fetch_add_explicit(changed,1,memory_order_relaxed);
 }

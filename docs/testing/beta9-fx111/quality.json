@@ -1,0 +1,135 @@
+{
+  "scope": "Visual review only. Receipt batches updated in first six seconds from each recording mark. PNG hashes refer to one burst sample. No frame attribution or performance claims.",
+  "runs": [
+    {
+      "clip": "OFF.mov",
+      "sha256": "274cd3bfccac5ed90584dfabbb6b172bfbff0c5b6a5263878d29bcabcf0e8a49",
+      "mark_epoch": 1797198615.145078,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 0,
+      "scene_cut_delta": 0
+    },
+    {
+      "clip": "pan.mov",
+      "sha256": "0b9085c98b30dd17516ea76090c2235d5dfc2aebf88b4a1ac339667d7406a03e",
+      "mark_epoch": 1797198641.860598,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 0,
+      "scene_cut_delta": 0
+    },
+    {
+      "clip": "switch.mov",
+      "sha256": "72d31a1fdde55bc0ec1e3751cfc141fba7f7d4b1b96bf31399210dee614c085d",
+      "mark_epoch": 1797198658.532361,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 153,
+      "scene_cut_delta": 0
+    },
+    {
+      "clip": "ON.mov",
+      "sha256": "a2b140b585a20accd2e3b96a214c30270330277793923b8c59d6fae2f44c446a",
+      "mark_epoch": 1797198677.721538,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 274,
+      "scene_cut_delta": 0
+    },
+    {
+      "clip": "nearOFF.mov",
+      "sha256": "1b80655f655e9a1983472593f31d37aec6e032043e4e7709226c3029d42f209d",
+      "mark_epoch": 1797198711.633746,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 0,
+      "scene_cut_delta": 0
+    },
+    {
+      "clip": "nearON.mov",
+      "sha256": "e3c226a70d545d54936721bd8f90427a05327fbf24b925c587bb6dcf97e5338e",
+      "mark_epoch": 1797198721.853777,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 239,
+      "scene_cut_delta": 0
+    },
+    {
+      "clip": "proofON-5.png",
+      "sha256": "2b7a2ed85d0cd8a49c9f64610e2ae6b9354758006b3e54c57a5f04eeb7cbf4c0",
+      "mark_epoch": 1797198765.360499,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 343,
+      "scene_cut_delta": 0
+    },
+    {
+      "clip": "proofOFF-5.png",
+      "sha256": "7b9c60ad870e26c41007cc48cabcaf6c59756e461e614cb2cd8abe2ef47c568a",
+      "mark_epoch": 1797198777.22863,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 0,
+      "scene_cut_delta": 0
+    },
+    {
+      "clip": "retest/turnOFF.mov",
+      "sha256": "a76a8b08aa7a31bbea14129eb24d48cf6596e24f073856be071ba18acbb1ec25",
+      "mark_epoch": 1797199038.534434,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 0,
+      "scene_cut_delta": 0
+    },
+    {
+      "clip": "retest/turnON.mov",
+      "sha256": "0ee6386024b7fcd8391c9fd09e33f69758992a957648640ef6ad974f830fb1bc",
+      "mark_epoch": 1797199048.0731719,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 26,
+      "scene_cut_delta": 329
+    },
+    {
+      "clip": "retest/levelOFF.mov",
+      "sha256": "09cabee9fcfb9b18db9c8c2e4091190ec17eb94287552decb32d053cd836de13",
+      "mark_epoch": 1797199088.069577,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 0,
+      "scene_cut_delta": 0
+    },
+    {
+      "clip": "retest/levelON.mov",
+      "sha256": "e4a3ef1055910591b3107d19961a1b5acbfd66193eff26cda904cf01fd026c5c",
+      "mark_epoch": 1797199097.6851048,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 14,
+      "scene_cut_delta": 340
+    },
+    {
+      "clip": "retest/settle.mov",
+      "sha256": "ed5b83a495fa460b8df69513dd272a93ce3b663ad1f507e75d71da20a915d2ab",
+      "mark_epoch": 1797199106.533312,
+      "receipt_batches": 24,
+      "admitted": true,
+      "loss": false,
+      "generated_events": 172,
+      "scene_cut_delta": 0
+    }
+  ]
+}
