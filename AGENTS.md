@@ -78,3 +78,7 @@ Use the root `VERSION` for shared Proton-FX SemVer. Keep the Steam tool IDs and 
 
 
 FX Steam Launcher owns VM and Metal host services. Proton-FX owns the Steam tool and its Wine, wineserver, FEX, DX11, DXMT and WineMetal components, title profiles, component locks and upgrade checks. The 绝地潜兵2 FX启动器 owns deployment, tool selection and observable status. Keep the launcher out of Proton-FX title argument and DLL configuration. Confirm runtime results with loaded modules, and preserve the original Steam tool mapping before switching in DEV.
+
+## Shared runtime evidence (Beta.9 and later)
+
+Follow [the shared FX test protocol](docs/testing/FX_BENCHMARK_PROTOCOL.md). For Beta.9 compare the two complete FX 1.11.0 DX11 1080p solutions with MetalFX off; do not change the Beta.8 or Stable baseline. Keep matching conditions and one canonical evidence record, and render Markdown, CSV and JSON/JSONL from it. Record unsupported observations as N/A. An ordinary 120-second performance comparison is not a release gate.
