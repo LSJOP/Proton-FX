@@ -27,6 +27,10 @@ int main(void)
     assert(fxfg_companion_path('G', 1000, info, FXFG_GUEST_PE, wide, strlen(expected) + 1));
     ascii(wide, rendered);
     assert(strcmp(rendered, expected) == 0);
+    for (size_t i = 0; i <= strlen(rendered); ++i)
+        if (rendered[i] == 0 || rendered[i] == 92)
+            assert(fxfg_guest_mount_index(i, strlen(rendered)) == (rendered + i == strstr(rendered, "\\companion")));
+    assert(!fxfg_guest_mount_index(SIZE_MAX, 0));
     assert(!fxfg_companion_path('G', 1000, info, FXFG_GUEST_PE, wide, strlen(expected)));
     assert(wide[0] == 0);
     assert(fxfg_companion_path('H', UINT32_MAX, info, FXFG_GUEST_UNIX, wide, 100));

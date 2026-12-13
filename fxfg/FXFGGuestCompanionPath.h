@@ -9,6 +9,14 @@
  * same UID/session token as the Guest broker. No arbitrary root or filename
  * is accepted. This does not establish the DOS drive mapping, hash a binary,
  * or authorize a load; the caller must still do those checks. */
+/* The only possible mount boundary precedes these two fixed suffixes.
+ * No other parent, companion directory or file can be a reparse point. */
+static inline bool fxfg_guest_mount_index(size_t end, size_t length)
+{
+    return end < length && (length - end == sizeof("\\companion\\fxfg_window_v1.dll") - 1
+                         || length - end == sizeof("\\companion\\fxfg_window_v1.so") - 1);
+}
+
 enum fxfg_guest_role {
     FXFG_GUEST_PE,
     FXFG_GUEST_UNIX,

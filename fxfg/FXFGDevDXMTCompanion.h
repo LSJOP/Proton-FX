@@ -4,9 +4,35 @@
 #include "FXFGDevWinePair.h"
 
 #ifdef _WIN32
-/* Require an absolute, canonical, non-reparse path. The signed DEV recipe
- * verifies the regular files and compiles its approved component root as a
- * literal for both modules. No environment/registry/current-directory lookup. */
+#if defined(FXFG_GUEST_WINDOW_SESSION)
+#include "FXFGGuestCompanionPath.h"
+/* Wine d360cd46 reports a device boundary as a mount-point reparse tag.
+ * Only the generated session directory is shared into the Steam runtime.
+ * Check the name without following links and independently query its handle. */
+static inline bool fxfg_guest_mount(const WCHAR *path, DWORD end, DWORD length)
+{
+    if (!fxfg_guest_mount_index(end, length)) return false;
+    WIN32_FIND_DATAW entry;
+    HANDLE search = FindFirstFileW(path, &entry);
+    if (search == INVALID_HANDLE_VALUE) return false;
+    FindClose(search);
+    if (entry.dwReserved0 != IO_REPARSE_TAG_MOUNT_POINT
+        || !(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return false;
+    HANDLE dir = CreateFileW(path, FILE_READ_ATTRIBUTES,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING,
+        FILE_FLAG_OPEN_REPARSE_POINT | FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (dir == INVALID_HANDLE_VALUE) return false;
+    FILE_ATTRIBUTE_TAG_INFO tag;
+    const bool valid = GetFileInformationByHandleEx(dir, FileAttributeTagInfo, &tag, sizeof tag)
+        && (tag.FileAttributes & FILE_ATTRIBUTE_DIRECTORY)
+        && (tag.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT)
+        && tag.ReparseTag == IO_REPARSE_TAG_MOUNT_POINT;
+    CloseHandle(dir);
+    return valid;
+}
+#endif
+
+/* Called only with the canonical generated PE/Unix paths or fixed DEV paths. */
 static inline bool fxfg_dev_approved_path(const WCHAR *path)
 {
     if (!(((path[0] >= 'A' && path[0] <= 'Z') || (path[0] >= 'a' && path[0] <= 'z'))
@@ -19,15 +45,21 @@ static inline bool fxfg_dev_approved_path(const WCHAR *path)
         const WCHAR save = full[i];
         full[i] = 0;
         const DWORD attr = GetFileAttributesW(full);
+        if (attr == INVALID_FILE_ATTRIBUTES || (!!save != !!(attr & FILE_ATTRIBUTE_DIRECTORY)))
+            return false;
+        if (attr & FILE_ATTRIBUTE_REPARSE_POINT) {
+#if defined(FXFG_GUEST_WINDOW_SESSION)
+            if (!save || !fxfg_guest_mount(full, i, n)) return false;
+#else
+            return false;
+#endif
+        }
         full[i] = save;
-        if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_REPARSE_POINT)
-            || (!!save != !!(attr & FILE_ATTRIBUTE_DIRECTORY))) return false;
     }
     return true;
 }
 
 #if defined(FXFG_GUEST_WINDOW_SESSION)
-#include "FXFGGuestCompanionPath.h"
 #if defined(FXFG_DEV_DXMT_COMPONENT_ROOT)
 #error Choose exactly one companion scope.
 #endif
@@ -60,25 +92,13 @@ static inline bool fxfg_guest_windows_component(enum fxfg_guest_role role, WCHAR
 #endif
 
 #if defined(FXFG_GUEST_WINDOW_SESSION) && defined(FXFG_DEV_DXMT_PROVENANCE)
-/* Bounded refusal diagnostics only. No handles, session values or paths are
- * logged. Never use the diagnostic as proof. Keep it outside the signed pair. */
+/* Fixed categories in the existing Wine debug stream, no session material. */
 static inline void fxfg_guest_refusal(unsigned phase)
 {
     const DWORD saved = GetLastError();
-    WCHAR path[MAX_PATH];
-    if (phase <= 9 && fxfg_guest_windows_component(FXFG_GUEST_PE, path)
-        && fxfg_dev_approved_path(path)) {
-        const int size = lstrlenW(path) - lstrlenW(L"companion\\fxfg_window_v1.dll");
-        if (size > 0 && size < MAX_PATH - 9) {
-            lstrcpyW(path + size, L"refusal0");
-            path[size + 7] += (WCHAR)phase;
-            /* Lifetime bounded by the refusing process. Do not overwrite. */
-            static HANDLE marker = INVALID_HANDLE_VALUE;
-            if (marker == INVALID_HANDLE_VALUE)
-                marker = CreateFileW(path, DELETE, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL,
-                    CREATE_NEW, FILE_FLAG_DELETE_ON_CLOSE | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
-        }
-    }
+    char message[] = "FXFG window refusal 0";
+    message[sizeof message - 2] = (char)('0' + phase);
+    OutputDebugStringA(message);
     SetLastError(saved);
 }
 #endif
@@ -120,6 +140,9 @@ static inline bool fxfg_dev_dxmt_event(unsigned call, const struct fxfg_dxmt_pro
                 if (!event) FreeLibrary(dll);
             }
         }
+#if defined(FXFG_GUEST_WINDOW_SESSION) && defined(FXFG_DEV_DXMT_PROVENANCE)
+        else fxfg_guest_refusal(scoped ? 8 : 9);
+#endif
         selected = event ? 2 : -1;
         InterlockedExchange(&state, selected);
     }
