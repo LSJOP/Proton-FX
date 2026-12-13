@@ -334,6 +334,8 @@ void fxfg_control_start(void) {
                 qualified[@"host_aggregate_fps"]=aggregate;
                 qualified[@"fps_scope"]=@"unbound";
                 NSDictionary *sessionReceipts = fxfg_session_drain();
+                if (!traceOnlyWhileEnabled && !shouldEnable && [sessionReceipts[@"off_feedback_gap"] boolValue])
+                    fxfg_trace_dump("bound_off_feedback_below_floor");
                 if (sessionReceipts) qualified[@"wmtr_session_receipts"] = sessionReceipts;
                 qualified[@"game_stream_id"]=NSNull.null;
                 qualified[@"original_render_fps"]=NSNull.null;

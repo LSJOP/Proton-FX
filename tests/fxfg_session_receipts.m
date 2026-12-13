@@ -47,6 +47,11 @@ int main(int argc, const char *argv[]) {
         for (unsigned i = 0; i < 40; ++i)
             NSCAssert(fxfg_off_sample(&p, 1+i*.25, 1.25+i*.25, 15, 15, true) == (i == 39),
                       @"Require ten seconds of continuous real OFF samples");
+        NSCAssert(fxfg_off_feedback_gap(&p, 11, 11.25, 15, 1, true), @"Capture OFF feedback collapse");
+        NSCAssert(!fxfg_off_feedback_gap(&p, 11, 11.25, 15, 5, true), @"At floor");
+        NSCAssert(!fxfg_off_feedback_gap(&p, 11, 11.25, 4, 0, true), @"Source also stalled");
+        NSCAssert(!fxfg_off_feedback_gap(&p, 11, 11.25, 15, 0, false), @"Invalid proof");
+        NSCAssert(!fxfg_off_feedback_gap(&p, 12, 12.25, 15, 0, true), @"Discontinuous");
         NSCAssert(!fxfg_off_sample(&p, 11, 11.25, 15, 0, true) && !p.layer, @"Submission alone is insufficient");
         p.layer = 1;
         NSCAssert(!fxfg_off_sample(&p, 1, 1.25, 4, 15, true) && !p.layer, @"Render floor");

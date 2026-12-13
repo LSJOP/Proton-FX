@@ -241,6 +241,7 @@ NSDictionary *fxfg_session_drain(void) {
     const BOOL devTagValid = devTagsEnabled && !devTags.invalid && !dropped;
     const double closed = CACurrentMediaTime();
     const double opened = openedAt;
+    BOOL feedbackGap = NO;
     if (sessionMode && off.layer) {
         BOOL valid = !gate.layer && !dropped && batch - off.proof <= 5 &&
                      off.proof > gate.lastSequence && uniqueLive(off.layer, closed);
@@ -254,6 +255,7 @@ NSDictionary *fxfg_session_drain(void) {
                 if (r.frame.frame > off.real) { off.real = r.frame.frame; ++shown; }
             } else valid = NO;
         }
+        feedbackGap = fxfg_off_feedback_gap(&off, opened, closed, rendered, shown, valid);
         fxfg_off_sample(&off, opened, closed, rendered, shown, valid);
     }
     openedAt = closed;
@@ -288,6 +290,11 @@ NSDictionary *fxfg_session_drain(void) {
     NSDictionary *status = @{@"scope": @"unqualified_wmtr_receipts", @"sequence": @(batch),
                             @"loss": @(dropped), @"opened_at": @(opened),
                             @"closed_at": @(closed), @"layers": layers, @"frames": frames};
+    if (feedbackGap && getenv("PROTON_FX_FXFG_TRACE")) {
+        NSMutableDictionary *diagnostic = [status mutableCopy];
+        diagnostic[@"off_feedback_gap"] = @YES;
+        return diagnostic;
+    }
     if (!devTagsEnabled || sessionMode) return status;
     NSMutableDictionary *devStatus = [status mutableCopy];
     devStatus[@"dev_attach_tags_valid"] = @(devTagValid);

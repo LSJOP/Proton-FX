@@ -47,6 +47,16 @@ typedef struct {
     double since, last;
 } FXFGOffProof;
 
+// Diagnostic only. Capture a broken, already-running OFF baseline before
+// fxfg_off_sample clears its history. Never treat submissions as presentation.
+static inline bool fxfg_off_feedback_gap(const FXFGOffProof *p, double opened, double closed,
+                                          unsigned rendered, unsigned shown, bool valid) {
+    const double dt = closed - opened;
+    return valid && p->layer && p->since > 0 && p->last == opened &&
+           opened - p->since >= 2 && dt > 0 && dt <= 2 &&
+           rendered >= 20 * dt && shown < 20 * dt;
+}
+
 static inline bool fxfg_off_sample(FXFGOffProof *p, double opened, double closed,
                                    unsigned rendered, unsigned shown, bool valid) {
     const double dt = closed - opened;
