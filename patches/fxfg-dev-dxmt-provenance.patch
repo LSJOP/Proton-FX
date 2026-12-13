@@ -8,7 +8,7 @@
  #include "com/com_guid.hpp"
  #include "config/config.hpp"
  #include "d3d11_private.h"
-@@ -132,7 +135,17 @@
+@@ -132,7 +135,21 @@
        monitor_(wsi::getWindowMonitor(hWnd)),
        hud(WMT::DeveloperHUDProperties::instance()) {
 
@@ -22,11 +22,15 @@
 +                                 fxfg_after, (uintptr_t)hWnd,
 +                                 (obj_handle_t)native_view_, (obj_handle_t)layer_weak_) == FXFG_DXMT_EXACT)
 +      (void)fxfg_dev_dxmt_event(72, &fxfg_provenance_); // never gate normal rendering
++#if defined(FXFG_GUEST_WINDOW_SESSION)
++    else
++      fxfg_guest_refusal(7);
++#endif
 +#endif
 
      if (!native_view_) {
        ERR("Failed to create metal view, it seems like your Wine has no exported symbols needed by DXMT.");
-@@ -208,6 +221,10 @@
+@@ -208,6 +225,10 @@
    };
 
    ~MTLD3D11SwapChain() {
@@ -37,7 +41,7 @@
      device_context_->WaitUntilGPUIdle();
      WMT::ReleaseMetalView(native_view_);
      native_view_ = {};
-@@ -1074,6 +1091,9 @@
+@@ -1074,6 +1095,9 @@
    Com<IMTLDXGIDevice> dxgi_device_;
    WMT::Object native_view_;
    WMT::MetalLayer layer_weak_;

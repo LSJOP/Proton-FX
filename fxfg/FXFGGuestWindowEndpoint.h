@@ -5,6 +5,17 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* Only accept the private Steam layout when both parent directories are
+ * private and the socket matches the broker's own trusted /run tree. */
+static inline bool fxfg_runtime_parents(unsigned uid, unsigned run_uid, unsigned run_mode,
+                                        unsigned user_uid, unsigned user_mode, bool broker_match)
+{
+    if (!uid) return false;
+    if (!run_uid && !user_uid) return !((run_mode | user_mode) & 022);
+    return broker_match && run_uid == uid && user_uid == uid
+        && (run_mode & 07777) == 0700 && (user_mode & 07777) == 0700;
+}
+
 /* These are launch-supplied hints, never proof of the renderer or the peer.
  * Parse a fixed token and a canonical PID before asking the kernel. */
 static inline bool fxfg_guest_endpoint_request(const char *token, const char *pid_text,

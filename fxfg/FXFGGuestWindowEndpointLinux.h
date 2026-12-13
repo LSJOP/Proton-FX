@@ -19,6 +19,24 @@ static inline bool fxfg_private_endpoint_child(const char *path, uid_t uid, mode
         && result->st_uid == uid && !(result->st_mode & 077);
 }
 
+static inline bool fxfg_broker_socket(int pid, uid_t uid, const char *socket_path,
+                                      const struct stat *original)
+{
+    char path[160];
+    struct stat node;
+    const char *parts[] = {"/run", "/run/user", socket_path};
+    for (unsigned i = 0; i < 3; ++i) {
+        const int n = snprintf(path, sizeof path, "/proc/%d/root%s", pid, parts[i]);
+        if (n <= 0 || (size_t)n >= sizeof path) return false;
+        if (i == 2)
+            return fxfg_private_endpoint_child(path, uid, S_IFSOCK, &node)
+                && node.st_dev == original->st_dev && node.st_ino == original->st_ino;
+        if (lstat(path, &node) || !S_ISDIR(node.st_mode) || node.st_uid || (node.st_mode & 022))
+            return false;
+    }
+    return false;
+}
+
 /* This only establishes the outbound half of the existing bounded graphics
  * witness channel. The receiving broker still has to authenticate the title,
  * loaded variant, VM boot and window, and issue/revoke Host admission. */
@@ -37,9 +55,8 @@ static inline int fxfg_guest_window_endpoint(void)
     if (b <= 0 || (size_t)b >= sizeof base || d <= 0 || (size_t)d >= sizeof dir
         || n <= 0 || (size_t)n >= sizeof address.sun_path) return -1;
     struct stat system_run, system_user, owner, scope, original, current;
-    if (lstat("/run", &system_run) || !S_ISDIR(system_run.st_mode) || system_run.st_uid != 0
-        || (system_run.st_mode & 022) || lstat("/run/user", &system_user)
-        || !S_ISDIR(system_user.st_mode) || system_user.st_uid != 0 || (system_user.st_mode & 022)
+    if (lstat("/run", &system_run) || !S_ISDIR(system_run.st_mode)
+        || lstat("/run/user", &system_user) || !S_ISDIR(system_user.st_mode)
         || !fxfg_private_endpoint_child(base, uid, S_IFDIR, &owner)
         || !fxfg_private_endpoint_child(dir, uid, S_IFDIR, &scope)
         || !fxfg_private_endpoint_child(address.sun_path, uid, S_IFSOCK, &original))
@@ -50,7 +67,11 @@ static inline int fxfg_guest_window_endpoint(void)
     const int pidfd = (int)syscall(SYS_pidfd_open, pid, 0);
     if (pidfd < 0) return -1;
     int fd = -1;
-    if (fxfg_broker_alive(pidfd))
+    const bool matched = system_run.st_uid == uid
+        && fxfg_broker_socket(pid, uid, address.sun_path, &original);
+    if (fxfg_runtime_parents(uid, system_run.st_uid, system_run.st_mode,
+                             system_user.st_uid, system_user.st_mode, matched)
+        && fxfg_broker_alive(pidfd))
         fd = socket(AF_UNIX, SOCK_SEQPACKET | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
     if (fd >= 0) {
         struct ucred peer;

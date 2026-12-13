@@ -59,6 +59,30 @@ static inline bool fxfg_guest_windows_component(enum fxfg_guest_role role, WCHAR
 }
 #endif
 
+#if defined(FXFG_GUEST_WINDOW_SESSION) && defined(FXFG_DEV_DXMT_PROVENANCE)
+/* Bounded refusal diagnostics only. No handles, session values or paths are
+ * logged. Never use the diagnostic as proof. Keep it outside the signed pair. */
+static inline void fxfg_guest_refusal(unsigned phase)
+{
+    const DWORD saved = GetLastError();
+    WCHAR path[MAX_PATH];
+    if (phase <= 9 && fxfg_guest_windows_component(FXFG_GUEST_PE, path)
+        && fxfg_dev_approved_path(path)) {
+        const int size = lstrlenW(path) - lstrlenW(L"companion\\fxfg_window_v1.dll");
+        if (size > 0 && size < MAX_PATH - 9) {
+            lstrcpyW(path + size, L"refusal0");
+            path[size + 7] += (WCHAR)phase;
+            /* Lifetime bounded by the refusing process. Do not overwrite. */
+            static HANDLE marker = INVALID_HANDLE_VALUE;
+            if (marker == INVALID_HANDLE_VALUE)
+                marker = CreateFileW(path, DELETE, FILE_SHARE_READ | FILE_SHARE_DELETE, NULL,
+                    CREATE_NEW, FILE_FLAG_DELETE_ON_CLOSE | FILE_FLAG_OPEN_REPARSE_POINT, NULL);
+        }
+    }
+    SetLastError(saved);
+}
+#endif
+
 static inline bool fxfg_dev_dxmt_event(unsigned call, const struct fxfg_dxmt_provenance *proof)
 {
 #if defined(FXFG_DEV_DXMT_COMPONENT_ROOT) || defined(FXFG_GUEST_WINDOW_SESSION)
@@ -78,11 +102,21 @@ static inline bool fxfg_dev_dxmt_event(unsigned call, const struct fxfg_dxmt_pro
 #endif
         if (scoped && fxfg_dev_approved_path(path)) {
             HMODULE dll = LoadLibraryExW(path, NULL, LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_SYSTEM32);
+#if defined(FXFG_GUEST_WINDOW_SESSION) && defined(FXFG_DEV_DXMT_PROVENANCE)
+            if (!dll) {
+                const DWORD failure = GetLastError();
+                fxfg_guest_refusal(failure == ERROR_MOD_NOT_FOUND ? 1 :
+                    failure == ERROR_ACCESS_DENIED ? 2 : failure == ERROR_BAD_EXE_FORMAT ? 3 : 4);
+            }
+#endif
             if (dll) {
                 WCHAR loaded[MAX_PATH];
                 const DWORD count = GetModuleFileNameW(dll, loaded, MAX_PATH);
                 if (count > 0 && count < MAX_PATH && !lstrcmpW(loaded, path))
                     event = (event_fn)(uintptr_t)GetProcAddress(dll, FXFG_WINE_PAIR_EXPORT);
+#if defined(FXFG_GUEST_WINDOW_SESSION) && defined(FXFG_DEV_DXMT_PROVENANCE)
+                if (!event) fxfg_guest_refusal(5);
+#endif
                 if (!event) FreeLibrary(dll);
             }
         }
@@ -90,7 +124,12 @@ static inline bool fxfg_dev_dxmt_event(unsigned call, const struct fxfg_dxmt_pro
         InterlockedExchange(&state, selected);
     }
     const bool success = selected == 2 && event(call, proof);
-    if (selected == 2 && !success) InterlockedExchange(&state, -1);
+    if (selected == 2 && !success) {
+        InterlockedExchange(&state, -1);
+#if defined(FXFG_GUEST_WINDOW_SESSION) && defined(FXFG_DEV_DXMT_PROVENANCE)
+        fxfg_guest_refusal(6);
+#endif
+    }
     SetLastError(error);
     return success;
 #else
