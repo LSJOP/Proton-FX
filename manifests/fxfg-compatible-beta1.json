@@ -8,7 +8,7 @@
     "baseTool": "proton-fx-compatible-reclaim",
     "componentVersion": "0.1.0-beta.1",
     "files": {
-      "x86_64-unix/fxfg_window_v1.so": "9dfec86ea2d3c22e5b6a0268ebb5478ba5a38f60e1813e4578fee3f8542289a8",
+      "x86_64-unix/fxfg_window_v1.so": "18ff3d2de2161b4327f02c26ed3389a6acbaf5ba7f60dd73df65070e086a53c2",
       "x86_64-unix/winepulse.so": "8b3e5335f6d62692ce8e10c6856f475b0aa94cebf2a622fb4076e9287af30bb3",
       "x86_64-windows/d3d11.dll": "258fc582d9ed31c609e692e1f1e7248d72eebc3b9181c81ea230f49bbfb28ff1",
       "x86_64-windows/fxfg_window_v1.dll": "530c9efe5ba662f33649957c87c2691af4f1614492bd5863efe04c83440fc23e"

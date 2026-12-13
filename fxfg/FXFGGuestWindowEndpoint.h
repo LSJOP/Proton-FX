@@ -6,13 +6,13 @@
 #include <stdint.h>
 
 /* Only accept the private Steam layout when both parent directories are
- * private and the socket matches the broker's own trusted /run tree. */
+ * private. The Linux caller must pin the kernel peer before sending. */
 static inline bool fxfg_runtime_parents(unsigned uid, unsigned run_uid, unsigned run_mode,
-                                        unsigned user_uid, unsigned user_mode, bool broker_match)
+                                        unsigned user_uid, unsigned user_mode)
 {
     if (!uid) return false;
     if (!run_uid && !user_uid) return !((run_mode | user_mode) & 022);
-    return broker_match && run_uid == uid && user_uid == uid
+    return run_uid == uid && user_uid == uid
         && (run_mode & 07777) == 0700 && (user_mode & 07777) == 0700;
 }
 
