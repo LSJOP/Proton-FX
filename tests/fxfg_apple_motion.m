@@ -307,7 +307,40 @@ static int vtStaging(const char *libraryPath) {
     [late commit];
     if(dispatch_semaphore_wait(completed,dispatch_time(DISPATCH_TIME_NOW,3*NSEC_PER_SEC))||
         !lateCallback||field) return 8;
-    printf("PASS: 1080p RGB10A2 GPU staging, exact paired lease, wait-free admission, late drop, Metal field=(%.2f,%.2f), registered depth-grid field=(%.2f,%.2f)\n",x,y,rx,ry);
+    // The previous request missed its deadline but its completed luma is
+    // reusable for the exact next pair. Then break provenance and require
+    // independent fresh luma for both inputs.
+    BOOL (^checkPair)(id<MTLTexture>,id<MTLTexture>,FXFGTextureStamp,FXFGTextureStamp,float,float) =
+        ^BOOL(id<MTLTexture> a,id<MTLTexture> b,FXFGTextureStamp from,FXFGTextureStamp to,
+              float expectedX,float expectedY) {
+        id<MTLCommandBuffer> run=[queue commandBuffer];
+        __block FXFGVTField *result=nil;
+        if (![bridge encodeOnProducer:run previous:a current:b previousStamp:from currentStamp:to
+                       deadline:CACurrentMediaTime()+3 completion:^(FXFGVTField *next) {
+            result=next; dispatch_semaphore_signal(completed);
+        }]) return NO;
+        [run commit];
+        if (dispatch_semaphore_wait(completed,dispatch_time(DISPATCH_TIME_NOW,3*NSEC_PER_SEC)) ||
+            !result || result.previousColor.allocation!=from.allocation ||
+            result.currentColor.allocation!=to.allocation) return NO;
+        id<MTLCommandBuffer> copyPair=[queue commandBuffer];
+        id<MTLBlitCommandEncoder> pairBlit=[copyPair blitCommandEncoder];
+        if (!pairBlit) return NO;
+        [pairBlit copyFromTexture:result.grid toTexture:witness]; [pairBlit endEncoding];
+        [copyPair commit]; [copyPair waitUntilCompleted];
+        if (copyPair.status!=MTLCommandBufferStatusCompleted) return NO;
+        uint16_t pixel[2]={0};
+        [witness getBytes:pixel bytesPerRow:sizeof(pixel)
+                  fromRegion:MTLRegionMake2D(60,34,1,1) mipmapLevel:0];
+        return hypotf(fp16(pixel[0])-expectedX,fp16(pixel[1])-expectedY)<3;
+    };
+    FXFGTextureStamp third={stream,3,11,W,H};
+    if (!checkPair(current,fixture10(device,0,8),now,third,24,-16)) return 12;
+    FXFGStream newStream={1,2,3,5};
+    if (!checkPair(previous,fixture10(device,0,-24),
+                   (FXFGTextureStamp){newStream,3,11,W,H},
+                   (FXFGTextureStamp){newStream,4,12,W,H},0,24)) return 13;
+    printf("PASS: 1080p RGB10A2 GPU staging, exact paired lease, late drop, luma reuse and generation invalidation, Metal field=(%.2f,%.2f), registered depth-grid field=(%.2f,%.2f)\n",x,y,rx,ry);
     return 0;
 }
 

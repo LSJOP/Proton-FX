@@ -42,6 +42,7 @@ static BOOL sameStream(FXFGStream a,FXFGStream b) {
 @implementation FXFGVTBridge {
     FXFGVTFlow *_provider;
     FXFGAppleColorSurface *_previousSurface, *_currentSurface;
+    FXFGTextureStamp _cachedCurrent; // Published only after GPU completion under _busy.
     id<MTLCommandQueue> _queue;
     id<MTLComputePipelineState> _luma;
     CVMetalTextureCacheRef _cache;
@@ -88,21 +89,38 @@ static BOOL sameStream(FXFGStream a,FXFGStream b) {
         !isfinite(deadline) || deadline <= CACurrentMediaTime() ||
         atomic_exchange_explicit(&_busy,true,memory_order_acq_rel))
         return NO;
-    BOOL copied = [_previousSurface encodeFrom:previous on:producer lumaPipeline:_luma] &&
-                  [_currentSurface encodeFrom:current on:producer lumaPipeline:_luma];
+    // The last completed current image is this pair's previous image only
+    // with exact stream, texture loan and serial provenance. Reuse its luma
+    // surface, not its game texture. _busy retains both surfaces until VT
+    // finishes consuming them. A gap, failure or stream change rebuilds both.
+    const BOOL reuse = _color.width == 1920 && _color.height == 1080 &&
+        sameStream(_cachedCurrent.stream,old.stream) &&
+        _cachedCurrent.frame == old.frame && _cachedCurrent.allocation == old.allocation &&
+        _cachedCurrent.width == old.width && _cachedCurrent.height == old.height;
+    if (reuse) {
+        FXFGAppleColorSurface *recycled = _previousSurface;
+        _previousSurface = _currentSurface;
+        _currentSurface = recycled;
+    }
+    _cachedCurrent = (FXFGTextureStamp){0};
+    FXFGAppleColorSurface *previousLuma = _previousSurface, *currentLuma = _currentSurface;
+    BOOL copied = (reuse || [previousLuma encodeFrom:previous on:producer lumaPipeline:_luma]) &&
+                  [currentLuma encodeFrom:current on:producer lumaPipeline:_luma];
     // Keep both source leases through the producing command; even a partial
     // encode cannot have its staging texture reused early by the next offer.
     [producer addCompletedHandler:^(id<MTLCommandBuffer> done) {
         (void)previous; (void)current;
         dispatch_async(self->_worker, ^{
-            if (!copied || done.status != MTLCommandBufferStatusCompleted || deadline <= CACurrentMediaTime()) {
+            const BOOL complete = copied && done.status == MTLCommandBufferStatusCompleted;
+            if (complete) self->_cachedCurrent = now;
+            if (!complete || deadline <= CACurrentMediaTime()) {
                 atomic_store_explicit(&self->_busy,false,memory_order_release);
                 completion(nil);
                 return;
             }
             fxfg_trace_event(done,"vt_submit",0,0);
-            OSStatus s=[self->_provider submitPrevious:self->_previousSurface.pixelBuffer
-                                                current:self->_currentSurface.pixelBuffer
+            OSStatus s=[self->_provider submitPrevious:previousLuma.pixelBuffer
+                                                current:currentLuma.pixelBuffer
                                              completion:^(OSStatus status, CVPixelBufferRef motion) {
                 fxfg_trace_event(done,"vt_complete",status,0);
                 FXFGVTField *field=nil;
