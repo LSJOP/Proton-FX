@@ -1,0 +1,63 @@
+trial,started_at,group,key,value,unit,source,definition,window,evidence
+DXMT,2026-12-14T04:50:56.616+08:00,performance,original_fps,N/A,FPS,,,,
+DXMT,2026-12-14T04:50:56.616+08:00,performance,presented_fps,N/A,FPS,,,,
+DXMT,2026-12-14T04:50:56.616+08:00,performance,median_fps,N/A,FPS,,,,
+DXMT,2026-12-14T04:50:56.616+08:00,performance,minimum_fps,N/A,FPS,,,,
+DXMT,2026-12-14T04:50:56.616+08:00,performance,maximum_fps,N/A,FPS,,,,
+DXMT,2026-12-14T04:50:56.616+08:00,performance,one_percent_low,N/A,FPS,,,,
+DXMT,2026-12-14T04:50:56.616+08:00,performance,mean_frame_ms,N/A,ms,,,,
+DXMT,2026-12-14T04:50:56.616+08:00,performance,p99_frame_ms,N/A,ms,,,,
+DXMT,2026-12-14T04:50:56.616+08:00,performance,longest_frame_ms,36,ms,FX FrameMeter,maximum of FX rounded window maxima,four consecutive 30 s windows,A-launcher.log
+DXMT,2026-12-14T04:50:56.616+08:00,performance,stutters_gt_50,0,count,FX FrameMeter,"FX histogram >50 ms, up to 1 s",four consecutive 30 s windows,A-launcher.log
+DXMT,2026-12-14T04:50:56.616+08:00,performance,stutters_gt_150,0,count,FX FrameMeter,FX >150 ms below 2 s,four consecutive 30 s windows,A-launcher.log
+DXMT,2026-12-14T04:50:56.616+08:00,performance,stutters_gt_50_per_min,N/A,count/min,,,,
+DXMT,2026-12-14T04:50:56.616+08:00,performance,stutters_gt_150_per_min,N/A,count/min,,,,
+DXMT,2026-12-14T04:50:56.616+08:00,performance,cpu_mean,405.2675,%,macOS ps,"mean sampled %CPU of FX worker, summed cores, 1 Hz",bridge 120s,A-resources.jsonl
+DXMT,2026-12-14T04:50:56.616+08:00,performance,gpu_mean,88.79166666666667,%,IORegistry,"AGX Device Utilization %, system wide at 1 Hz",bridge 120s,A-resources.jsonl
+DXMT,2026-12-14T04:50:56.616+08:00,performance,host_peak_gib,3.495697021484375,GiB,macOS ps,"FX worker peak sampled RSS, KiB to GiB",bridge 120s,A-resources.jsonl
+DXMT,2026-12-14T04:50:56.616+08:00,performance,guest_peak_gib,5.370719909667969,GiB,proc/meminfo,MemTotal minus MemAvailable at about 1 Hz,bridge 120s,A-mem
+DXMT,2026-12-14T04:50:56.616+08:00,performance,swap_delta_gib,0.21314453124999488,GiB,vm.swapusage,"system swap used change, MiB to GiB",bridge 120s,A-resources.jsonl
+DXMT,2026-12-14T04:50:56.616+08:00,performance,valid_seconds,120,s,monotonic,120 scheduled one-second intervals,bridge 120s,A-resources.jsonl
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,steam_launch,passed,,,,,"A.log, mapped DX11 modules"
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,eac,passed,,,,,"A.log, 301"
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,bridge,passed,,,,,A-0.png
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,movement,passed,,,,,A-2-move.png
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,camera,passed,,,,,A-2-turn.png
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,menus,passed,,,,,A-menu.png
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,scene_change,passed,,,,,exterior to bridge
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,rendering,passed,,,,,A-0.png through A-end.png
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,audio,partial,,,,,"stereo stream present, no verified signal"
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,stability,partial,,,,,"120 s completed, exception after close"
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,normal_exit,failed,,,,,"A-return.png, c0000409 after WM_DELETE_WINDOW"
+DXMT,2026-12-14T04:50:56.616+08:00,compatibility,fallback,partial,,,,,"DXMT modules verified, FX store omitted gfx"
+D3DMetal,2026-12-14T04:56:10+08:00,performance,original_fps,N/A,FPS,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,presented_fps,N/A,FPS,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,median_fps,N/A,FPS,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,minimum_fps,N/A,FPS,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,maximum_fps,N/A,FPS,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,one_percent_low,N/A,FPS,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,mean_frame_ms,N/A,ms,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,p99_frame_ms,N/A,ms,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,longest_frame_ms,N/A,ms,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,stutters_gt_50,N/A,count,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,stutters_gt_150,N/A,count,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,stutters_gt_50_per_min,N/A,count/min,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,stutters_gt_150_per_min,N/A,count/min,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,cpu_mean,N/A,%,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,gpu_mean,N/A,%,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,host_peak_gib,N/A,GiB,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,guest_peak_gib,N/A,GiB,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,swap_delta_gib,N/A,GiB,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,performance,valid_seconds,N/A,s,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,steam_launch,partial,,,,,"official tool dispatched, separate prefix"
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,eac,failed,,,,,"B.log, HTTP 200 then Wine mapping error 206"
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,bridge,blocked,,,,,B5.png
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,movement,not tested,,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,camera,not tested,,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,menus,not tested,,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,scene_change,not tested,,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,rendering,blocked,,,,,only driver query contexts confirmed
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,audio,not tested,,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,stability,not tested,,,,,
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,normal_exit,not applicable,,,,,launch error dismissed
+D3DMetal,2026-12-14T04:56:10+08:00,compatibility,fallback,not tested,,,,,no game process

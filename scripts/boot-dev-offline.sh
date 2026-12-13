@@ -5,6 +5,26 @@ cd "$(dirname "$0")/.."
 data=$(cd .local && pwd -P)
 dev="$data/environments/DEV-NATIVE"
 app="$data/FX/FX Steam Launcher - FXFG 1.10.1.app"
+graphics=()
+profile=fxfg-1.10.1
+domain=io.github.lsjop.protonfx.fxfg
+case ${PROTON_FX_BETA9:-} in
+    '') ;;
+    dxmt|gptk)
+        [[ ${PROTON_FX_DEV_FXFG:-0} == 0 ]] || exit 2
+        app="$data/FX/FX Steam Launcher - Beta9 1.11.0.app"
+        profile=beta9-1.11.0
+        domain=io.github.lsjop.protonfx.beta9
+        graphics=(--no-gptk)
+        if [[ $PROTON_FX_BETA9 == gptk ]]; then
+            framework=${PROTON_FX_D3DMETAL:?Provide the local Apple framework}
+            [[ $framework == /*/D3DMetal.framework && -d $framework ]]
+            codesign --verify --strict -R='anchor apple and identifier "com.apple.D3DMetal"' "$framework"
+            graphics=(--gptk "$framework")
+        fi
+        ;;
+    *) exit 2 ;;
+esac
 disk="$dev/steamos.img"
 fixture=0
 case "${1:-}" in
@@ -47,6 +67,10 @@ codesign --verify --strict \
 executable="$app/Contents/MacOS/steamac-vm"
 layer="$app/Contents/Resources/steamac-layer.img"
 wmtr="$app/Contents/Frameworks/libwmtr_host.dylib"
+if [[ -n ${PROTON_FX_BETA9:-} ]]; then
+    test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = 1.11.0
+    test "$(shasum -a 256 < "$wmtr" | awk '{print $1}')" = cb5482c80d2af55a937c68ab9223c100102eef3997c21265bf7afe499bf4e3ee
+fi
 for component in "$executable" "$layer" "$wmtr"; do
     [[ -f "$component" && ! -L "$component" && $(stat -f '%l' "$component") == 1 ]] || {
         echo "Unexpected FX component identity: $component" >&2
@@ -55,11 +79,12 @@ for component in "$executable" "$layer" "$wmtr"; do
 done
 
 if [[ ${1:-} == --verify-running ]]; then
-    python3 - "$executable" "$disk" "$layer" "${2:-}" <<'PY'
+    python3 - "$executable" "$disk" "$layer" "${2:-}" "${graphics[@]+"${graphics[@]}"}" <<'PY'
 import subprocess
 import sys
 
-executable, disk, layer, network_mode = sys.argv[1:]
+executable, disk, layer, network_mode, *graphics = sys.argv[1:]
+app_wmtr = executable.removesuffix("MacOS/steamac-vm") + "Frameworks/libwmtr_host.dylib"
 baseline = disk.replace("/DEV-NATIVE/", "/BASELINE/")
 result = subprocess.run(
     ["/usr/sbin/lsof", "-nP", "-Fpfan", executable, disk, layer, baseline],
@@ -95,6 +120,10 @@ for pid, files in processes.items():
         for flag in ("--no-ssh", "--no-share", "--no-share-library", "--no-lan-remote-play"):
             if flag not in argv:
                 sys.exit("DEV FX worker lacks the isolation arguments")
+        if graphics:
+            expected = " --wmtr-lib " + app_wmtr + " " + " ".join(graphics) + " --frame-dump "
+            if expected not in command:
+                sys.exit("Unexpected Beta.9 graphics binding")
         online = "--no-net" not in argv
         if online != (network_mode == "--online"):
             sys.exit("DEV network mode differs from the requested binding")
@@ -149,7 +178,7 @@ if [[ ${PROTON_FX_DEV_FXFG:-0} == 1 ]]; then
         echo "FXFG controlled fixture only: do not run a game in this session." >&2
     fi
 fi
-fx_home="$data/config/fx-home-fxfg-1.10.1"
+fx_home="$data/config/fx-home-$profile"
 logs="$data/logs"
 tmp="$data/cache/tmp"
 mkdir -p "$fx_home/Library/Preferences" "$logs" "$tmp"
@@ -157,7 +186,7 @@ for directory in "$fx_home" "$logs" "$tmp"; do
     [[ $directory == "$(cd "$directory" && pwd -P)" ]] || exit 1
 done
 
-export STEAMAC_DEFAULTS_DOMAIN=io.github.lsjop.protonfx.fxfg
+export STEAMAC_DEFAULTS_DOMAIN="$domain"
 export STEAMAC_GAME_STATS_FILE="$fx_home/Library/Application Support/Proton-FX/game-stats.json"
 export STEAMAC_STREAM_DIR="$fx_home/Library/Application Support/Proton-FX/stream"
 export HOME="$fx_home" CFFIXED_USER_HOME="$fx_home" TMPDIR="$tmp"
@@ -175,6 +204,6 @@ exec "$executable" \
     --no-share --no-share-library "${network[@]}" --no-ssh --no-lan-remote-play \
     --no-crash-reports --cpus "$cpus" --mem "${PROTON_FX_DEV_MEM_MIB:-6144}" --display 1920x1080 --refresh 120 \
     --cmdline 'console=hvc0 loglevel=4 rootwait protonfx.dev_native=1' \
-    --wmtr-lib "$wmtr" \
-    --frame-dump "$logs/fxfg-1.10.1-frame.png" \
-    --log "$logs/fxfg-1.10.1-console.log"
+    --wmtr-lib "$wmtr" ${graphics[@]+"${graphics[@]}"} \
+    --frame-dump "$logs/$profile-frame.png" \
+    --log "$logs/$profile-console.log"

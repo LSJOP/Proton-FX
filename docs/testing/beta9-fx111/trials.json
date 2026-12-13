@@ -1,0 +1,271 @@
+[
+  {
+    "schema": 1,
+    "id": "DXMT",
+    "started_at": "2026-12-14T04:50:56.616+08:00",
+    "comparison_conditions": {
+      "hardware": "M4 Pro 24 GiB",
+      "macos": "27.2.1",
+      "fx_build": "1.11.0",
+      "steamos": "0.4.5",
+      "game_build": 27243501,
+      "api": "DX11 requested",
+      "game_resolution": "1920x1080 configured",
+      "display_resolution": "FX --display 1920x1080, FX report 1816x1022",
+      "refresh_hz": 120,
+      "quality": "d0cc9984e7fdb5fd7f236758055b1361198c1976a100c6df17868a49adfb5f4f",
+      "vm_cpu": 8,
+      "vm_memory_gib": 10,
+      "fps_cap": 60,
+      "window": "fullscreen in windowed FX",
+      "scene": "solo bridge",
+      "route": "4 x 30 s, idle, W 850 ms, yaw both ways, S 850 ms",
+      "warmup_protocol": "one full FX 30 s window after bridge HUD",
+      "launcher_state": "HD2FXNative absent, DEV worker",
+      "metalfx": "OFF"
+    },
+    "sha256": {
+      "A.log": "1855f05728ef70760f33662a7af8befeadae4120b2182a7ef81feb567a13323d",
+      "A-launcher.log": "40fa77b9561b50089c3b6bcde8ed8c81a31308db115aea756f6ce56818780b8e",
+      "A-stats.json": "f52813784080645a7e8eca04493f8a7b643f1b3c1fb53d3081790a7cb893a6eb",
+      "A-resources.jsonl": "2d949dd16e5bcd186c995ac1c878d2f5b2957c29459c552c9bb458c15c37ec1a",
+      "A-mem": "6122de88bc1626041d0c12c54dc199c4ced4ec83424c41d407c077aca829466a",
+      "A-0.png": "d32287c6ce8d64a33ff13f23627ad4cef6c16efb6f7bf6124d0d8eb09eb56912",
+      "A-2-move.png": "6f36edb1b5793056ec062feedbab54d0fad88db4c51ba47eac97e7c5160e2730",
+      "A-2-turn.png": "b6b821aa6eda96048163537aef3a005de6190c5b5bf563ba5c5f0abfaadbb0e2",
+      "A-end.png": "a7b84dbd0546450c3102f2786bcddd27966ec8e33c13ef21307c68814602a75a",
+      "A-menu.png": "234fdb0664276f2c97dd37a1a8532e33c8f6691185dcc24664cb4832866b033b",
+      "A-return.png": "bf893f24c5fd70ca860254d0c34d18fe8ac74b076bdfbf54f60cd99b54a4802a"
+    },
+    "valid": true,
+    "tool": "Proton-FX Compatible 0.3.3-beta.1",
+    "components": {
+      "d3d11": "4ca25f2686cfd0f7726a45ad29d35c05f36b94e25e16180b90a86d089c608757",
+      "winemetal": "4e89e2573e4dcdf2670019073bd2ada0866dc79e62a70a4383187f0b090f275e",
+      "wmtr": "cb5482c80d2af55a937c68ab9223c100102eef3997c21265bf7afe499bf4e3ee"
+    },
+    "performance": {
+      "valid_seconds": {
+        "value": 120,
+        "source": "monotonic",
+        "definition": "120 scheduled one-second intervals",
+        "window": "bridge 120s",
+        "evidence": "A-resources.jsonl"
+      },
+      "cpu_mean": {
+        "value": 405.2675,
+        "source": "macOS ps",
+        "definition": "mean sampled %CPU of FX worker, summed cores, 1 Hz",
+        "window": "bridge 120s",
+        "evidence": "A-resources.jsonl"
+      },
+      "gpu_mean": {
+        "value": 88.79166666666667,
+        "source": "IORegistry",
+        "definition": "AGX Device Utilization %, system wide at 1 Hz",
+        "window": "bridge 120s",
+        "evidence": "A-resources.jsonl"
+      },
+      "host_peak_gib": {
+        "value": 3.495697021484375,
+        "source": "macOS ps",
+        "definition": "FX worker peak sampled RSS, KiB to GiB",
+        "window": "bridge 120s",
+        "evidence": "A-resources.jsonl"
+      },
+      "swap_delta_gib": {
+        "value": 0.21314453124999488,
+        "source": "vm.swapusage",
+        "definition": "system swap used change, MiB to GiB",
+        "window": "bridge 120s",
+        "evidence": "A-resources.jsonl"
+      },
+      "guest_peak_gib": {
+        "value": 5.370719909667969,
+        "source": "proc/meminfo",
+        "definition": "MemTotal minus MemAvailable at about 1 Hz",
+        "window": "bridge 120s",
+        "evidence": "A-mem"
+      },
+      "longest_frame_ms": {
+        "value": 36,
+        "source": "FX FrameMeter",
+        "definition": "maximum of FX rounded window maxima",
+        "window": "four consecutive 30 s windows",
+        "evidence": "A-launcher.log"
+      },
+      "stutters_gt_50": {
+        "value": 0,
+        "source": "FX FrameMeter",
+        "definition": "FX histogram >50 ms, up to 1 s",
+        "window": "four consecutive 30 s windows",
+        "evidence": "A-launcher.log"
+      },
+      "stutters_gt_150": {
+        "value": 0,
+        "source": "FX FrameMeter",
+        "definition": "FX >150 ms below 2 s",
+        "window": "four consecutive 30 s windows",
+        "evidence": "A-launcher.log"
+      }
+    },
+    "fx_windows": [
+      {
+        "end_local": "04:53:13.675",
+        "seconds": 30,
+        "wmtr_fps": 59.9,
+        "p50_fps": 60.2,
+        "fx_low1": 44.7,
+        "over50": 0,
+        "over150": 0,
+        "max_ms": 28
+      },
+      {
+        "end_local": "04:53:43.688",
+        "seconds": 30,
+        "wmtr_fps": 59.9,
+        "p50_fps": 60.2,
+        "fx_low1": 47.3,
+        "over50": 0,
+        "over150": 0,
+        "max_ms": 36
+      },
+      {
+        "end_local": "04:54:13.694",
+        "seconds": 30,
+        "wmtr_fps": 59.9,
+        "p50_fps": 60.2,
+        "fx_low1": 48.5,
+        "over50": 0,
+        "over150": 0,
+        "max_ms": 25
+      },
+      {
+        "end_local": "04:54:43.705",
+        "seconds": 30,
+        "wmtr_fps": 59.9,
+        "p50_fps": 60.2,
+        "fx_low1": 47.3,
+        "over50": 0,
+        "over150": 0,
+        "max_ms": 26
+      }
+    ],
+    "fx_start": "04:52:43.661",
+    "resource_epochs": [
+      1797195164.186517,
+      1797195284.187212
+    ],
+    "compatibility": {
+      "steam_launch": {
+        "status": "passed",
+        "evidence": "A.log, mapped DX11 modules"
+      },
+      "eac": {
+        "status": "passed",
+        "evidence": "A.log, 301"
+      },
+      "bridge": {
+        "status": "passed",
+        "evidence": "A-0.png"
+      },
+      "movement": {
+        "status": "passed",
+        "evidence": "A-2-move.png"
+      },
+      "camera": {
+        "status": "passed",
+        "evidence": "A-2-turn.png"
+      },
+      "menus": {
+        "status": "passed",
+        "evidence": "A-menu.png"
+      },
+      "scene_change": {
+        "status": "passed",
+        "evidence": "exterior to bridge"
+      },
+      "rendering": {
+        "status": "passed",
+        "evidence": "A-0.png through A-end.png"
+      },
+      "audio": {
+        "status": "partial",
+        "evidence": "stereo stream present, no verified signal"
+      },
+      "stability": {
+        "status": "partial",
+        "evidence": "120 s completed, exception after close"
+      },
+      "normal_exit": {
+        "status": "failed",
+        "evidence": "A-return.png, c0000409 after WM_DELETE_WINDOW"
+      },
+      "fallback": {
+        "status": "partial",
+        "evidence": "DXMT modules verified, FX store omitted gfx"
+      }
+    }
+  },
+  {
+    "schema": 1,
+    "id": "D3DMetal",
+    "started_at": "2026-12-14T04:56:10+08:00",
+    "comparison_conditions": {
+      "hardware": "M4 Pro 24 GiB",
+      "macos": "27.2.1",
+      "fx_build": "1.11.0",
+      "steamos": "0.4.5",
+      "game_build": 27243501,
+      "api": "DX11 requested",
+      "game_resolution": "1920x1080 configured",
+      "display_resolution": "FX --display 1920x1080, FX report 1816x1022",
+      "refresh_hz": 120,
+      "quality": "d0cc9984e7fdb5fd7f236758055b1361198c1976a100c6df17868a49adfb5f4f",
+      "vm_cpu": 8,
+      "vm_memory_gib": 10,
+      "fps_cap": 60,
+      "window": "fullscreen in windowed FX",
+      "scene": "solo bridge",
+      "route": "4 x 30 s, idle, W 850 ms, yaw both ways, S 850 ms",
+      "warmup_protocol": "one full FX 30 s window after bridge HUD",
+      "launcher_state": "HD2FXNative absent, DEV worker",
+      "metalfx": "OFF"
+    },
+    "sha256": {
+      "B.log": "4b0243b9c3eecbab184625a973631685560db1911cb19c890f8a2377af96e288",
+      "B-launcher.log": "60828ac9b7d5d436f2899c495a223faed0976217eb3471a572ee875788b415bc",
+      "B-stats.json": "ae154d825e46d5959271a5dc2dc43c6773963c6fd6f4309269d1d2cd60f67e7a",
+      "B5.png": "6dc849d10fa69e31d88b6ae7fa0fa04c4e885221eddda1ddba78045707a6cd41"
+    },
+    "valid": false,
+    "tool": "SteamMac D3DMetal, Proton 11.0-3 ARM64",
+    "interruption": "EAC 206 before game rendering",
+    "compatibility": {
+      "steam_launch": {
+        "status": "partial",
+        "evidence": "official tool dispatched, separate prefix"
+      },
+      "eac": {
+        "status": "failed",
+        "evidence": "B.log, HTTP 200 then Wine mapping error 206"
+      },
+      "bridge": {
+        "status": "blocked",
+        "evidence": "B5.png"
+      },
+      "rendering": {
+        "status": "blocked",
+        "evidence": "only driver query contexts confirmed"
+      },
+      "normal_exit": {
+        "status": "not applicable",
+        "evidence": "launch error dismissed"
+      },
+      "fallback": {
+        "status": "not tested",
+        "evidence": "no game process"
+      }
+    }
+  }
+]
