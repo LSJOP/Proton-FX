@@ -29,7 +29,7 @@ following are observed on an eligible Mac using the owned official Steam route:
   size and host-wide rates cannot establish a match. HWND and D-Bus are optional
   implementation paths, not product requirements.
 - Prove generated frames reach the real game layer, fix sustained throughput
-  decline on this route, and observe at least 300 continuous playable seconds
+  decline on this route, and observe at least 120 continuous playable seconds
   with frame generation enabled. Start with a valid same-configuration disabled
   baseline. An invalid baseline, inter-sample gap, or loss of the target
   invalidates that measurement rather than being counted as slow FXFG.

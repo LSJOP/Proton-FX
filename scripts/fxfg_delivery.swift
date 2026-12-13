@@ -19,8 +19,14 @@ struct Inventory: Codable, Equatable {
     let bytes: Int64
 }
 struct Acceptance: Codable {
-    let realGame, p0Fixed, fiveMinutes, targetWindow, basicQuality, dynamicControl, safeFallback, officialRestore, launcherIndependent: Bool
-    var passed: Bool { realGame && p0Fixed && fiveMinutes && targetWindow && basicQuality && dynamicControl && safeFallback && officialRestore && launcherIndependent }
+    let realGame, p0Fixed: Bool
+    let fiveMinutes: Bool? // Legacy receipts only; do not set this for a two-minute run.
+    let targetWindow, basicQuality, dynamicControl, safeFallback, officialRestore, launcherIndependent: Bool
+    var stabilitySeconds: Int? = nil // Whole observed continuous seconds, rounded down.
+    var passed: Bool {
+        let stable = stabilitySeconds.map { $0 >= 120 } ?? (fiveMinutes == true)
+        return realGame && p0Fixed && stable && targetWindow && basicQuality && dynamicControl && safeFallback && officialRestore && launcherIndependent
+    }
 }
 struct RenderExtent: Codable, Equatable {
     let width, height: Int

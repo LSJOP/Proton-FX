@@ -55,6 +55,23 @@ approval = dict(feedSHA256=digest("feed"), evidenceSHA256=digest("evidence"),
                 signingKeySHA256=digest("public"))
 write("approval", approval)
 Path("approved-digest").write_text(digest("approval"), encoding="utf-8")
+# New duration admission and legacy compatibility use the same protected preflight.
+legacy = manifest["acceptance"].copy()
+for name, claim in (
+    ("two-minutes", {**legacy, "stabilitySeconds": 120}),
+    ("short-duration", {**legacy, "stabilitySeconds": 119}),
+    ("missing-duration", legacy),
+    ("contradictory-duration", {**legacy, "stabilitySeconds": 0}),
+    ("fractional-duration", {**legacy, "stabilitySeconds": 119.99}),
+):
+    claim = claim.copy()
+    if name not in {"short-duration", "contradictory-duration", "fractional-duration"}:
+        del claim["fiveMinutes"]
+    manifest["acceptance"] = claim
+    write(name + "-feed", feed)
+    approval["feedSHA256"] = digest(name + "-feed")
+    write(name + "-approval", approval)
+manifest["acceptance"] = legacy
 del manifest["renderExtent"]
 write("missing-extent-feed", feed)
 approval["feedSHA256"] = digest("missing-extent-feed")
@@ -86,6 +103,15 @@ denied() {
     grep -Fq "$expected" denial.log
 }
 preflight
+digest_for() { shasum -a 256 "$1-approval" | awk '{print $1}'; }
+preflight two-minutes-feed two-minutes-approval evidence public "$(digest_for two-minutes)"
+for name in short-duration missing-duration contradictory-duration; do
+    denied 'incompatible, revoked or not accepted' preflight "$name-feed" "$name-approval" evidence public "$(digest_for "$name")"
+done
+if preflight fractional-duration-feed fractional-duration-approval evidence public "$(digest_for fractional-duration)" >denial.log 2>&1; then
+    echo "unexpected success for non-integral duration" >&2
+    exit 1
+fi
 denied 'independently authorized SHA-256' preflight feed approval evidence public bad
 cp approval substituted-approval; printf ' ' >> substituted-approval
 denied 'independently authorized SHA-256' preflight feed substituted-approval
