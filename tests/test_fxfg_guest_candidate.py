@@ -1,7 +1,7 @@
-import os
 """Verify the held Guest staging boundary without real binaries or a Guest."""
 from dataclasses import replace
 import hashlib
+import os
 from pathlib import Path
 import struct
 import sys

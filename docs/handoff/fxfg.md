@@ -6,7 +6,11 @@
 
 Private evidence under `.local/evidence/fxfg-compatible-beta.XthvKJXz` includes abi.json, inventory.json, linux2.log and tx3.log through tx4.log. Steam probes in other tools blocked installation. Only an identified sibling wine and ntdll pair can pass the Wine idle check. The verified offline DEV boot used a temporary HOME and copies of the 53 tracked inputs plus WinePulse. The dispatcher prepared and rechecked the 61-entry tree. The launcher layer check passed, the original was retained and a harness reverse exchange restored the receipt. No persistent Steam changes. The Stable mismatch and tampered WineMetal were rejected. The [prior game evidence](#five-minute-dev-result) uses different bytes.
 
-First production admission remains open. Use the isolated internal launcher and authenticated DEV transport for the [Beta.8 core gate](../testing/acceptance.md#fxfg-beta-core-gate). Keep internal trust separate. Only the reviewed payload with actual game and window evidence can proceed to protected signing. No official delivery follows from an internal run.
+### Beta.8 experimental evidence
+
+Build 2026121321 on FX 1.10.1 bound the real 1920×1080 game window. It measured 60.50 unique actual displayed FPS across 120.26 seconds with interpolation, versus 48.54 in an 18.00-second same-scene off sample. Original rendering fell from approximately 55 to 39 FPS. These are internal candidate results; stable 2× and full final App acceptance are not claimed.
+
+The narrowly scoped Beta.8 production receipt identifies the exact host payload and observed game/window. It records the experimental release intent instead of altering performance acceptance flags. The release must retain protected signing review, payload and compatibility checks, no component network update, and an opt-in switch. Internal test signatures cannot ship; an internal run is not a public release.
 
 After acceptance, a canonical `dev/fxfg` push matching `FXFG_ACCEPTED_SOURCE`, `FXFG_ACCEPTED_COMMIT` and `FXFG_ACCEPTED_APPROVAL_SHA256` stages the reviewed `delivery/` tree. Keep the exact payload including reproducible `Guest/dispatch.pyz`, `feed.json`, redacted `evidence.json`, `approval.json` and the two public inputs. Bind the evidence digest in the Guest window record and approval. Bind feed, source, version and signing key in the approval. Keep private evidence outside Actions.
 
