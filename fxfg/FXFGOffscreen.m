@@ -2,6 +2,7 @@
 #import "FXFGOffscreen.h"
 #import "FXFGNativeFixture.h"
 #import "FXFGImageInput.h"
+#include "FXFGImageFlight.h"
 #import "FXFGTrace.h"
 #import <QuartzCore/QuartzCore.h>
 #import "FXFGControl.h"
@@ -310,13 +311,10 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
         if (!state.image) state.image=[[FXFGImageInput alloc] initWithQueue:buffer.commandQueue color:real];
         if (!state.image) fxfg_image_record_fallback(FXFGImageUnsupported);
         const double dt=1.0/60.0, now=CACurrentMediaTime();
-        // Refused/busy offers must not accumulate future playout latency.
-        const double realAt=fmin(now+3*dt,fmax(now+1.25*dt,state.imageClock+dt));
-        const double midpoint=realAt-dt/2;
-        // A completed 1080p synthesis may still catch the pending refresh.
-        // Keep the motion cutoff and both display targets unchanged. Reserve
-        // at least half a refresh for the original after midpoint submission.
-        const double submitBy=(real.width==1920 && real.height==1080) ? midpoint+dt/4 : midpoint;
+        // A refused/busy offer never advances the timing cursor.
+        const FXFGImagePlayout plan = fxfg_image_playout(now, state.imageClock, dt,
+                                                       real.width == 1920 && real.height == 1080);
+        const double realAt = plan.original, midpoint = plan.midpoint, submitBy = plan.submitBy;
         const uint64_t epoch=state.epoch;
         BOOL staged=[state.image encodeOn:buffer previous:state.textures[1-target.loan.slot] current:real
             pair:(FXFGOffscreenColors){stamp(target,true),stamp(target,false)} deadline:midpoint

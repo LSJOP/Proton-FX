@@ -13,4 +13,19 @@ static inline FXFGImageAction fxfg_image_flight(FXFGImageFlight *flight, bool pr
     return sourceOK && motionOK && !cut && isfinite(now) && now < deadline
         ? FXFGImageGenerate : FXFGImageOriginal;
 }
+
+typedef struct {
+    double midpoint, submitBy, original;
+} FXFGImagePlayout;
+
+// Keep one 120 Hz refresh of headroom for the measured 1080p drawable
+// wait. Shift the whole pair, not just its midpoint deadline: the
+// source interval, original ordering, and 3-interval latency bound remain.
+static inline FXFGImagePlayout fxfg_image_playout(double now, double previous,
+                                                   double interval, bool fullHD) {
+    const double lead = (fullHD ? 1.75 : 1.25) * interval;
+    const double original = fmin(now + 3 * interval, fmax(now + lead, previous + interval));
+    const double midpoint = original - interval / 2;
+    return (FXFGImagePlayout){midpoint, midpoint + (fullHD ? interval / 4 : 0), original};
+}
 #endif

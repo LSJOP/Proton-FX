@@ -13,5 +13,22 @@ int main(void) {
     flight=(FXFGImageFlight){0};
     assert(fxfg_image_flight(&flight,true,true,true,false,1,2)==FXFGImageGenerate);
     assert(fxfg_image_flight(&flight,false,true,false,false,3,2)==FXFGImageDiscard);
-    puts("source failure, cut, timeout, late callback and single delivery passed");
+    const double dt=1.0/60.0, now=20;
+    FXFGImagePlayout base=fxfg_image_playout(now,0,dt,false);
+    FXFGImagePlayout hd=fxfg_image_playout(now,0,dt,true);
+    assert(fabs(hd.midpoint-base.midpoint-dt/2)<1e-12);
+    assert(fabs(hd.original-base.original-dt/2)<1e-12);
+    assert(fabs(hd.original-hd.midpoint-dt/2)<1e-12);
+    assert(base.submitBy==base.midpoint && hd.midpoint<hd.submitBy && hd.submitBy<hd.original);
+    for (unsigned i=1;i<180;++i) {
+        // Also exercise faster and slower arrivals; no source FPS is forced.
+        const double arrival=now+i*dt*(i<90 ? .9 : 1.12);
+        FXFGImagePlayout next=fxfg_image_playout(arrival,hd.original,dt,true);
+        assert(next.original>hd.original && next.original<=arrival+3*dt);
+        assert(next.midpoint>hd.midpoint && next.submitBy<next.original);
+        hd=next;
+    }
+    FXFGImagePlayout resumed=fxfg_image_playout(now+60,hd.original,dt,true);
+    assert(fabs(resumed.original-now-60-1.75*dt)<1e-12);
+    puts("image flight and bounded 1080p playout passed");
 }
