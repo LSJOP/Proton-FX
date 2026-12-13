@@ -1,0 +1,11 @@
+{
+  "approvalSHA256": "a9be5b6cc2ab1deccf7a86a8ee69f794cb92357ef1a2798cd7517f4aef63becf",
+  "archiveSHA256": "97d3866230328ddf3db5bd5550018bdb346c95f3ff26f0bb34495232fdfef98c",
+  "artifactId": 16690402253,
+  "ownerReceiveKeySHA256": "348236f7c6994a37cce95c44c7edcc15cdcd34d2bf5a8fe7c320b1acb857f89f",
+  "runAttempt": 1,
+  "runId": 49148613642,
+  "schema": 1,
+  "sourceCommit": "aec91805a2ba579d3d94233666f9820d2750822e",
+  "workflowId": 435938782
+}
