@@ -1,3 +1,4 @@
+import os
 """Verify the held Guest staging boundary without real binaries or a Guest."""
 from dataclasses import replace
 import hashlib
@@ -85,7 +86,7 @@ class HeldCandidateTests(unittest.TestCase):
         with self.assertRaises(OSError):
             cap.verify_tree(self.guest, self.payload, require_exact=True)
         path.unlink()
-        source.link_to(path)
+        os.link(source, path)
         with self.assertRaisesRegex(ValueError, "link count"):
             cap.verify_tree(self.guest, self.payload, require_exact=True)
 
