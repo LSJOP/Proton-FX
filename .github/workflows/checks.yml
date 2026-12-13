@@ -24,29 +24,31 @@ jobs:
     if: inputs.fxfg_signed_commit == ''
     runs-on: ubuntu-24.04
     outputs:
-      dot-fxfg: ${{ steps.scope.outputs.dot-fxfg }}
+      fxfg: ${{ steps.scope.outputs.fxfg }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Select the Dot FXFG compile fixture
+      - name: Select FXFG fixtures from changed build inputs
         id: scope
-        if: github.ref == 'refs/heads/dev/dot'
+        if: github.ref == 'refs/heads/dev/dot' || github.ref == 'refs/heads/dev/fxfg'
         env:
           BASE: ${{ github.event.before }}
         run: |
           set -euo pipefail
           if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null &&
-             git diff --quiet "$BASE" HEAD -- fxfg tests/fxfg_gpu.m tests/fxfg_frame_gate.c tests/fxfg_history.c tests/fxfg_vt_grid.c tests/fxfg_depth_snapshot.m tests/fxfg_input_contract.c tests/fxfg_optical_flow.m tests/fxfg_apple_motion.m scripts/build_fxfg_inputs.sh scripts/build_fxfg_host.sh \
-               patches/wmtr-fxfg-host.patch scripts/verify_fxfg_fixture.py .github/workflows/checks.yml; then
-            echo 'dot-fxfg=false' >> "$GITHUB_OUTPUT"
+             git diff --quiet "$BASE" HEAD -- fxfg 'tests/*fxfg*.c' 'tests/*fxfg*.m' \
+               tests/test_fxfg_delivery.sh scripts/fxfg_delivery.swift scripts/build_fxfg_inputs.sh \
+               scripts/build_fxfg_host.sh patches/wmtr-fxfg-host.patch scripts/verify_fxfg_fixture.py \
+               .github/workflows/checks.yml; then
+            echo 'fxfg=false' >> "$GITHUB_OUTPUT"
           else
-            echo 'dot-fxfg=true' >> "$GITHUB_OUTPUT"
+            echo 'fxfg=true' >> "$GITHUB_OUTPUT"
           fi
       - run: python3 scripts/check_project.py
       - name: Run the portable FXFG frame-gate fixture
-        if: github.ref == 'refs/heads/dev/fxfg' || steps.scope.outputs.dot-fxfg == 'true'
+        if: steps.scope.outputs.fxfg == 'true'
         run: |
           cc -std=c11 -Wall -Wextra -Werror -I fxfg \
             fxfg/FXFGFrameGate.c tests/fxfg_frame_gate.c -lm -o "${RUNNER_TEMP}/fxfg_frame_gate"
@@ -77,7 +79,7 @@ jobs:
           python3 -m unittest discover -s tests
   fxfg-host:
     needs: check
-    if: github.ref == 'refs/heads/dev/fxfg' || needs.check.outputs.dot-fxfg == 'true'
+    if: needs.check.outputs.fxfg == 'true'
     runs-on: macos-26
     timeout-minutes: 10
     steps:

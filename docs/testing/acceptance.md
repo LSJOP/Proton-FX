@@ -13,31 +13,51 @@ Before launch check the exact FX/image binding, existing processes, open disk
 and required listeners; do not take over another test. Recent input and memory
 pressure readings are diagnostic context, not readiness gates on their own.
 Normal activation of the test FX and operation of its window are authorized.
-If an actual resource or ownership conflict occurs, record the exact
-observation and test condition and stop or restore only the owned session.
+Pause only affected work on severe pressure, unsafe identity or a real
+resource or ownership conflict. Record the observation and resume condition.
+Stop or restore only the owned session. A missing optional diagnostic may
+leave its metric unknown while independent validation proceeds.
 This is separate from proving that the game layer was actually visible and
 presenting during the recorded acceptance interval.
 
 ## FXFG Beta core gate
 
-For HD2FXNative v1.6.1-beta.8, accept the exact FXFG package only after all of the
-following are observed on an eligible Mac using the owned official Steam route:
+For HD2FXNative v1.6.1-beta.8, reuse evidence for matching payload hashes,
+interfaces, configuration and relevant runtime conditions. Recheck affected
+inputs after a change. A diagnostic iteration can stop as soon as it answers
+its question. Do not repeat ABI probes, installation, a cold/hot launch matrix
+or a five-minute run for each edit. Always verify the active identity before
+writes and the final package integrity. A changed rendering path, unproven
+runtime equivalence or invalid capture needs fresh gameplay evidence.
+
+Qualify the exact component on an eligible Mac using the owned official Steam route.
 
 - Match AppID 553850, the live game process and its lifecycle, and one exact
   active FX native window/WMTR layer. Test correct rejection of an ambiguous or
   stale layer. Use independent authenticated evidence; window title, surface
   size and host-wide rates cannot establish a match. HWND and D-Bus are optional
   implementation paths, not product requirements.
-- Prove generated frames reach the real game layer, fix sustained throughput
-  decline on this route, and observe at least 300 continuous playable seconds
-  with frame generation enabled. Start with a valid same-configuration disabled
-  baseline. An invalid baseline, inter-sample gap, or loss of the target
-  invalidates that measurement rather than being counted as slow FXFG.
-- Check base quality, fast camera motion and menus; observe dynamic off/on,
-  automatic fallback to original frames, continuing output with the launcher
-  closed, normal title/FX exit and stock WMTR recovery. Verify restoration
-  without replacing vendor files or changing the Guest, Steam tool, image,
-  game, EAC or VM resource settings. No multiplayer.
+- At 1920×1080, observe at least 300 continuous playable seconds of stable
+  MetalFX 2× with normal original-frame presentation. Use positive display
+  feedback on that layer to demonstrate a sustained gain over a matched OFF
+  baseline. Count original and generated frames separately. The historical
+  118.57 FPS result sets no threshold. Reject intervals with lost identity,
+  gaps in required evidence or a sustained collapse in output.
+- Verify that enabling MetalFX selects bundled Proton-FX Compatible with
+  DX11/DXMT. Disabling leaves the tool selected. Switching to JE or DX12
+  clears the request, and switching back leaves it off. Keep a running game
+  and tool intact. Apply incompatible changes on the next explicit launch.
+  Distinguish requested state from verified worker receipts. Check dynamic
+  on/off on a compatible worker, camera motion, occlusion and menus,
+  safe original-frame fallback and normal exit
+  with stock WMTR recovery. Generation continues while the launcher is closed.
+  Reopening restores verified state and control. Preserve vendor files, game,
+  EAC and VM settings. Restore the isolated test environment. No multiplayer.
+- Deliver the complete signed component inside the launcher. Verify normal
+  installation and the signed Beta update path using applicable evidence.
+  Independent component updates and repeated in-place upgrades are outside
+  this gate. Retain protected review, exact compatibility, signature, inventory,
+  SHA-256 and channel checks for the actual artifacts.
 
 The stage trace should keep source supply, drawable acquisition, queue/submit,
 motion estimation, texture return, missed deadlines and positive presentation

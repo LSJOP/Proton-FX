@@ -27,9 +27,10 @@ changes, diagnosis, internal packaging, signing preparation and coordinated Beta
 Routine decisions and these actions do not require per-step confirmation.
 An unlocked console, recent input, an ordinary foreground app, expected FX
 window activation, or a memory-pressure warning alone does not block testing.
-Do not gate on an idle timer or require a specific desktop state. Account for
-real resource exhaustion and stop only on concrete evidence of risk or a
-conflicting workload. Report the specific evidence and condition when blocked.
+Do not require an idle desktop. Pause the affected operation for an actual
+workload conflict, severe resource pressure or an unsafe binding. Record the
+evidence and resume condition. If an optional tool is missing, use an equivalent
+check or record the gap and continue independent work.
 
 Preserve user data, test images and the official environment. Do not interfere
 with another live test, join multiplayer, change VM CPU/RAM/GPU allocation,
@@ -39,20 +40,12 @@ let incomplete optional statistics, an unanswered handoff or a checkpoint stop
 independent work. Reuse valid evidence and choose a different verifiable
 implementation when the current route cannot be made to work.
 
-Dot currently owns the open FXFG runtime (P0), the independent pre-bridge
-stall investigation (P1), and the HD2FXNative Beta integration (P1). Keep
-branches, candidates and acceptance records distinct. Share exact evidence
-and decline to rerun ineffective variants. Isolate the test resources; resume
-unfinished work as soon as ownership allows. A status report or successful CI
-does not finish the task. Use the existing half-hour check and report, without
-creating duplicates. Report verified breakthroughs and real blockers promptly.
-
-Window provenance and communication methods may change. The core gate is
-actual target-window identity, MetalFX 2× for five stable real-game minutes,
-quality including camera movement, occlusion and menus, dynamic on/off, safe
-original-frame fallback, state/control after reopening a nonresident launcher,
-and normal exit with official environment restored. Missing full FPS or HUD
-is not a gate. Separate Valve/Venus and DXMT compile/cache evidence; reuse the
+Coordinate ownership with active sessions. Keep the FXFG runtime, independent
+pre-bridge investigation and launcher integration evidence distinct. Reuse
+matching ABI, deployment, build and game results. Test changed behavior and
+unresolved risks. Reserve the sustained 1080p run for qualifying a candidate
+or replacing invalidated evidence. Routine iterations need only the affected
+checks. Separate Valve/Venus and DXMT compile/cache evidence. Reuse the
 existing cache and prove the actual synchronous dependency before assigning
 a stall to shaders. Never clear user caches or substitute historical aggregates.
 
@@ -61,12 +54,11 @@ At version close, update the current summary in Project Status and its existing 
 ## FXFG Beta handoff
 
 See the [FXFG Beta admission guide](docs/testing/acceptance.md#fxfg-beta-core-gate).
-FXFG stays in this repository with a separate component version, signed package,
-update feed and compatibility matrix. Its updates never move Proton-FX Latest.
-Agree the versioned contract with the launcher early; a fixture or provisional
-trust key cannot unlock a component. Share the exact internally signed package
-and its evidence only after runtime acceptance; do not publish an FXFG Release
-without authorization.
+Beta.8 bundles the complete, independently versioned and signed FXFG component.
+Keep its compatibility contract separate from Proton-FX Latest. No standalone
+update service is required for Beta.8. Only the reviewed payload with matching
+real-game and launcher evidence may enter protected signing. Fixtures and
+provisional trust cannot authorize delivery. Preserve explicit release approval.
 
 ## Current execution-efficiency work
 
