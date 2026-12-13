@@ -9,6 +9,7 @@ The original ten FXFG payload files retain their measured byte hashes.
   The `dxmt/` tree starts at e94c312f5c054263acf261cfa109edf13e757587
   plus FX's 62e3371f3ae2aaa0af12dec304e5cc14e105c345 patch set and includes
   the exact changed swapchain source and build definition selected for this DLL.
+  Proton-FX modifications dated 2026-12-13; see the corresponding 6cd3da9 change.
   Replace the source path placeholder in the Meson definition with the absolute
   path of `recipe/`. Retain the session flag, build with
   `build-win64.txt`, `-Dbuild_unixlib=false`, the pinned Wine 8.16 import
@@ -22,7 +23,8 @@ The original ten FXFG payload files retain their measured byte hashes.
   Wine's LGPL 2.1-or-later code uses revision d360cd46d58bf6d2601dba414e0f84ad3ec0bd98
   with the Proton-FX capture-progress patch b9fe6e805a18b331ba0c05e555aa2d9ff58c531a.
   `winepulse-corresponding-source.tar.gz` is the original complete patched
-  build source containing the pinned SDK build recipe and license.
+  build source containing the pinned SDK build recipe and license. Proton-FX
+  modified the capture path on 2026-12-12 (b9fe6e8).
 - **FXFG Host libwmtr_host.dylib**, SHA-256 30fe4beff094ad22dc01c1989f0747183715e63ad6a9cb436cc98fe7238282d8.
   Uses BSD-3-Clause WMTR source from FX 62e3371f3ae2aaa0af12dec304e5cc14e105c345
   (provided in the source archive) with the Proton-FX WMTR patch and source
