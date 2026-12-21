@@ -33,6 +33,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     id<MTLBuffer> _changes;
     FXFGVTGridCalibration _grid;
     double _lastSource;
+    uint64_t _lastEncodedFrame; // accessed only on _encoding
     atomic_bool _busy;
     dispatch_queue_t _encoding;
 }
@@ -66,7 +67,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     _changes=[queue.device newBufferWithLength:sizeof(uint32_t) options:MTLResourceStorageModeShared];
     MTLRenderPipelineDescriptor *p=[MTLRenderPipelineDescriptor new];
     p.vertexFunction=[lib newFunctionWithName:@"fxfg_image_vs"];
-    p.fragmentFunction=[lib newFunctionWithName:@"fxfg_image_protect"];
+    p.fragmentFunction=[lib newFunctionWithName:@"fxfg_image_protect_motion"];
     p.colorAttachments[0].pixelFormat=color.pixelFormat;
     _protect=[queue.device newRenderPipelineStateWithDescriptor:p error:NULL];
     _interpolator=[[FXFGInterpolator alloc] initWithColor:color depth:_depth motion:_motion];
@@ -74,10 +75,11 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
 }
 - (BOOL)encodeOn:(id<MTLCommandBuffer>)producer previous:(id<MTLTexture>)previous
         current:(id<MTLTexture>)current pair:(FXFGOffscreenColors)pair deadline:(double)deadline
+     authorized:(BOOL (^)(void))authorized
      completion:(void (^)(id<MTLCommandBuffer>,id<MTLTexture>))completion {
     const double now=CACurrentMediaTime(), delta=_lastSource ? now-_lastSource : 1.0/60.0;
     _lastSource=now;
-    if (!isfinite(delta) || delta<=0 || delta>.25) return NO;
+    if (!fxfg_image_interval_valid(delta) || !authorized()) return NO;
     if (atomic_exchange_explicit(&_busy,true,memory_order_acq_rel)) {
         fxfg_image_record_fallback(FXFGImageMotionBusy); return NO;
     }
@@ -100,6 +102,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     __block FXFGImageFlight flight = {0};
     __block double motionDeadline=deadline;
     void (^deliverOriginal)(void) = ^{
+        self->_lastEncodedFrame=0;
         [self->_interpolator invalidateBoundHistory];
         id<MTLCommandBuffer> fallback = [self->_generationQueue commandBuffer];
         fxfg_trace_inherit(producer,fallback);
@@ -132,6 +135,8 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
         FXFGImageAction action=fxfg_image_flight(&flight,YES,producer.status==MTLCommandBufferStatusCompleted,field!=nil,cut,CACurrentMediaTime(),motionDeadline);
         atomic_store_explicit(&self->_busy,false,memory_order_release);
         if (action==FXFGImageDiscard) return;
+        // A motion callback can return after OFF or after a new admission.
+        if (!authorized()) { deliverOriginal(); return; }
         if (action==FXFGImageOriginal) {
             fxfg_image_record_fallback(producer.status!=MTLCommandBufferStatusCompleted ? FXFGImageSourceFailed
                 : cut ? FXFGImageSceneCut : FXFGImageMotionTimeout);
@@ -150,11 +155,13 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
         if (field && !cut && deadline>CACurrentMediaTime()) {
             FXFGTextureStamp depth=pair.currentColor; depth.allocation=3;
             FXFGColorViewport viewport={0,0,self->_grid.colorWidth,self->_grid.colorHeight};
-            if (fxfg_encode_registered_vt(cb,self->_register,field,self->_grid,viewport,depth,self->_depth,self->_motion)) {
+            if (authorized() && fxfg_encode_registered_vt(cb,self->_register,field,self->_grid,viewport,depth,self->_depth,self->_motion)) {
                 // Image approximation only: constant normalized depth, zero jitter,
                 // a finite pinhole camera and backward motion in output pixels.
                 FXFGCamera camera={.nearPlane=.1f,.farPlane=100,.verticalFOV=60,.aspectRatio=16.f/9.f,.motionVectorScale={1,1}};
-                generated=[self->_interpolator encodeOn:cb previousColor:previous currentColor:current depth:self->_depth motion:self->_motion camera:camera deltaTime:(float)delta resetHistory:NO];
+                BOOL reset = !fxfg_image_adjacent(self->_lastEncodedFrame, pair.currentColor.frame);
+                generated=[self->_interpolator encodeOn:cb previousColor:previous currentColor:current depth:self->_depth motion:self->_motion camera:camera deltaTime:(float)delta resetHistory:reset];
+                self->_lastEncodedFrame = pair.currentColor.frame;
             }
         } else {
             [self->_interpolator invalidateBoundHistory];
@@ -170,6 +177,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
                 [e setRenderPipelineState:self->_protect];
                 [e setFragmentTexture:previous atIndex:0]; [e setFragmentTexture:current atIndex:1];
                 [e setFragmentTexture:generated atIndex:2];
+                [e setFragmentTexture:self->_motion atIndex:3];
                 [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; [e endEncoding];
                 generated=self->_output;
             } else generated=nil;

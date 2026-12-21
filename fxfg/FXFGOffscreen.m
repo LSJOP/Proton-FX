@@ -79,6 +79,8 @@ static void fixtureDecisionTrace(BOOL hasScene, BOOL hasPrevious, BOOL sameQueue
 @property(nonatomic, strong) FXFGNativeFixture *fixture;
 @property(nonatomic) BOOL fixtureUnavailable;
 @property(nonatomic,strong) FXFGImageInput *image API_AVAILABLE(macos(26.0));
+@property(nonatomic, strong) dispatch_group_t imagePreparation;
+@property(nonatomic, strong) id<MTLCommandQueue> imageQueue;
 @property(nonatomic) double imageClock;
 @property(nonatomic,weak) CAMetalLayer *layer;
 @property(nonatomic) NSUInteger inputDepthWidth, inputDepthHeight;
@@ -308,16 +310,39 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
     const char *imageMode=getenv("PROTON_FX_FXFG_IMAGE");
     if (@available(macOS 26.0,*)) if (imageMode && !strcmp(imageMode,"1") && !scene &&
         hasAdmission(state) && target.loan.hasPrevious && fxfg_image_extent_supported(real.width,real.height)) {
-        if (!state.image) state.image=[[FXFGImageInput alloc] initWithQueue:buffer.commandQueue color:real];
-        if (!state.image) fxfg_image_record_fallback(FXFGImageUnsupported);
+        // Pipeline compilation and VT setup may span multiple source frames.
+        // The loan owner polls readiness without waiting or reading a partial input.
+        id<MTLCommandQueue> queue = buffer.commandQueue;
+        if (!state.imagePreparation) {
+            state.imageQueue = queue;
+            state.imagePreparation = dispatch_group_create();
+            fxfg_trace_event(buffer,"image_prepare_begin",0,0);
+            dispatch_group_async(state.imagePreparation, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
+                @autoreleasepool {
+                    if (hasAdmission(state))
+                        state.image = [[FXFGImageInput alloc] initWithQueue:queue color:real];
+                }
+            });
+        }
+        FXFGImageInput *image = nil;
+        if (dispatch_group_wait(state.imagePreparation, DISPATCH_TIME_NOW) == 0 && hasAdmission(state)) {
+            if (!state.image || state.imageQueue != queue) {
+                fxfg_image_record_fallback(FXFGImageUnsupported);
+                revokeFlight(state, "image_prepare_failed_or_queue_changed");
+            } else {
+                image = state.image;
+                if (!state.imageClock) fxfg_trace_event(buffer,"image_prepare_ready",0,0);
+            }
+        }
         const double dt=1.0/60.0, now=CACurrentMediaTime();
         // A refused/busy offer never advances the timing cursor.
         const FXFGImagePlayout plan = fxfg_image_playout(now, state.imageClock, dt,
                                                        real.width == 1920 && real.height == 1080);
         const double realAt = plan.original, midpoint = plan.midpoint, submitBy = plan.submitBy;
         const uint64_t epoch=state.epoch;
-        BOOL staged=[state.image encodeOn:buffer previous:state.textures[1-target.loan.slot] current:real
+        BOOL staged=[image encodeOn:buffer previous:state.textures[1-target.loan.slot] current:real
             pair:(FXFGOffscreenColors){stamp(target,true),stamp(target,false)} deadline:midpoint
+            authorized:^BOOL{ return hasAdmission(state); }
             completion:^(id<MTLCommandBuffer> cb,id<MTLTexture> generated) {
                 if (!cb || buffer.status!=MTLCommandBufferStatusCompleted) {
                     fxfg_image_record_fallback(FXFGImageSourceFailed);

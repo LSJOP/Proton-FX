@@ -2,6 +2,11 @@
 #include <assert.h>
 #include <stdio.h>
 int main(void) {
+    assert(!fxfg_image_adjacent(0,1) && fxfg_image_adjacent(1,2));
+    assert(!fxfg_image_adjacent(2,4) && !fxfg_image_adjacent(4,4));
+    assert(!fxfg_image_adjacent(UINT64_MAX,0) && !fxfg_image_adjacent(4,3));
+    assert(fxfg_image_interval_valid(.25) && !fxfg_image_interval_valid(.251));
+    assert(!fxfg_image_interval_valid(0) && !fxfg_image_interval_valid(NAN));
     FXFGImageFlight flight={0};
     assert(fxfg_image_flight(&flight,false,true,false,false,1,2)==FXFGImageWait);
     assert(fxfg_image_flight(&flight,false,true,false,false,2,2)==FXFGImageOriginal);

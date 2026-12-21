@@ -67,3 +67,45 @@ def summarize(rows, start, seconds, enabled, identity):
         generated_presented_fps=counts["generated"] / seconds, dedup_presented_fps=len(shown) / seconds,
         original_presented_count=counts["real"], generated_presented_count=counts["generated"],
         actual_multiplier=len(shown) / counts["real"], valid_seconds=seconds)
+
+
+def continuity(rows, start, seconds, enabled, identity):
+    """Audit the same qualified interval as summarize, including silence at both edges.
+
+    A render receipt means GPU completion. Absent receipts alone cannot identify
+    the Guest, transport, generation or display stage responsible for a gap.
+    """
+    summarize(rows, start, seconds, enabled, identity)
+    stop = start + seconds
+    streams = {kind: {} for kind in ("render", "real", "generated")}
+    duplicates = Counter()
+    for row in rows:
+        batch = row["wmtr_session_receipts"]
+        if batch["closed_at"] < start or batch["opened_at"] >= stop + .5:
+            continue
+        for event in batch["frames"]:
+            kind, frame, stamp = event["kind"], event["frame"], event["time"]
+            if start <= stamp < stop:
+                if frame in streams[kind]:
+                    duplicates[kind] += 1
+                streams[kind][frame] = stamp
+    result = {}
+    for kind, frames in streams.items():
+        ordered = sorted((time, frame) for frame, time in frames.items())
+        times = [start, *(time for time, _ in ordered), stop]
+        result[kind] = dict(
+            count=len(frames), repeated_receipts=duplicates[kind],
+            nonmonotonic=sum(t >= u or i >= j for (t, i), (u, j) in zip(ordered, ordered[1:])),
+            maximum_gap_ms=1000 * max(b-a for a, b in zip(times, times[1:])),
+        )
+    real = streams["real"]
+    verified = outside = missing = 0
+    for frame, stamp in streams["generated"].items():
+        if frame not in real or frame-1 not in real:
+            missing += 1  # Includes pairs crossing the selected interval boundary.
+        elif real[frame-1] < stamp < real[frame]:
+            verified += 1
+        else:
+            outside += 1
+    result["midpoints"] = dict(verified=verified, outside=outside, missing_neighbor=missing)
+    return result

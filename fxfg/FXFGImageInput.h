@@ -10,6 +10,7 @@ API_AVAILABLE(macos(26.0))
 - (nullable instancetype)initWithQueue:(id<MTLCommandQueue>)queue color:(id<MTLTexture>)color;
 - (BOOL)encodeOn:(id<MTLCommandBuffer>)producer previous:(id<MTLTexture>)previous
         current:(id<MTLTexture>)current pair:(FXFGOffscreenColors)pair deadline:(double)deadline
+     authorized:(BOOL (^)(void))authorized
      completion:(void (^)(id<MTLCommandBuffer>, id<MTLTexture> _Nullable))completion;
 @end
 NS_ASSUME_NONNULL_END

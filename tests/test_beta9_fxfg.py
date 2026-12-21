@@ -80,3 +80,29 @@ class DevLayer(unittest.TestCase):
         batch["loss"] = 1
         with self.assertRaises(ValueError):
             metrics.summarize(rows, 1, 1, True, key)
+
+    def test_continuity_orders_by_display_time_and_preserves_silence(self):
+        layer = dict(layer=1, session_attach_tag="tag", visible=True, foreground=True,
+                     drawable_width=1920, drawable_height=1080)
+        def frame(kind, number, stamp):
+            return dict(kind=kind, frame=number, time=stamp, layer=1)
+        events = [frame("real", 2, 1.3), frame("generated", 2, 1.2),
+                  frame("render", 1, 1.05), frame("real", 1, 1.1),
+                  frame("real", 2, 1.3), frame("generated", 1, 1.06)]
+        rows = [dict(worker_pid=1, worker_nonce="n", requested=True, target_admitted=True,
+                     wmtr_session_receipts=dict(layers=[layer], opened_at=1+i/2,
+                     closed_at=1.5+i/2, sequence=i+1, loss=0, frames=events if not i else []))
+                for i in range(3)]
+        def audit():
+            return metrics.continuity(rows, 1, 1, True, (1, "n", 1, "tag"))
+        report = audit()
+        self.assertAlmostEqual(report["render"]["maximum_gap_ms"], 950)
+        self.assertEqual(report["real"]["repeated_receipts"], 1)
+        self.assertEqual(report["midpoints"], dict(verified=1, outside=0, missing_neighbor=1))
+        events[1]["time"] = 1.31
+        self.assertEqual(audit()["midpoints"]["outside"], 1)
+        events.append(frame("real", 3, 1.15))
+        self.assertEqual(audit()["real"]["nonmonotonic"], 1)
+        layer["foreground"] = False
+        with self.assertRaises(ValueError):
+            audit()

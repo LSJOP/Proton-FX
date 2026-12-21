@@ -106,14 +106,34 @@ kernel void fxfg_image_compare(texture2d<float,access::read> a [[texture(0)]],
 vertex float4 fxfg_image_vs(uint i [[vertex_id]]) {
  return float4(i==1 ? 3 : -1,i==2 ? 3 : -1,0,1);
 }
-fragment half4 fxfg_image_protect(float4 position [[position]],
+fragment half4 fxfg_image_protect_motion(float4 position [[position]],
  texture2d<half,access::read> a [[texture(0)]], texture2d<half,access::read> b [[texture(1)]],
- texture2d<half,access::read> generated [[texture(2)]]) {
+ texture2d<half,access::read> generated [[texture(2)]],
+ texture2d<half,access::read> motion [[texture(3)]]) {
  uint2 p=uint2(position.xy); half change=0;
  for(int y=-2;y<=2;++y) for(int x=-2;x<=2;++x) {
    uint2 at=uint2(clamp(int2(p)+int2(x,y),int2(0),int2(b.get_width()-1,b.get_height()-1)));
    half3 d=abs(a.read(at).rgb-b.read(at).rgb); change=max(change,max(d.r,max(d.g,d.b)));
  }
  half4 g=generated.read(p);
- return change<.025h || !all(isfinite(g)) ? b.read(p) : g;
+ half4 current=b.read(p);
+ if (change<.025h || !all(isfinite(g))) return current;
+ // Backward VT vectors are estimates in output pixels. Require a local
+ // disagreement as well as a failed reprojection before replacing a pixel.
+ if (change<.15h) return g;
+ float2 v=float2(motion.read(p).xy);
+ if (!all(isfinite(v))) return current;
+ int2 limit=int2(b.get_width(),b.get_height())-1;
+ float2 prior=float2(p)+v;
+ if (any(prior<0.f) || any(prior>float2(limit))) return current;
+ half3 error=abs(a.read(uint2(round(prior))).rgb-current.rgb);
+ if (max(error.x,max(error.y,error.z))<.18h) return g;
+ const int2 offsets[4]={int2(-4,0),int2(4,0),int2(0,-4),int2(0,4)};
+ float jump=0.f;
+ for (int i=0;i<4;i++) {
+    uint2 q=uint2(clamp(int2(p)+offsets[i],int2(0),limit));
+    float2 diff=float2(motion.read(q).xy)-v;
+    jump=max(jump,dot(diff,diff));
+ }
+ return jump>64.f ? current : g;
 }

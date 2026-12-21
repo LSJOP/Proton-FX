@@ -2,6 +2,15 @@
 #define FXFG_IMAGE_FLIGHT_H
 #include <stdbool.h>
 #include <math.h>
+#include <stdint.h>
+
+// A refused pair, including the first pair across a pause, cannot join two histories.
+static inline bool fxfg_image_adjacent(uint64_t encoded, uint64_t current) {
+    return encoded && current > encoded && current - encoded == 1;
+}
+static inline bool fxfg_image_interval_valid(double delta) {
+    return isfinite(delta) && delta > 0 && delta <= .25;
+}
 typedef enum { FXFGImageWait, FXFGImageOriginal, FXFGImageGenerate, FXFGImageDiscard } FXFGImageAction;
 typedef struct { bool delivered; } FXFGImageFlight;
 // Serialized by the encoding owner. Timeout and provider completion may race.
