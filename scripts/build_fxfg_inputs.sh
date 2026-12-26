@@ -9,7 +9,14 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 xcrun --sdk macosx metal -c fxfg/vendor/fg-metal/ffx_opticalflow_v5.metal -o "$scratch/flow.air"
 xcrun --sdk macosx metal -c fxfg/FXFGInputConvert.metal -o "$scratch/convert.air"
-xcrun --sdk macosx metallib "$scratch/flow.air" "$scratch/convert.air" -o "$out/FXFGInputs.metallib"
+inputs=("$scratch/flow.air" "$scratch/convert.air")
+if [[ ${PROTON_FX_BETA10:-} == compare1121 ]]; then
+    # Compile only the additional instrumented entry point in this unit.
+    { head -2 fxfg/FXFGInputConvert.metal; sed -n '/^inline half fxfg_dist/,$p' fxfg/FXFGInputConvert.metal; } > "$scratch/audit.metal"
+    xcrun --sdk macosx metal -DFXFG_COMPARE_AUDIT -c "$scratch/audit.metal" -o "$scratch/audit.air"
+    inputs+=("$scratch/audit.air")
+fi
+xcrun --sdk macosx metallib "${inputs[@]}" -o "$out/FXFGInputs.metallib"
 xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror \
     -framework Foundation -framework Metal -framework MetalFX \
     fxfg/FXFGOpticalFlow.m fxfg/FXFGTemporalInput.m fxfg/FXFGInterpolator.m \
