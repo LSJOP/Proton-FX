@@ -358,7 +358,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
                 BOOL accepted=[state.presenter offerReal:real generated:generated after:cb frameInterval:dt
                     latestGeneratedAt:generated ? submitBy : 0 generatedTargetAt:generated ? midpoint : 0 realTargetAt:realAt
                     authorizeGenerated:^BOOL{ return hasAdmission(state); } feedback:^(BOOL mid,double time) {
-                        fxfg_trace_event(buffer,mid ? "generated_feedback" : "real_feedback",time,realAt);
+                        fxfg_trace_event(buffer,mid ? "generated_feedback" : "real_feedback",time,mid ? midpoint : realAt);
                         fxfg_session_receipt(streamFrame,mid ? "generated" : "real",time);
                         if(time>0 && isfinite(time)) {
                             fxfg_offscreen_record_feedback(epoch,mid,NO,time);

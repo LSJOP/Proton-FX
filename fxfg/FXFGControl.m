@@ -290,7 +290,7 @@ void fxfg_control_start(void) {
                     @"schema": @1, @"worker_pid": @(getpid()), @"worker_nonce": workerNonce,
                     @"target_admitted": @(admitted), @"updated_at": @([NSDate date].timeIntervalSince1970),
                     @"vendor_dispatch_abi": @(vendorABI), @"vendor_dispatch_slots": @(vendorABI == 1 ? fxfg_vendor_verified_slots() : 0u),
-                    @"requested": @(want), @"supported": @(supported), @"active": @((BOOL)(shouldEnable && wasEnabled && (recentGame + recentImage) > 0)), @"state": state, @"fx_version": @"1.10.1",
+                    @"requested": @(want), @"supported": @(supported), @"active": @((BOOL)(shouldEnable && wasEnabled && (recentGame + recentImage) > 0)), @"state": state, @"fx_version": (NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"unknown"),
                     @"wmtr_present_requests_per_second": elapsed > 0 ? @(recentSource / elapsed) : NSNull.null,
                     @"presentation_feedback_available": @(presentationFeedback),
                     @"real_presented_fps": elapsed > 0 && presentationFeedback ? @(recentReal / elapsed) : NSNull.null,

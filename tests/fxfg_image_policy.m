@@ -17,7 +17,7 @@ int main(int argc,const char **argv) {
         id<MTLTexture> motion=[device newTextureWithDescriptor:d];
         MTLRenderPipelineDescriptor *p=[MTLRenderPipelineDescriptor new];
         p.vertexFunction=[lib newFunctionWithName:@"fxfg_image_vs"];
-        p.fragmentFunction=[lib newFunctionWithName:@"fxfg_image_protect_motion"];
+        p.fragmentFunction=[lib newFunctionWithName:(getenv("PROTON_FX_BETA10") && !strcmp(getenv("PROTON_FX_BETA10"),"quality1121")) ? @"fxfg_image_quality" : @"fxfg_image_protect_motion"];
         p.colorAttachments[0].pixelFormat=output.pixelFormat;
         id<MTLRenderPipelineState> protect=[device newRenderPipelineStateWithDescriptor:p error:NULL];
         id<MTLBuffer> changes=[device newBufferWithLength:4 options:MTLResourceStorageModeShared];

@@ -137,3 +137,68 @@ fragment half4 fxfg_image_protect_motion(float4 position [[position]],
  }
  return jump>64.f ? current : g;
 }
+
+// DEV only. Use a majority of spatially separated VT samples for camera
+// translation. Reject mixed views instead of averaging foreground into motion.
+inline half fxfg_dist(half3 x, half3 y) {
+ half3 d=abs(x-y);
+ return max(d.x,max(d.y,d.z));
+}
+fragment half4 fxfg_image_quality(float4 position [[position]],
+ texture2d<half,access::read> a [[texture(0)]], texture2d<half,access::read> b [[texture(1)]],
+ texture2d<half,access::read> generated [[texture(2)]],
+ texture2d<half,access::read> motion [[texture(3)]]) {
+ int2 p=int2(position.xy), size=int2(b.get_width(),b.get_height()), limit=size-1;
+ half4 cur=b.read(uint2(p)), g=generated.read(uint2(p));
+ float2 v=float2(motion.read(uint2(p)).xy);
+ if (!all(isfinite(g)) || !all(isfinite(v)) || any(abs(v)>float2(size))) return cur;
+ const int2 offsets[5]={int2(1,1),int2(3,1),int2(2,2),int2(1,3),int2(3,3)};
+ float2 samples[5], camera=0;
+ for(int i=0;i<5;i++) samples[i]=float2(motion.read(uint2(size*offsets[i]/4)).xy);
+ int votes=0;
+ for(int i=0;i<5;i++) {
+   int support=0;
+   for(int j=0;j<5;j++) support+=int(distance_squared(samples[i],samples[j])<100);
+   if(support>votes) {votes=support; camera=samples[i];}
+ }
+ bool pan=votes>=3 && dot(camera,camera)>144 && all(abs(camera)<float2(size));
+ int2 local=int2(round(v)), global=pan ? int2(round(camera)) : local;
+ // Compare both directions over the local and camera hypotheses. This
+ // restricted reverse search is not an independent forward flow field.
+ int2 prev=p+local;
+ bool valid=all(prev>=0)&&all(prev<=limit);
+ half cost=valid ? fxfg_dist(cur.rgb,a.read(uint2(prev)).rgb) : 2.h;
+ int2 alt=p+global;
+ if(pan && all(alt>=0) && all(alt<=limit)) {
+   half other=fxfg_dist(cur.rgb,a.read(uint2(alt)).rgb);
+   if(other+.04h<cost) {prev=alt;cost=other;}
+ }
+ if(cost>1.h) return cur;
+ half4 old=a.read(uint2(prev));
+ int2 back=prev-((all(prev==alt)) ? local : global);
+ bool ambiguous=pan && all(back>=0) && all(back<=limit) &&
+                fxfg_dist(old.rgb,b.read(uint2(back)).rgb)+.04h<cost;
+ half change=fxfg_dist(cur.rgb,a.read(uint2(p)).rgb);
+ float jump=0;
+ const int2 taps[4]={int2(-4,0),int2(4,0),int2(0,-4),int2(0,4)};
+ for(int i=0;i<4;i++) {
+   uint2 q=uint2(clamp(p+taps[i],int2(0),limit));
+   jump=max(jump,distance_squared(float2(motion.read(q).xy),v));
+   change=max(change,fxfg_dist(a.read(q).rgb,b.read(q).rgb));
+ }
+ if(change<.025h) return cur;
+ if(!pan && jump<=64 && dot(v,v)<144) return g;
+ if(ambiguous || (cost>.18h && jump>64)) return cur;
+ // Repair only a divergent midpoint with two agreeing warped endpoints.
+ int2 d=int2(round(float2(prev-p)*.5f));
+ int2 l=p+d,r=p-d;
+ if(all(l>=0)&&all(r>=0)&&all(l<=limit)&&all(r<=limit)) {
+   half4 x=a.read(uint2(l)), y=b.read(uint2(r));
+   half mismatch=fxfg_dist(x.rgb,y.rgb);
+   half4 estimate=(x+y)*.5h;
+   if(mismatch<.065h && fxfg_dist(g.rgb,estimate.rgb)>.14h &&
+      distance_squared(float2(motion.read(uint2(r)).xy),float2(prev-p))<36)
+      return estimate;
+ }
+ return g;
+}

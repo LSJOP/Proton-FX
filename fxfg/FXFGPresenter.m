@@ -241,7 +241,12 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
     // a fresh ASAP presentation must not overtake a waiting original.
     const double endpoint = imageMode && !submittedMidpoint && _lastImageEndpointAt <= now ? 0 : realAt;
     if (imageMode) _lastImageEndpointAt = endpoint;
-    if (realAt > 0) {
+    // A blocked second drawable can leave both presents due immediately.
+    // Keep one display interval between the submitted pair in this case.
+    const BOOL latePair = imageMode && submittedMidpoint && endpoint <= now && interval > 0;
+    if (latePair) {
+        [realBuffer presentDrawable:realDrawable afterMinimumDuration:interval / 2];
+    } else if (realAt > 0) {
         if (endpoint > now)
             [realBuffer presentDrawable:realDrawable atTime:endpoint];
         else
@@ -250,9 +255,13 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
         [realBuffer presentDrawable:realDrawable afterMinimumDuration:generated ? interval / 2 : interval];
     else
         [realBuffer presentDrawable:realDrawable];
-    fxfg_trace_event(realBuffer,"real_commit",endpoint,0);
+    fxfg_trace_event(realBuffer,"real_commit",endpoint,latePair ? interval / 2 : 0);
     [realBuffer commit];
     [realBuffer waitUntilCompleted];
+#ifdef FXFG_HOST
+    if (submittedMidpoint)
+        fxfg_trace_event(submittedMidpoint,"midpoint_gpu_done",submittedMidpoint.GPUStartTime,submittedMidpoint.GPUEndTime);
+#endif
     fxfg_trace_event(realBuffer,"present_gpu_done",realBuffer.GPUStartTime,realBuffer.GPUEndTime);
     return realBuffer.status == MTLCommandBufferStatusCompleted &&
            (!submittedMidpoint || submittedMidpoint.status == MTLCommandBufferStatusCompleted);

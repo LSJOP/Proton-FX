@@ -67,7 +67,10 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     _changes=[queue.device newBufferWithLength:sizeof(uint32_t) options:MTLResourceStorageModeShared];
     MTLRenderPipelineDescriptor *p=[MTLRenderPipelineDescriptor new];
     p.vertexFunction=[lib newFunctionWithName:@"fxfg_image_vs"];
-    p.fragmentFunction=[lib newFunctionWithName:@"fxfg_image_protect_motion"];
+    const char *mode=getenv("PROTON_FX_BETA10");
+    BOOL quality=mode && !strcmp(mode,"quality1121");
+    p.fragmentFunction=[lib newFunctionWithName:quality ? @"fxfg_image_quality" : @"fxfg_image_protect_motion"];
+    if (!p.fragmentFunction) return nil;
     p.colorAttachments[0].pixelFormat=color.pixelFormat;
     _protect=[queue.device newRenderPipelineStateWithDescriptor:p error:NULL];
     _interpolator=[[FXFGInterpolator alloc] initWithColor:color depth:_depth motion:_motion];
