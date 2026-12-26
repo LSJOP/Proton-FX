@@ -2,6 +2,10 @@
 
 ## Beta.10 · FX 1.12.1 DEV
 
+Stage 6 · tail1121 (576e13f / 3ff62aa) passed the scoped continuity check in one live bridge session. All six handoffs retained both originals. Two natural late recoveries yielded 965 ordered successor pairs. Retain the visible zero timestamps, 80 early targets with outstanding feedback and the unconfirmed post-OFF frame. Quality remains experimental. DEV shut down. Internal launcher Core e430792 passed fixture checks. Launcher UI to game validation is pending. See .local/evidence/beta10-1121/stage6/report.md.
+
+### Stage 5
+
 Stage 5 · split1121 (9dd2326 / 8b5d73b) restored direct presentation in 3/3 game toggles. Original receipts 3776, 4897 and 5500 had zero display times. No natural late trigger. tail1121 (576e13f / 3ff62aa) tracks the last timed receipt and keeps recovery until a confirmed predecessor. Replay and visible-window checks passed, game handoff pending. Controlled occlusion produced zero timestamps on all 22 callbacks. The 8x8 quality experiment is synthetic-only for pans and occlusion. Freeze it and verify handoff before launcher integration. See .local/evidence/beta10-1121/stage5/report.md.
 
 ### Stage 4
