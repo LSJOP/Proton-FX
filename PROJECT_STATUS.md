@@ -1,5 +1,9 @@
 # Project status
 
+## Beta.10 · FX 1.12.1 DEV
+
+c183000 binds isolated perf1121 (c5b788c) and experimental quality1121 (99600e7). Both completed 60 s bridge diagnostics. Missing original receipts 2 / 0, deadline misses 31 / 2. Late-pair spacing remains fixture-only in the retained trace. Quality and exit remain open. See private .local/evidence/beta10-1121/report.md. Keep earlier candidates and the daily VM intact.
+
 ## FXFG Beta.10 · 1.11.1 DEV
 
 14efae6 ran one qualified 60 s HELLDIVERS 2 bridge interval at 1080p / 120 Hz. Asynchronous setup kept the first second's observed real presentation gap below 29 ms. OFF restored 180 real and zero generated presentations in three seconds. Three generated timestamps tied their endpoints and two lacked a corresponding real timestamp. Quality, longer stability and normal game exit remain unverified. Exit is nonblocking for development. c5b788c adds trace diagnostics, compiled and fixture-tested only. See the [FXFG handoff](docs/handoff/fxfg.md#beta10-dev). No release.

@@ -1,5 +1,9 @@
 # FXFG · WMTR host MetalFX
 
+## Beta.10 · FX 1.12.1 DEV
+
+c183000 binds isolated perf1121 (c5b788c) and experimental quality1121 (99600e7). Both completed 60 s bridge diagnostics. Missing original receipts 2 / 0, deadline misses 31 / 2. Late-pair spacing remains fixture-only in the retained trace. Quality and exit remain open. See private .local/evidence/beta10-1121/report.md. Keep earlier candidates and the daily VM intact.
+
 ## Beta.10 DEV
 
 Use the existing dev/fxfg-1111 worktree. Private evidence is in .local/evidence/beta10.zh-CN.md and beta10/diagnostics/pairs.json. Keep the signed 14efae6 payload separate from c5b788c. The original trace finished before the 60 s window. Rebind any changed host with an exact DEV manifest before live use. Capture ON timing around the first endpoint tie and measure local guard coverage before any deadline adjustment. Do not count this short run as five-minute acceptance.
