@@ -197,7 +197,7 @@ void fxfg_control_start(void) {
 
         NSString *root = [[NSFileManager defaultManager] stringWithFileSystemRepresentation:path length:strlen(path)];
         const char *candidate=getenv("PROTON_FX_BETA10");
-        BOOL compare=candidate && (!strcmp(candidate,"compare1121") || !strcmp(candidate,"repair1121") || !strcmp(candidate,"rebase1121"));
+        BOOL compare=candidate && (!strcmp(candidate,"compare1121") || !strcmp(candidate,"repair1121") || !strcmp(candidate,"rebase1121") || !strcmp(candidate,"split1121"));
         NSString *requestPath = [root stringByAppendingPathComponent:@"enabled"];
         NSString *statusPath = [root stringByAppendingPathComponent:@"status.json"];
         NSString *claimPath = [root stringByAppendingPathComponent:@"target.json"];

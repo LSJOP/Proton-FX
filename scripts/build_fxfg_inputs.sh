@@ -9,10 +9,11 @@ scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 xcrun --sdk macosx metal -c fxfg/vendor/fg-metal/ffx_opticalflow_v5.metal -o "$scratch/flow.air"
 variant=()
+if [[ ${PROTON_FX_BETA10:-} == split1121 ]]; then variant=(-DFXFG_LOCAL_ONLY -DFXFG_SPLIT_MATCH); fi
 if [[ ${PROTON_FX_BETA10:-} == repair1121 || ${PROTON_FX_BETA10:-} == rebase1121 ]]; then variant=(-DFXFG_LOCAL_ONLY); fi
 xcrun --sdk macosx metal ${variant[@]+"${variant[@]}"} -c fxfg/FXFGInputConvert.metal -o "$scratch/convert.air"
 inputs=("$scratch/flow.air" "$scratch/convert.air")
-if [[ ${PROTON_FX_BETA10:-} == compare1121 || ${PROTON_FX_BETA10:-} == repair1121 || ${PROTON_FX_BETA10:-} == rebase1121 ]]; then
+if [[ ${PROTON_FX_BETA10:-} == compare1121 || ${PROTON_FX_BETA10:-} == repair1121 || ${PROTON_FX_BETA10:-} == rebase1121 || ${PROTON_FX_BETA10:-} == split1121 ]]; then
     # Compile only the additional instrumented entry point in this unit.
     { head -2 fxfg/FXFGInputConvert.metal; sed -n '/^inline half fxfg_dist/,$p' fxfg/FXFGInputConvert.metal; } > "$scratch/audit.metal"
     xcrun --sdk macosx metal ${variant[@]+"${variant[@]}"} -DFXFG_COMPARE_AUDIT -c "$scratch/audit.metal" -o "$scratch/audit.air"

@@ -26,7 +26,7 @@ static void fill(id<MTLCommandBuffer> c,id<MTLTexture> t) {
     p.colorAttachments[0].storeAction=MTLStoreActionStore;
     [[c renderCommandEncoderWithDescriptor:p] endEncoding];
 }
-static void run(DelayedLayer *layer) {
+static void run(DelayedLayer *layer, NSWindow *window, NSWindow *cover) {
     id<MTLCommandQueue> q=[layer.device newCommandQueue];
     MTLTextureDescriptor *d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:layer.pixelFormat width:192 height:108 mipmapped:NO];
     d.usage=MTLTextureUsageRenderTarget|MTLTextureUsageShaderRead;
@@ -45,6 +45,15 @@ static void run(DelayedLayer *layer) {
     unsigned delays[]={34454,17671,15040,22888};
     double leads[]={21.72,17.54,10.83,19.15};
     for(unsigned n=0;n<4;++n) @autoreleasepool {
+        dispatch_sync(dispatch_get_main_queue(), ^{
+            if(n==1) [cover orderFrontRegardless];
+            if(n==2) [cover orderOut:nil];
+        });
+        if(cover && (n==1 || n==2)) usleep(150000);
+        dispatch_sync(dispatch_get_main_queue(), ^{
+            fprintf(stderr,"%.9f group=%u visible=%d cover=%d\n",CACurrentMediaTime(),n,
+                !!(window.occlusionState & NSWindowOcclusionStateVisible),cover.isVisible);
+        });
         FXFGPresenter *p=[[FXFGPresenter alloc] initWithLayer:layer];assert(p);
         [FXFGPresenter endHandoff:layer];
         layer.acquireCount=0;layer.delay=delays[n];
@@ -71,14 +80,24 @@ static void run(DelayedLayer *layer) {
         assert(![FXFGPresenter handoffActive:layer]);usleep(60000);
     }
 }
-int main(void) {
+int main(int argc, const char **argv) {
  @autoreleasepool {
     setenv("PROTON_FX_FXFG_IMAGE","1",1);
     [NSApplication sharedApplication];
     [NSApp setActivationPolicy:NSApplicationActivationPolicyAccessory];
     NSWindow *w=[[NSWindow alloc]initWithContentRect:NSMakeRect(48,80,192,108) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
     w.ignoresMouseEvents=YES;w.releasedWhenClosed=NO;
-    w.level=NSFloatingWindowLevel;
+    // Default remains the floating probe. Compare ordinary vs occluded
+    // with the same window level and the same underlying presentation code.
+    NSWindow *cover=nil;
+    if(argc==1) w.level=NSFloatingWindowLevel;
+    else if(!strcmp(argv[1],"cover")) {
+        cover=[[NSWindow alloc]initWithContentRect:NSInsetRect(w.frame,-4,-4)
+            styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:NO];
+        cover.opaque=YES; cover.backgroundColor=NSColor.darkGrayColor;
+        cover.ignoresMouseEvents=YES;cover.releasedWhenClosed=NO;
+        cover.level=NSFloatingWindowLevel;
+    } else if(strcmp(argv[1],"plain")) return 2;
     [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidChangeOcclusionStateNotification
         object:w queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
             NSWindow *window=note.object;
@@ -92,7 +111,7 @@ int main(void) {
     [w.contentView.layer addSublayer:l];[w orderFrontRegardless];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,200*NSEC_PER_MSEC),dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
         fprintf(stderr,"%.9f start\n",CACurrentMediaTime());
-        run(l);fprintf(stderr,"%.9f end\n",CACurrentMediaTime());dispatch_async(dispatch_get_main_queue(),^{[w orderOut:nil];[NSApp terminate:nil];});
+        run(l,w,cover);fprintf(stderr,"%.9f end\n",CACurrentMediaTime());dispatch_async(dispatch_get_main_queue(),^{[w orderOut:nil];[NSApp terminate:nil];});
     });
     [NSApp run];
  }

@@ -75,7 +75,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     BOOL quality=_compareMode || (mode && !strcmp(mode,"quality1121"));
     p.fragmentFunction=[lib newFunctionWithName:quality ? @"fxfg_image_quality" : @"fxfg_image_protect_motion"];
     if (_compareMode==2) p.fragmentFunction=[lib newFunctionWithName:@"fxfg_image_quality_audit"];
-    if (quality && mode && (!strcmp(mode,"repair1121") || !strcmp(mode,"rebase1121"))) {
+    if (quality && mode && (!strcmp(mode,"repair1121") || !strcmp(mode,"rebase1121") || !strcmp(mode,"split1121"))) {
         if (native1440) return nil;
         _refine=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_refine_motion"] error:NULL];
         d.pixelFormat=MTLPixelFormatRG16Float;

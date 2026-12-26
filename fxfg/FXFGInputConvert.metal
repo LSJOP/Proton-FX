@@ -273,6 +273,41 @@ kernel void fxfg_refine_motion(texture2d<half,access::read> a [[texture(0)]],
     }
  }
  threadgroup_barrier(mem_flags::mem_threadgroup);
+#ifdef FXFG_SPLIT_MATCH
+ // Compare the four nearest grid candidates per 8x8 quadrant. Each SIMD
+ // lane scores one competing motion. Never average distinct surfaces.
+ threadgroup float2 part[4],fields[16];
+ threadgroup float cost[16];
+ if(tid<16) {
+    int quadrant=tid/4, i=tid%4;
+    int x=(quadrant&1)?1:-1,y=(quadrant&2)?1:-1;
+    int k=12+((i&1)?x:0)+((i&2)?y*5:0);
+    float2 v=i?neighbors[k]:best;
+    fields[tid]=v;
+    float err=2;
+    if((!i || (support[k]>=4 && distance_squared(v,best)>=16)) &&
+       all(isfinite(v)) && all(abs(v)<=float2(limit))) {
+       int2 c=center+int2(x,y)*4;
+       err=0;
+       for(int j=-3;j<=3;j+=2)for(int h=-3;h<=3;h+=2) {
+          int2 q=clamp(c+int2(h,j),int2(0),limit),z=q+int2(round(v));
+          err+=any(z<0)||any(z>limit)?1:float(fxfg_dist(a.read(uint2(z)).rgb,b.read(uint2(q)).rgb));
+       }
+       err/=16;
+    }
+    cost[tid]=err;
+ }
+ threadgroup_barrier(mem_flags::mem_threadgroup);
+ if(tid<4) {
+    uint k=4*tid;
+    for(uint i=k+1;i<4*tid+4;i++)
+        if(cost[i]<.11 && cost[i]+.055<cost[k])k=i;
+    part[tid]=fields[k];
+ }
+ threadgroup_barrier(mem_flags::mem_threadgroup);
+ if(all(int2(p)<=limit))out.write(half4(half2(part[(p.x%16)/8+2*((p.y%16)/8)]),0,1),p);
+#else
  if(all(int2(p)<=limit))out.write(half4(half2(best),0,1),p);
+#endif
 }
 #endif
