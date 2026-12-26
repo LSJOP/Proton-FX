@@ -9,7 +9,7 @@ graphics=()
 profile=fxfg-1.10.1
 domain=io.github.lsjop.protonfx.fxfg
 receipt="$data/evidence/cow-receipt.json"
-if [[ ${PROTON_FX_BETA10:-} == perf1121 || ${PROTON_FX_BETA10:-} == quality1121 || ${PROTON_FX_BETA10:-} == compare1121 || ${PROTON_FX_BETA10:-} == repair1121 ]]; then
+if [[ ${PROTON_FX_BETA10:-} == perf1121 || ${PROTON_FX_BETA10:-} == quality1121 || ${PROTON_FX_BETA10:-} == compare1121 || ${PROTON_FX_BETA10:-} == repair1121 || ${PROTON_FX_BETA10:-} == rebase1121 ]]; then
     [[ -z ${PROTON_FX_BETA9:-} && ${PROTON_FX_DEV_FXFG:-0} == 0 ]] || exit 2
     suite="$data/evidence/beta10-1121"
     dev="$suite/DEV-NATIVE"
@@ -87,7 +87,7 @@ codesign --verify --strict \
 executable="$app/Contents/MacOS/steamac-vm"
 layer="$app/Contents/Resources/steamac-layer.img"
 wmtr="$app/Contents/Frameworks/libwmtr_host.dylib"
-if [[ ${PROTON_FX_BETA10:-} == perf1121 || ${PROTON_FX_BETA10:-} == quality1121 || ${PROTON_FX_BETA10:-} == compare1121 || ${PROTON_FX_BETA10:-} == repair1121 ]]; then
+if [[ ${PROTON_FX_BETA10:-} == perf1121 || ${PROTON_FX_BETA10:-} == quality1121 || ${PROTON_FX_BETA10:-} == compare1121 || ${PROTON_FX_BETA10:-} == repair1121 || ${PROTON_FX_BETA10:-} == rebase1121 ]]; then
     codesign --verify --deep --strict "$app"
     for key in CFBundleShortVersionString CFBundleVersion; do
         test "$(plutil -extract "$key" raw "$app/Contents/Info.plist")" = 1.12.1
@@ -95,7 +95,10 @@ if [[ ${PROTON_FX_BETA10:-} == perf1121 || ${PROTON_FX_BETA10:-} == quality1121 
     test "$(plutil -extract SteamacGitCommit raw "$app/Contents/Info.plist")" = b131bc3aa9
     test "$(shasum -a 256 < "$wmtr" | awk '{print $1}')" = ed1ccbd00ba4b16e0ad6cb4b73e635aa61e2cd6cbf459136f514d9e3b00adb19
     test "$(shasum -a 256 < "$layer" | awk '{print $1}')" = dabc4897b6f4304e51e521f19737cf1eaaa6879cff6bd33c1ba434837aa6b7b4
-    if [[ $PROTON_FX_BETA10 == repair1121 ]]; then
+    if [[ $PROTON_FX_BETA10 == rebase1121 ]]; then
+        candidate="$suite/rebase"
+        test "$(shasum -a 256 < "$candidate/verify" | awk '{print $1}')" = dd85016aa5e143c94377723814f8c961682962a5df4b82930b7b7ffcfc64c980
+    elif [[ $PROTON_FX_BETA10 == repair1121 ]]; then
         candidate="$suite/repair"
         test "$(shasum -a 256 < "$candidate/verify" | awk '{print $1}')" = e164d6687f00bd9e0e905fbaec743c5e8d72473917a2e96149e4e9d6328bc0c8
     elif [[ $PROTON_FX_BETA10 == compare1121 ]]; then
@@ -252,7 +255,7 @@ if [[ ${PROTON_FX_DEV_FXFG:-0} == 1 ]]; then
         echo "FXFG controlled fixture only: do not run a game in this session." >&2
     fi
 fi
-if [[ ${PROTON_FX_BETA9:-} == fxfg || ${PROTON_FX_BETA9:-} == fxfg1111 || ${PROTON_FX_BETA10:-} == perf1121 || ${PROTON_FX_BETA10:-} == quality1121 || ${PROTON_FX_BETA10:-} == compare1121 || ${PROTON_FX_BETA10:-} == repair1121 ]]; then
+if [[ ${PROTON_FX_BETA9:-} == fxfg || ${PROTON_FX_BETA9:-} == fxfg1111 || ${PROTON_FX_BETA10:-} == perf1121 || ${PROTON_FX_BETA10:-} == quality1121 || ${PROTON_FX_BETA10:-} == compare1121 || ${PROTON_FX_BETA10:-} == repair1121 || ${PROTON_FX_BETA10:-} == rebase1121 ]]; then
     [[ ${PROTON_FX_FXFG_SESSION_KEY:-} =~ ^[0-9a-f]{64}$ ]] || exit 2
     # A fresh directory per worker prevents stale intent and claim reuse.
     PROTON_FX_FXFG_CONTROL=$(mktemp -d "$data/config/fxfg-beta9.XXXXXXXX")
