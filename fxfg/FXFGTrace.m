@@ -7,6 +7,8 @@
 #include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
+#include <string.h>
 
 typedef struct { uint64_t generation,frame,queue; } Frame;
 typedef struct { uint64_t serial; Frame key; double time,a,b; const char *stage; } Event;
@@ -15,9 +17,13 @@ static uint64_t serial;
 static os_unfair_lock traceLock=OS_UNFAIR_LOCK_INIT;
 static atomic_uint_fast64_t queueSerial;
 static const char frameKey,queueKey;
+static BOOL watchFeedback;
 static BOOL enabled(void) {
     static dispatch_once_t once; static BOOL active;
-    dispatch_once(&once, ^{ const char *p=getenv("PROTON_FX_FXFG_TRACE"); active=p && p[0]=='/'; });
+    dispatch_once(&once, ^{ const char *p=getenv("PROTON_FX_FXFG_TRACE"); active=p && p[0]=='/';
+        const char *scope=getenv("PROTON_FX_FXFG_TRACE_ON_ONLY");
+        watchFeedback=active && scope && !strcmp(scope,"1");
+    });
     return active;
 }
 void fxfg_trace_bind(id<MTLCommandBuffer> buffer,uint64_t generation,uint64_t frame) {
@@ -63,6 +69,23 @@ void fxfg_trace_inherit(id<MTLCommandBuffer> parent,id<MTLCommandBuffer> child) 
         fxfg_trace_bind(child,frame.generation,frame.frame);
     }
 }
+// Only diagnostic ON runs compare callbacks. Keep a bounded join across
+// reordered handlers. A missing callback cannot establish a dropped frame.
+typedef struct { uint64_t generation,frame; double real,mid; } Feedback;
+static Feedback feedback[64];
+static const char *observeFeedback(Event e) {
+    const BOOL real=!strcmp(e.stage,"real_feedback");
+    if(!real && strcmp(e.stage,"generated_feedback")) return NULL;
+    if(!isfinite(e.a) || e.a<=0) return "invalid_presented_time";
+    Feedback *pair=&feedback[e.key.frame%64];
+    if(pair->generation!=e.key.generation || pair->frame!=e.key.frame)
+        *pair=(Feedback){.generation=e.key.generation,.frame=e.key.frame};
+    if(real) pair->real=e.a; else pair->mid=e.a;
+    if(pair->real && pair->mid>=pair->real)
+        return pair->real==pair->mid ? "midpoint_tied_endpoint" : "midpoint_after_endpoint";
+    return NULL;
+}
+
 void fxfg_trace_event(id<MTLCommandBuffer> buffer,const char *stage,double a,double b) {
     if(!enabled()) return;
     NSData *data=objc_getAssociatedObject(buffer,&frameKey);
@@ -71,7 +94,17 @@ void fxfg_trace_event(id<MTLCommandBuffer> buffer,const char *stage,double a,dou
     Event event={.key=frame,.time=CACurrentMediaTime(),.stage=stage,.a=a,.b=b};
     os_unfair_lock_lock(&traceLock);
     event.serial=++serial; events[(serial-1)%32768]=event;
+    const char *reason=watchFeedback && frame.frame>=64 ? observeFeedback(event) : NULL;
     os_unfair_lock_unlock(&traceLock);
+    // Never copy the event ring on a drawable callback thread.
+    if(reason) {
+        static dispatch_once_t once;
+        dispatch_once(&once,^{
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
+                fxfg_trace_dump(reason);
+            });
+        });
+    }
 }
 void fxfg_trace_dump(const char *reason) {
     if(!enabled()) return;

@@ -27,13 +27,34 @@ static void testSustainedTraceTrigger(void) {
 
 int main(int argc,const char **argv) {
     @autoreleasepool {
-        assert(argc==2);
+        assert(argc==2 || argc==3);
         testSustainedTraceTrigger();
         setenv("PROTON_FX_FXFG_TRACE",argv[1],1);
+        if(argc==3) setenv("PROTON_FX_FXFG_TRACE_ON_ONLY","1",1);
         TraceBuffer *source=[TraceBuffer new],*child=[TraceBuffer new];
         source.commandQueue=[NSObject new];child.commandQueue=[NSObject new];
         fxfg_trace_bind((id)source,7,64);
         fxfg_trace_inherit((id)source,(id)child);
+        if(argc==3) {
+            // Cross-layer, stock and valid callbacks must not take the one dump.
+            fxfg_trace_event((id)child,"stock_feedback",0,0);
+            fxfg_trace_event((id)child,"generated_feedback",3,0);
+            fxfg_trace_bind((id)child,8,64);
+            fxfg_trace_event((id)child,"real_feedback",3,0);
+            fxfg_trace_event((id)child,"generated_feedback",2,0);
+            fxfg_trace_bind((id)child,8,65);
+            fxfg_trace_event((id)child,"real_feedback",4,0);
+            fxfg_trace_event((id)child,"generated_feedback",4,0);
+            NSString *text=nil;
+            for(unsigned i=0;i<300;++i) {
+                text=[NSString stringWithContentsOfFile:@(argv[1]) encoding:NSUTF8StringEncoding error:NULL];
+                if([text containsString:@"midpoint_tied_endpoint"] && [text containsString:@"\"serial\":6,"]) break;
+                usleep(10000);
+            }
+            assert([text containsString:@"midpoint_tied_endpoint"] && [text containsString:@"\"serial\":6,"]);
+            puts("ON trace: reversed callbacks and layer isolation passed");
+            return 0;
+        }
         for(unsigned i=0;i<40000;++i) fxfg_trace_event((id)child,"test",i,0);
         fxfg_trace_dump("test_overflow"); fxfg_trace_dump("duplicate");
         NSString *path=@(argv[1]); NSString *text=nil;

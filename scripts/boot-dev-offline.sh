@@ -8,8 +8,18 @@ app="$data/FX/FX Steam Launcher - FXFG 1.10.1.app"
 graphics=()
 profile=fxfg-1.10.1
 domain=io.github.lsjop.protonfx.fxfg
+if [[ -n ${PROTON_FX_BETA10:-} ]]; then
+    [[ $PROTON_FX_BETA10 == 1 && ${PROTON_FX_BETA9:-} == fxfg1111 ]] || exit 2
+fi
 case ${PROTON_FX_BETA9:-} in
     '') ;;
+    fxfg1111)
+        [[ ${PROTON_FX_DEV_FXFG:-0} == 0 ]] || exit 2
+        app="$data/FX/FX Steam Launcher - Beta9 1.11.1.app"
+        profile=beta9-1.11.1
+        domain=io.github.lsjop.protonfx.beta91111
+        graphics=(--no-gptk)
+        ;;
     dxmt|gptk|fxfg)
         [[ ${PROTON_FX_DEV_FXFG:-0} == 0 ]] || exit 2
         app="$data/FX/FX Steam Launcher - Beta9 1.11.0.app"
@@ -67,14 +77,33 @@ codesign --verify --strict \
 executable="$app/Contents/MacOS/steamac-vm"
 layer="$app/Contents/Resources/steamac-layer.img"
 wmtr="$app/Contents/Frameworks/libwmtr_host.dylib"
-if [[ -n ${PROTON_FX_BETA9:-} ]]; then
+if [[ ${PROTON_FX_BETA9:-} == fxfg1111 ]]; then
+    codesign --verify --deep --strict "$app"
+    for key in CFBundleShortVersionString CFBundleVersion; do
+        test "$(plutil -extract "$key" raw "$app/Contents/Info.plist")" = 1.11.1
+    done
+    test "$(plutil -extract SteamacGitCommit raw "$app/Contents/Info.plist")" = fb18a5c101
+    test "$(shasum -a 256 < "$wmtr" | awk '{print $1}')" = 979ce4b7806476b06ff1b10afa0703881f92ea4484a2d19274654933d285cef3
+    test "$(shasum -a 256 < "$layer" | awk '{print $1}')" = 19077cde7318b6757a8939c01721a004b83b763554d80cb38a159a3ff5a69800
+    test "$(shasum -a 256 < "$data/evidence/verify" | awk '{print $1}')" = ec66a5529d8da56a85dc1d49d5c36647fb3c38a036ba481324f9dfaa3872e516
+    (cd "$data/evidence" && ./verify)
+elif [[ -n ${PROTON_FX_BETA9:-} ]]; then
     test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")" = 1.11.0
     test "$(shasum -a 256 < "$wmtr" | awk '{print $1}')" = cb5482c80d2af55a937c68ab9223c100102eef3997c21265bf7afe499bf4e3ee
 fi
-if [[ ${PROTON_FX_BETA9:-} == fxfg ]]; then
+if [[ ${PROTON_FX_BETA9:-} == fxfg || ${PROTON_FX_BETA9:-} == fxfg1111 ]]; then
     python3 scripts/stage_beta9_fxfg.py
-    test "$(shasum -a 256 < "$layer" | awk '{print $1}')" = 53538d49ce4e7e007a27c99be439a4fcefc4168175b41da5606840fd75653153
+    [[ $PROTON_FX_BETA9 == fxfg1111 ]] || test "$(shasum -a 256 < "$layer" | awk '{print $1}')" = 53538d49ce4e7e007a27c99be439a4fcefc4168175b41da5606840fd75653153
     fxfg="$data/artifacts/fxfg-beta9"
+    if [[ ${PROTON_FX_BETA10:-} == 1 ]]; then
+        candidate="$data/evidence/beta10"
+        test "$(shasum -a 256 < "$candidate/verify" | awk '{print $1}')" = 5304c6c06f614637568298decd98934fd730b3248b49c3e5ba78a4d332551aa6
+        (cd "$candidate" && ./verify)
+        fxfg="$candidate/payload"
+        export PROTON_FX_FXFG_TRACE_ON_ONLY=1
+        profile=beta10-1.11.1
+        domain=io.github.lsjop.protonfx.beta101111
+    fi
     vendor="$wmtr"
     wmtr="$fxfg/libwmtr_host.dylib"
     codesign --verify --strict "$wmtr"
@@ -92,7 +121,8 @@ import subprocess
 import sys
 
 executable, disk, layer, network_mode, app_wmtr, *graphics = sys.argv[1:]
-baseline = disk.replace("/DEV-NATIVE/", "/BASELINE/")
+from pathlib import Path
+baseline = str(Path(disk.replace("/DEV-NATIVE/", "/BASELINE/")).resolve(strict=True))
 result = subprocess.run(
     ["/usr/sbin/lsof", "-nP", "-Fpfan", executable, disk, layer, baseline],
     capture_output=True, text=True,
@@ -185,7 +215,7 @@ if [[ ${PROTON_FX_DEV_FXFG:-0} == 1 ]]; then
         echo "FXFG controlled fixture only: do not run a game in this session." >&2
     fi
 fi
-if [[ ${PROTON_FX_BETA9:-} == fxfg ]]; then
+if [[ ${PROTON_FX_BETA9:-} == fxfg || ${PROTON_FX_BETA9:-} == fxfg1111 ]]; then
     [[ ${PROTON_FX_FXFG_SESSION_KEY:-} =~ ^[0-9a-f]{64}$ ]] || exit 2
     # A fresh directory per worker prevents stale intent and claim reuse.
     PROTON_FX_FXFG_CONTROL=$(mktemp -d "$data/config/fxfg-beta9.XXXXXXXX")
