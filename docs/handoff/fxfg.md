@@ -2,6 +2,10 @@
 
 ## Beta.10 · FX 1.12.1 DEV
 
+Stage 5 · split1121 (9dd2326 / 8b5d73b) restored direct presentation in 3/3 game toggles. Original receipts 3776, 4897 and 5500 had zero display times. No natural late trigger. tail1121 (576e13f / 3ff62aa) tracks the last timed receipt and keeps recovery until a confirmed predecessor. Replay and visible-window checks passed, game handoff pending. Controlled occlusion produced zero timestamps on all 22 callbacks. The 8x8 quality experiment is synthetic-only for pans and occlusion. Freeze it and verify handoff before launcher integration. See .local/evidence/beta10-1121/stage5/report.md.
+
+### Stage 4
+
 Stage 4 · Game candidate 7654f4f with d584b8f (repair1121) lost the third generated successor after 10294. Seven of nine OFF transitions returned zero on the first direct original. Synthetic rotation improved after VT outlier refinement, but both game scenes still show breakup. Keep quality experimental.
 
 Follow-up a5335b2 with c989b55 (rebase1121) passed deterministic replay of all four incidents and the visible layer fixture. Cold starts and unmonitored window runs included zero times. No game run on this revision. Check visibility, OFF receipts and recovery latency next. Preserve perf1121 and earlier bindings. Private evidence in .local/evidence/beta10-1121/stage4/report.md.
