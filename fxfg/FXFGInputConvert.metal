@@ -166,7 +166,12 @@ fragment half4 fxfg_image_quality(float4 position [[position]],
    for(int j=0;j<5;j++) support+=int(distance_squared(samples[i],samples[j])<100);
    if(support>votes) {votes=support; camera=samples[i];}
  }
+#ifdef FXFG_LOCAL_ONLY
+ bool pan=false;
+ (void)votes;
+#else
  bool pan=votes>=3 && dot(camera,camera)>144 && all(abs(camera)<float2(size));
+#endif
  int2 local=int2(round(v)), global=pan ? int2(round(camera)) : local;
  // Compare both directions over the local and camera hypotheses. This
  // restricted reverse search is not an independent forward flow field.
@@ -193,12 +198,16 @@ fragment half4 fxfg_image_quality(float4 position [[position]],
  }
  if(change<.025h) return cur;
  if(!pan && jump<=64 && dot(v,v)<144) return g;
+#ifdef FXFG_LOCAL_ONLY
+ (void)ambiguous;
+#else
  if(ambiguous || (cost>.18h && jump>64)) {
 #ifdef FXFG_COMPARE_AUDIT
    if(((p.x|p.y)&15)==0) atomic_fetch_add_explicit(stats,1u,memory_order_relaxed);
 #endif
    return cur;
  }
+#endif
  // Repair only a divergent midpoint with two agreeing warped endpoints.
  int2 d=int2(round(float2(prev-p)*.5f));
  int2 l=p+d,r=p-d;
@@ -216,3 +225,54 @@ fragment half4 fxfg_image_quality(float4 position [[position]],
  }
  return g;
 }
+
+#ifndef FXFG_COMPARE_AUDIT
+// 1080p DEV only. One group per registered 16x16 cell. Test the dominant
+// local displacement against the original match before replacing an outlier.
+inline float fxfg_patch_error(texture2d<half,access::read> a,texture2d<half,access::read> b,
+ int2 center,float2 v,int2 limit) {
+ if(!all(isfinite(v)) || any(abs(v)>float2(limit)))return 2;
+ int2 delta=int2(round(v));
+ float sum=0;
+ for(int y=-6;y<=6;y+=4)for(int x=-6;x<=6;x+=4) {
+   int2 p=clamp(center+int2(x,y),int2(0),limit),q=p+delta;
+   sum+=any(q<0)||any(q>limit)?1:float(fxfg_dist(a.read(uint2(q)).rgb,b.read(uint2(p)).rgb));
+ }
+ return sum/16;
+}
+kernel void fxfg_refine_motion(texture2d<half,access::read> a [[texture(0)]],
+ texture2d<half,access::read> b [[texture(1)]],texture2d<half,access::read> m [[texture(2)]],
+ texture2d<half,access::write> out [[texture(3)]],uint2 group [[threadgroup_position_in_grid]],
+ uint tid [[thread_index_in_threadgroup]],uint2 p [[thread_position_in_grid]]) {
+ threadgroup float2 neighbors[25],best;
+ threadgroup uint support[25];
+ int2 center=int2(group)*16+8,limit=int2(m.get_width(),m.get_height())-1;
+ if(tid<25) {
+    int2 q=center+16*(int2(tid%5,tid/5)-2);
+    neighbors[tid]=float2(m.read(uint2(clamp(q,int2(0),limit))).xy);
+ }
+ threadgroup_barrier(mem_flags::mem_threadgroup);
+ if(tid<25) {
+    uint votes=0;
+    for(uint i=0;i<25;i++) votes+=uint(distance_squared(neighbors[tid],neighbors[i])<=64);
+    support[tid]=votes;
+ }
+ threadgroup_barrier(mem_flags::mem_threadgroup);
+ if(tid==0) {
+    uint k=12;
+    for(uint i=0;i<25;i++) if(support[i]>support[k])k=i;
+    best=neighbors[12];
+    if(support[k]>=9 && support[12]<=4) {
+       float2 candidate=0;
+       for(uint i=0;i<25;i++)
+          if(distance_squared(neighbors[k],neighbors[i])<=64)candidate+=neighbors[i];
+       candidate/=float(support[k]);
+       float before=fxfg_patch_error(a,b,center,best,limit);
+       float after=fxfg_patch_error(a,b,center,candidate,limit);
+       if(after<.14 && after+.045<before)best=candidate;
+    }
+ }
+ threadgroup_barrier(mem_flags::mem_threadgroup);
+ if(all(int2(p)<=limit))out.write(half4(half2(best),0,1),p);
+}
+#endif

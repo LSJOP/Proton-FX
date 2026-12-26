@@ -72,6 +72,13 @@ static atomic_uint_fast64_t acquiredCallbacks, acquiredShown, stockCallbacks, st
 
 BOOL fxfg_try_acquired_present(id<MTLCommandBuffer> buffer, id<CAMetalDrawable> drawable,
                                CFTimeInterval duration, BOOL timed) {
+    // One direct present on the caller's own buffer. Respect any longer
+    // requested duration and let the normal WMTR path handle rejection.
+    if ([FXFGPresenter takeHandoff:drawable.layer] && !(atomic_load(&requestEpoch)&1) &&
+        (!timed || (isfinite(duration) && duration>=0))) {
+        return [FXFGPresenter scheduleAcquiredReal:drawable on:buffer
+            minimumDuration:timed ? fmax(duration,1./120) : 1./120 timed:YES];
+    }
     if (!atomic_load_explicit(&acquiredMode, memory_order_relaxed) ||
         !(atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1) ||
         !fxfg_session_authorized(drawable.layer)) return NO;
@@ -105,6 +112,7 @@ void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired, id<MTLCom
     if (traceStock) atomic_fetch_add_explicit(&tracedStockSubmissions, 1, memory_order_relaxed);
     if ((epoch & 1) || image) atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
     fxfg_trace_source(buffer,drawable.layer,"stock_source_submit");
+    if (acquired && !(epoch&1)) fxfg_trace_event(buffer,"handoff",0,0);
     id trace=fxfg_trace_handle(buffer);
     if (trace) [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
         fxfg_trace_event(trace,"stock_source_gpu_done",done.GPUStartTime,done.GPUEndTime);
@@ -189,7 +197,7 @@ void fxfg_control_start(void) {
 
         NSString *root = [[NSFileManager defaultManager] stringWithFileSystemRepresentation:path length:strlen(path)];
         const char *candidate=getenv("PROTON_FX_BETA10");
-        BOOL compare=candidate && !strcmp(candidate,"compare1121");
+        BOOL compare=candidate && (!strcmp(candidate,"compare1121") || !strcmp(candidate,"repair1121"));
         NSString *requestPath = [root stringByAppendingPathComponent:@"enabled"];
         NSString *statusPath = [root stringByAppendingPathComponent:@"status.json"];
         NSString *claimPath = [root stringByAppendingPathComponent:@"target.json"];
@@ -229,7 +237,13 @@ void fxfg_control_start(void) {
                 if (supported && !fxfg_session_admitted()) readTargetClaim(claimPath, workerNonce);
                 BOOL admitted = fxfg_session_admitted();
                 BOOL shouldEnable = want && supported && admitted;
-                if (wasEnabled && !shouldEnable) fxfg_trace_dump(want ? "target_admission_lost" : "control_disabled");
+                if (wasEnabled && !shouldEnable) {
+                    if (!want && compare) {
+                        // Include the actual transition, without delaying OFF or the present queue.
+                        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,300*NSEC_PER_MSEC),
+                            dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{fxfg_trace_dump("control_disabled");});
+                    } else fxfg_trace_dump(want ? "target_admission_lost" : "control_disabled");
+                }
                 if (compare && !wasEnabled && shouldEnable) {
                     BOOL quality=enabled([root stringByAppendingPathComponent:@"quality"]);
                     BOOL audit=enabled([root stringByAppendingPathComponent:@"audit"]);

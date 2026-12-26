@@ -6,6 +6,9 @@ NS_ASSUME_NONNULL_BEGIN
 // One owner per layer. Before handing back to stock, stop offers and wait for the
 // completion of the accepted offer. The owner configures three drawables and timeout.
 @interface FXFGPresenter : NSObject
+// Per-layer, finite transition back to direct presentation.
++ (void)beginHandoff:(CAMetalLayer *)layer;
++ (BOOL)takeHandoff:(CAMetalLayer *)layer;
 // Schedule an already acquired WMTR drawable. Ownership ends at submission on the
 // original command buffer. Caller uses stock Present if this method returns NO.
 + (BOOL)scheduleAcquiredReal:(id<CAMetalDrawable>)drawable

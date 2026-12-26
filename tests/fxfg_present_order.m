@@ -6,6 +6,7 @@
 
 // Exercise the production scheduling method with a finite drawable pool and no GPU.
 static unsigned acquired,committed,waited,asap,timed,spaced;
+static useconds_t delayUS=40000;
 static BOOL expireSecond,expireFirst,failGenerated,missingReal;
 @class FakeBuffer;
 static NSMutableArray<FakeBuffer *> *pending;
@@ -50,7 +51,7 @@ static NSMutableArray<FakeBuffer *> *pending;
 - (id)nextDrawable {
     ++acquired;
     if (acquired==1 && expireFirst) usleep(30000);
-    if (acquired==2) { assert(committed==1); if(expireSecond) usleep(40000); if (missingReal) return nil; }
+    if (acquired==2) { assert(committed==1); if(expireSecond) usleep(delayUS); if (missingReal) return nil; }
     return [FakeBuffer new];
 }
 @end
@@ -92,10 +93,12 @@ static void recovery(void) {
                 unsigned k=2*i+!generated;
                 assert(times[k]==0); times[k]=time; ++callbacks;
             }]);
-        assert(waited==1 && spaced==(i==0));
+        assert(waited==1 && spaced==(i==0 || i==1 ? 1 : i==2 ? 2 : 0));
         if (i==1) {
-            assert(acquired==1 && committed==1 && !spaced);
-            assert(asap==1 || pending.lastObject.target==mid+tick);
+            assert(acquired==1 && committed==1 && spaced==1);
+            assert(pending.lastObject.minimum==tick);
+        } else if(i==2) {
+            assert(committed==2 && pending.lastObject.minimum==tick);
         } else {
             assert(committed==2 && acquired==2 && pending[pending.count-2].target==mid);
             if (i==0) assert(pending.lastObject.minimum==tick);
@@ -113,6 +116,41 @@ static void recovery(void) {
         if(i!=2) assert(times[i]==start+(i-(i>2))*tick);
     pending=nil;
     puts("one late pair, stale midpoint skipped, five originals, three recovered pairs, nine reversed synthetic receipts");
+}
+// Measured offsets relative to each late endpoint (ms). The next
+// midpoint was still eligible at commit, before the old real callback.
+static void replay(void) {
+    const double records[][5]={{6080,34.454,21.72,34.615,36.870},
+        {6738,17.671,17.54,22.051,35.037},{16210,15.040,10.83,25.995,41.742}};
+    for(unsigned n=0;n<3;n++) {
+        const double *r=records[n]; assert(r[3]<r[4]);
+        TestPresenter *p=[TestPresenter new];[p setValue:[FakeQueue new] forKey:@"queue"];
+        FakeLayer *layer=[FakeLayer new]; FakeTexture *source=[FakeTexture new];
+        layer.device=[NSObject new];source.device=layer.device;
+        delayUS=(useconds_t)llround(1000*r[1]);
+        double t=CACurrentMediaTime()+r[2]/1000,step=1./120;
+        pending=[NSMutableArray array];
+        for (unsigned i=0;i<4;i++) {
+            acquired=committed=waited=asap=timed=spaced=0;
+            expireSecond=i==0;
+            double mid=i ? t+r[3]/1000+2*step*(i-1) : t-step;
+            assert([p presentReal:(id)source onLayer:(id)layer generated:(id)source interval:2*step
+                deadline:mid+.004 generatedTargetAt:mid realTargetAt:mid+step producer:nil
+                authorizeGenerated:^BOOL{ return YES; } feedback:^(BOOL gen,double at){(void)gen;(void)at;}]);
+            assert(committed==2 && waited==1 && spaced==(i==0?1:i<=2?2:0));
+            if(i==1) {
+                assert(!pending[2].target && pending[2].minimum==step);
+                pending[1].presentedTime=t+r[4]/1000;
+                pending[1].drawable.handler(pending[1]);
+            }
+        }
+        assert(pending.count==8);
+        [FXFGPresenter beginHandoff:(id)layer];
+        assert(![FXFGPresenter takeHandoff:(id)[FakeLayer new]]);
+        assert([FXFGPresenter takeHandoff:(id)layer] && ![FXFGPresenter takeHandoff:(id)layer]);
+        printf("replay %.0f delay %.3f ms, two relative successors, absolute recovery, isolated single handoff\n",r[0],r[1]);
+        pending=nil;
+    }
 }
 int main(void) {
     @autoreleasepool {
@@ -138,7 +176,7 @@ int main(void) {
             assert(spaced==(scenario==7));
             assert(waited==1); // A submitted midpoint drains even if the endpoint is unavailable.
         }
-        recovery();
+        recovery(); replay();
         puts("midpoint submitted before second acquisition; expired/failed/revoked midpoint reused for original; failure drains and endpoint order preserved");
     }
 }

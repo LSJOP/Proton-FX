@@ -29,6 +29,8 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     FXFGInterpolator *_interpolator;
     id<MTLComputePipelineState> _register, _compare;
     unsigned _compareMode;
+    id<MTLComputePipelineState> _refine;
+    id<MTLTexture> _refined;
     id<MTLRenderPipelineState> _protect;
     id<MTLTexture> _depth, _motion, _output;
     id<MTLBuffer> _changes;
@@ -73,6 +75,14 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     BOOL quality=_compareMode || (mode && !strcmp(mode,"quality1121"));
     p.fragmentFunction=[lib newFunctionWithName:quality ? @"fxfg_image_quality" : @"fxfg_image_protect_motion"];
     if (_compareMode==2) p.fragmentFunction=[lib newFunctionWithName:@"fxfg_image_quality_audit"];
+    if (quality && mode && !strcmp(mode,"repair1121")) {
+        if (native1440) return nil;
+        _refine=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_refine_motion"] error:NULL];
+        d.pixelFormat=MTLPixelFormatRG16Float;
+        d.usage=MTLTextureUsageShaderRead|MTLTextureUsageShaderWrite;
+        _refined=[queue.device newTextureWithDescriptor:d];
+        if (!_refined || _refine.maxTotalThreadsPerThreadgroup<256) return nil;
+    }
     if (!p.fragmentFunction) return nil;
     p.colorAttachments[0].pixelFormat=color.pixelFormat;
     _protect=[queue.device newRenderPipelineStateWithDescriptor:p error:NULL];
@@ -158,15 +168,26 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
         fxfg_trace_inherit(producer,cb);
         fxfg_trace_event(cb,"metalfx_begin",0,0);
         id<MTLTexture> generated=nil;
+        id<MTLTexture> motion=self->_motion;
         if (field && !cut && deadline>CACurrentMediaTime()) {
             FXFGTextureStamp depth=pair.currentColor; depth.allocation=3;
             FXFGColorViewport viewport={0,0,self->_grid.colorWidth,self->_grid.colorHeight};
             if (authorized() && fxfg_encode_registered_vt(cb,self->_register,field,self->_grid,viewport,depth,self->_depth,self->_motion)) {
+                if (self->_refine) {
+                    id<MTLComputeCommandEncoder> enc=[cb computeCommandEncoder];
+                    [enc setComputePipelineState:self->_refine];
+                    [enc setTexture:previous atIndex:0];[enc setTexture:current atIndex:1];
+                    [enc setTexture:self->_motion atIndex:2];[enc setTexture:self->_refined atIndex:3];
+                    [enc dispatchThreadgroups:MTLSizeMake(120,68,1) threadsPerThreadgroup:MTLSizeMake(16,16,1)];
+                    [enc endEncoding];
+                    if (enc) motion=self->_refined;
+                    fxfg_trace_event(cb,"motion_refine",enc!=nil,0);
+                }
                 // Image approximation only: constant normalized depth, zero jitter,
                 // a finite pinhole camera and backward motion in output pixels.
                 FXFGCamera camera={.nearPlane=.1f,.farPlane=100,.verticalFOV=60,.aspectRatio=16.f/9.f,.motionVectorScale={1,1}};
                 BOOL reset = !fxfg_image_adjacent(self->_lastEncodedFrame, pair.currentColor.frame);
-                generated=[self->_interpolator encodeOn:cb previousColor:previous currentColor:current depth:self->_depth motion:self->_motion camera:camera deltaTime:(float)delta resetHistory:reset];
+                generated=[self->_interpolator encodeOn:cb previousColor:previous currentColor:current depth:self->_depth motion:motion camera:camera deltaTime:(float)delta resetHistory:reset];
                 self->_lastEncodedFrame = pair.currentColor.frame;
             }
         } else {
@@ -190,7 +211,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
                 if (counts) [e setFragmentBuffer:counts offset:0 atIndex:0];
                 [e setFragmentTexture:previous atIndex:0]; [e setFragmentTexture:current atIndex:1];
                 [e setFragmentTexture:generated atIndex:2];
-                [e setFragmentTexture:self->_motion atIndex:3];
+                [e setFragmentTexture:motion atIndex:3];
                 [e drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3]; [e endEncoding];
                 generated=self->_output;
             } else generated=nil;

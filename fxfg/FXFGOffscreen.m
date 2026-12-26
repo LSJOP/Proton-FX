@@ -187,12 +187,16 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
         if (state && (!eligible || state.epoch != epoch || state.admission != admission || state.failed ||
                       first.width != size.width || first.height != size.height ||
                       first.pixelFormat != layer.pixelFormat || first.device != layer.device)) {
+            // Loan return orders GPU copies, not the last scheduled presentation.
+            if (!epoch && !state.failed && state.imageClock && imageMode && !strcmp(imageMode,"1"))
+                [FXFGPresenter beginHandoff:layer];
             // Loan returned only after both producer and presenter cease using the generation.
             [state.presenter stopAndDrain:^{}];
             objc_setAssociatedObject(layer, &key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             return nil;
         }
         if (!state) {
+            (void)[FXFGPresenter takeHandoff:layer];
             FXFGPresenter *presenter = [[FXFGPresenter alloc] initWithLayer:layer];
             if (!presenter) return nil;
             MTLTextureDescriptor *desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:layer.pixelFormat

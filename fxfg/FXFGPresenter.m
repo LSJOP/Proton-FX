@@ -9,6 +9,7 @@
 #endif
 #import <QuartzCore/QuartzCore.h>
 #include <math.h>
+#import <objc/runtime.h>
 #include <stdatomic.h>
 #include <stdio.h>
 
@@ -50,8 +51,24 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
     dispatch_queue_t _presentThread;
     BOOL _busy;
     BOOL _stopped;
+    unsigned _relativeRemaining; // serial queue only, never advanced by feedback
     CFTimeInterval _lastImageEndpointAt; // Owned by the serial presentation queue.
     NSMutableArray<dispatch_block_t> *_drainCallbacks;
+}
+
+static char handoffKey;
++ (void)beginHandoff:(CAMetalLayer *)layer {
+    @synchronized(layer) {
+        objc_setAssociatedObject(layer,&handoffKey,@(CACurrentMediaTime()+.075),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
++ (BOOL)takeHandoff:(CAMetalLayer *)layer {
+    if (!objc_getAssociatedObject(layer,&handoffKey)) return NO;
+    @synchronized(layer) {
+        NSNumber *until=objc_getAssociatedObject(layer,&handoffKey);
+        objc_setAssociatedObject(layer,&handoffKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return until && CACurrentMediaTime()<until.doubleValue;
+    }
 }
 
 + (BOOL)scheduleAcquiredReal:(id<CAMetalDrawable>)drawable
@@ -189,6 +206,10 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
     const char *image=getenv("PROTON_FX_FXFG_IMAGE");
     BOOL imageMode=image && !strcmp(image,"1") && realAt>0;
     id<CAMetalDrawable> reusedReal=nil;
+    // The previous endpoint may still be queued even after its GPU copy
+    // completed. Use two refresh-relative pairs for the three-drawable tail.
+    // Keep the original admission deadline, including for skipped midpoints.
+    const BOOL relative=imageMode && interval>0 && _relativeRemaining>0;
     if (imageMode && midpoint && deadline>0 && CACurrentMediaTime()>=deadline) {
         traceMidpoint(FXFGMidpointExpiredAfterDrawable,deadline);
         reusedReal=midpoint; midpoint=nil; generated=nil;
@@ -204,7 +225,10 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
                 [midpoint addPresentedHandler:^(id<MTLDrawable> drawable) {
                     feedback(YES,drawable.presentedTime);
                 }];
-                if (realAt>0) [cb presentDrawable:midpoint atTime:generatedAt];
+                if (relative) {
+                    [cb presentDrawable:midpoint afterMinimumDuration:interval/2];
+                    fxfg_trace_event(cb,"relative_mid",interval/2,generatedAt);
+                } else if (realAt>0) [cb presentDrawable:midpoint atTime:generatedAt];
                 else [cb presentDrawable:midpoint afterMinimumDuration:interval/2];
                 fxfg_trace_event(cb,"midpoint_commit",generatedAt,deadline);
                 [cb commit];
@@ -244,7 +268,12 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
     // A blocked second drawable can leave both presents due immediately.
     // Keep one display interval between the submitted pair in this case.
     const BOOL latePair = imageMode && submittedMidpoint && endpoint <= now && interval > 0;
-    if (latePair) {
+    if (latePair) _relativeRemaining=2;
+    else if (relative) --_relativeRemaining;
+    if (relative) {
+        fxfg_trace_event(realBuffer,"relative_real",interval/2,_relativeRemaining);
+    }
+    if (latePair || relative) {
         [realBuffer presentDrawable:realDrawable afterMinimumDuration:interval / 2];
     } else if (realAt > 0) {
         if (endpoint > now)
