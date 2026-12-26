@@ -45,6 +45,21 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
         deadline ? (deadline - CACurrentMediaTime()) * 1000 : 0);
 }
 
+// A receipt belongs to one submission. A delayed callback can only update
+// its own marker, never the tail of another layer or a newly enabled session.
+@interface FXFGHandoffReceipt : NSObject
+@property(atomic) BOOL shown;
+@end
+@implementation FXFGHandoffReceipt
+@end
+
+@interface FXFGHandoff : NSObject
+@property(nonatomic) double until;
+@property(nonatomic,strong) FXFGHandoffReceipt *tail;
+@end
+@implementation FXFGHandoff
+@end
+
 @implementation FXFGPresenter {
     __weak CAMetalLayer *_layer;
     id<MTLCommandQueue> _queue;
@@ -61,7 +76,9 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
 static char handoffKey;
 + (void)beginHandoff:(CAMetalLayer *)layer {
     @synchronized(layer) {
-        objc_setAssociatedObject(layer,&handoffKey,@(CACurrentMediaTime()+.075),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        FXFGHandoff *state=[FXFGHandoff new];
+        state.until=CACurrentMediaTime()+.075;
+        objc_setAssociatedObject(layer,&handoffKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
 + (void)endHandoff:(CAMetalLayer *)layer {
@@ -72,10 +89,33 @@ static char handoffKey;
 + (BOOL)handoffActive:(CAMetalLayer *)layer {
     if (!objc_getAssociatedObject(layer,&handoffKey)) return NO;
     @synchronized(layer) {
-        NSNumber *until=objc_getAssociatedObject(layer,&handoffKey);
-        if (until && CACurrentMediaTime()<until.doubleValue) return YES;
+        FXFGHandoff *state=objc_getAssociatedObject(layer,&handoffKey);
+        if (!state) return NO;
+        double elapsed=CACurrentMediaTime()-state.until;
+        // Do not switch to ASAP on top of a still queued timed present.
+        // Bound the extension to two source intervals even if occluded.
+        if (elapsed<0 || (elapsed<2./60 && state.tail && !state.tail.shown)) return YES;
         objc_setAssociatedObject(layer,&handoffKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return NO;
+    }
+}
+
++ (BOOL)scheduleHandoff:(id<CAMetalDrawable>)drawable on:(id<MTLCommandBuffer>)buffer
+        minimumDuration:(CFTimeInterval)duration {
+    CAMetalLayer *layer=drawable.layer;
+    if (!objc_getAssociatedObject(layer,&handoffKey)) return NO;
+    @synchronized(layer) {
+        if (![self handoffActive:layer]) return NO;
+        FXFGHandoff *state=objc_getAssociatedObject(layer,&handoffKey);
+        if (![self scheduleAcquiredReal:drawable on:buffer minimumDuration:duration timed:YES])
+            return NO;
+        FXFGHandoffReceipt *receipt=[FXFGHandoffReceipt new];
+        state.tail=receipt;
+        [drawable addPresentedHandler:^(id<MTLDrawable> shown) {
+            double time=shown.presentedTime;
+            receipt.shown=isfinite(time) && time>0;
+        }];
+        return YES;
     }
 }
 
@@ -220,6 +260,7 @@ static char handoffKey;
     // accumulate successive display phase errors into the clock.
     const uint64_t ordinal=++_ordinal;
     const BOOL recovering=_lateOrdinal && imageMode && interval>0;
+    BOOL caughtUp=NO;
     if (recovering) {
         const double tick=interval/2;
         double anchor=_lastImageEndpointAt;
@@ -237,7 +278,9 @@ static char handoffKey;
         anchor=fmax(anchor,CACurrentMediaTime()+slots*tick);
         const double floor=anchor+tick;
         fxfg_trace_event(producer,"recovery_floor",floor,generatedAt);
-        if (midpoint && generatedAt>=floor) _lateOrdinal=0;
+        // A nominal target alone cannot retire recovery while the prior
+        // original is still unconfirmed. Keep its absolute target when safe.
+        if (midpoint && generatedAt>=floor) caughtUp=!pending;
         else if (midpoint) {
             generatedAt=floor;
             realAt=generatedAt+tick;
@@ -314,6 +357,7 @@ static char handoffKey;
         _lastImageEndpointAt=now+interval;
         [realBuffer presentDrawable:realDrawable afterMinimumDuration:interval / 2];
     } else if (realAt > 0) {
+        if (caughtUp && submittedMidpoint) _lateOrdinal=0;
         if (endpoint > now)
             [realBuffer presentDrawable:realDrawable atTime:endpoint];
         else

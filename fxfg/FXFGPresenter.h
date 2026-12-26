@@ -10,6 +10,8 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)beginHandoff:(CAMetalLayer *)layer;
 + (void)endHandoff:(CAMetalLayer *)layer;
 + (BOOL)handoffActive:(CAMetalLayer *)layer;
++ (BOOL)scheduleHandoff:(id<CAMetalDrawable>)drawable on:(id<MTLCommandBuffer>)buffer
+        minimumDuration:(CFTimeInterval)duration;
 // Schedule an already acquired WMTR drawable. Ownership ends at submission on the
 // original command buffer. Caller uses stock Present if this method returns NO.
 + (BOOL)scheduleAcquiredReal:(id<CAMetalDrawable>)drawable

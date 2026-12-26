@@ -26,7 +26,7 @@ static BOOL enabled(void) {
         const char *scope=getenv("PROTON_FX_FXFG_TRACE_ON_ONLY");
         watchFeedback=active && scope && !strcmp(scope,"1");
         const char *mode=getenv("PROTON_FX_BETA10");
-        if (active && mode && (!strcmp(mode,"compare1121") || !strcmp(mode,"repair1121") || !strcmp(mode,"rebase1121") || !strcmp(mode,"split1121"))) {
+        if (active && mode && (!strcmp(mode,"compare1121") || !strcmp(mode,"repair1121") || !strcmp(mode,"rebase1121") || !strcmp(mode,"split1121") || !strcmp(mode,"tail1121"))) {
             Event *large=calloc(131072,sizeof(Event));
             if (large) { events=large; capacity=131072; compareRun=YES; }
         }

@@ -57,6 +57,7 @@ static NSMutableArray<FakeBuffer *> *pending;
 @interface FakeLayer : FakeTexture
 @end
 @implementation FakeLayer
+- (id)superlayer { return self; }
 - (BOOL)isHidden { return NO; }
 - (BOOL)allowsNextDrawableTimeout { return YES; }
 - (BOOL)framebufferOnly { return NO; }
@@ -198,9 +199,88 @@ static void replay(void) {
         pending=nil;
     }
 }
+@interface DirectBuffer : FakeBuffer
+@property(nonatomic,strong) FakeLayer *layer;
+@end
+@implementation DirectBuffer
+- (id)texture { return self; }
+- (id)device { return self.layer.device; }
+- (MTLCommandBufferStatus)status { return MTLCommandBufferStatusNotEnqueued; }
+@end
+
+static DirectBuffer *direct(FakeLayer *l,BOOL timed) {
+    DirectBuffer *d=[DirectBuffer new],*c=[DirectBuffer new]; d.layer=c.layer=l;
+    BOOL adopted=[FXFGPresenter scheduleHandoff:(id)d on:(id)c minimumDuration:1./120];
+    assert(adopted==timed && (c.drawable==d)==timed);
+    return d;
+}
+#ifdef CACurrentMediaTime
+static void pendingRecovery(void) {
+    TestPresenter *p=[TestPresenter new];[p setValue:[FakeQueue new] forKey:@"queue"];
+    FakeLayer *l=[FakeLayer new]; FakeTexture *src=[FakeTexture new];
+    src.device=l.device=[NSObject new];
+    pending=[NSMutableArray array];
+    double step=1./120;
+    for(unsigned i=0;i<8;i++) {
+        acquired=committed=waited=asap=timed=spaced=0;
+        expireSecond=i==0;delayUS=22888;
+        if(i==7) {
+            FakeBuffer *d=pending.lastObject.drawable;
+            d.presentedTime=CACurrentMediaTime();
+            d.handler(d);
+        }
+        // After initial catch-up, another short lead arrives with no
+        // original receipt yet. The stale queue must not be forgotten.
+        double mid=CACurrentMediaTime()+(i==0?.010:i==6?.005:.035);
+        assert([p presentReal:(id)src onLayer:(id)l generated:(id)src interval:2*step
+            deadline:mid+.004 generatedTargetAt:mid realTargetAt:mid+step producer:nil
+            authorizeGenerated:^BOOL{ return YES; } feedback:^(BOOL gen,double at){(void)gen;(void)at;}]);
+        assert(committed==2 && waited==1);
+        if(i==6) assert(pending[2*i].target>=CACurrentMediaTime()+step);
+        if(i==7) assert(pending[2*i].target==mid);
+        pauseFor(.018);
+    }
+    pending=nil;
+    puts("late +6 short lead preserved after nominal catch-up with pending receipt");
+}
+#endif
+
+static void handoffTail(void) {
+    FakeLayer *l=[FakeLayer new]; l.device=[NSObject new];
+    // 5500 queued at +65.79 ms, first ASAP at +82.35 ms, feedback +99.24 ms.
+    [FXFGPresenter beginHandoff:(id)l];
+    DirectBuffer *first=direct(l,YES);
+    pauseFor(.06579);
+    DirectBuffer *tail=direct(l,YES);
+    pauseFor(.01656);
+    first.presentedTime=CACurrentMediaTime();first.handler(first);
+    DirectBuffer *next=direct(l,YES);
+    pauseFor(.01689);
+    tail.presentedTime=0;tail.handler(tail);
+    assert([FXFGPresenter handoffActive:(id)l]);
+    next.presentedTime=CACurrentMediaTime();next.handler(next);
+    direct(l,NO);
+    [FXFGPresenter beginHandoff:(id)l];
+    DirectBuffer *old=direct(l,YES);
+    [FXFGPresenter endHandoff:(id)l];
+    [FXFGPresenter beginHandoff:(id)l];
+    DirectBuffer *current=direct(l,YES);
+    old.presentedTime=CACurrentMediaTime();old.handler(old);
+    current.presentedTime=0;current.handler(current);
+    pauseFor(.080);
+    assert([FXFGPresenter handoffActive:(id)l]);
+    pauseFor(.030);
+    direct(l,NO);
+    puts("5500 queued tail: no ASAP overtake, delayed and zero receipts isolated, bounded release");
+}
 int main(void) {
     @autoreleasepool {
         setenv("PROTON_FX_FXFG_IMAGE","1",1);
+        handoffTail();
+#ifdef CACurrentMediaTime
+        pendingRecovery();
+        delayUS=40000;
+#endif
         for(unsigned scenario=0;scenario<8;++scenario) {
             acquired=committed=waited=asap=timed=spaced=0; expireSecond=scenario==7;
             expireFirst=scenario==1;failGenerated=scenario==2;missingReal=scenario==3;

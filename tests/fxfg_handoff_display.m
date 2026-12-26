@@ -73,8 +73,9 @@ static void run(DelayedLayer *layer, NSWindow *window, NSWindow *cover) {
             [draw addPresentedHandler:^(id<MTLDrawable> shown){
                 printf("%u,%u,stock,%.9f\n",n,i,shown.presentedTime);
             }];
-            BOOL active=[FXFGPresenter handoffActive:layer];
-            assert([FXFGPresenter scheduleAcquiredReal:draw on:c minimumDuration:1./120 timed:active]);
+            BOOL active=[FXFGPresenter scheduleHandoff:draw on:c minimumDuration:1./120];
+            if(!active) [c presentDrawable:draw];
+            fprintf(stderr,"%.9f group=%u stock=%u timed=%d\n",CACurrentMediaTime(),n,i,active);
             [c commit];usleep(i==0?8200:16667);
         }
         assert(![FXFGPresenter handoffActive:layer]);usleep(60000);

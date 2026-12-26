@@ -74,10 +74,10 @@ BOOL fxfg_try_acquired_present(id<MTLCommandBuffer> buffer, id<CAMetalDrawable> 
                                CFTimeInterval duration, BOOL timed) {
     // Pace the direct queue through the finite handoff window. Respect any longer
     // requested duration and let the normal WMTR path handle rejection.
-    if ([FXFGPresenter handoffActive:drawable.layer] && !(atomic_load(&requestEpoch)&1) &&
+    if (!(atomic_load(&requestEpoch)&1) &&
         (!timed || (isfinite(duration) && duration>=0))) {
-        return [FXFGPresenter scheduleAcquiredReal:drawable on:buffer
-            minimumDuration:timed ? fmax(duration,1./120) : 1./120 timed:YES];
+        if ([FXFGPresenter scheduleHandoff:drawable on:buffer
+            minimumDuration:timed ? fmax(duration,1./120) : 1./120]) return YES;
     }
     if (!atomic_load_explicit(&acquiredMode, memory_order_relaxed) ||
         !(atomic_load_explicit(&requestEpoch, memory_order_relaxed) & 1) ||
@@ -197,7 +197,7 @@ void fxfg_control_start(void) {
 
         NSString *root = [[NSFileManager defaultManager] stringWithFileSystemRepresentation:path length:strlen(path)];
         const char *candidate=getenv("PROTON_FX_BETA10");
-        BOOL compare=candidate && (!strcmp(candidate,"compare1121") || !strcmp(candidate,"repair1121") || !strcmp(candidate,"rebase1121") || !strcmp(candidate,"split1121"));
+        BOOL compare=candidate && (!strcmp(candidate,"compare1121") || !strcmp(candidate,"repair1121") || !strcmp(candidate,"rebase1121") || !strcmp(candidate,"split1121") || !strcmp(candidate,"tail1121"));
         NSString *requestPath = [root stringByAppendingPathComponent:@"enabled"];
         NSString *statusPath = [root stringByAppendingPathComponent:@"status.json"];
         NSString *claimPath = [root stringByAppendingPathComponent:@"target.json"];

@@ -23,7 +23,7 @@ for mode in ["consensus","boundary","reproject"]:
 Path(sys.argv[1],"variants.metal").write_text(s)
 PY
 variant=()
-if [[ ${PROTON_FX_BETA10:-} == split1121 ]]; then variant=(-DFXFG_SPLIT_MATCH); fi
+if [[ ${PROTON_FX_BETA10:-} == split1121 || ${PROTON_FX_BETA10:-} == tail1121 ]]; then variant=(-DFXFG_SPLIT_MATCH); fi
 xcrun metal ${variant[@]+"${variant[@]}"} -c "$out/variants.metal" -o "$out/v.air"
 xcrun metal -c tests/fxfg_stage_probe.metal -o "$out/d.air"
 xcrun metallib "$out/v.air" "$out/d.air" -o "$out/probe.metallib"
