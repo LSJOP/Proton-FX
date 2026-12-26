@@ -72,9 +72,9 @@ static atomic_uint_fast64_t acquiredCallbacks, acquiredShown, stockCallbacks, st
 
 BOOL fxfg_try_acquired_present(id<MTLCommandBuffer> buffer, id<CAMetalDrawable> drawable,
                                CFTimeInterval duration, BOOL timed) {
-    // One direct present on the caller's own buffer. Respect any longer
+    // Pace the direct queue through the finite handoff window. Respect any longer
     // requested duration and let the normal WMTR path handle rejection.
-    if ([FXFGPresenter takeHandoff:drawable.layer] && !(atomic_load(&requestEpoch)&1) &&
+    if ([FXFGPresenter handoffActive:drawable.layer] && !(atomic_load(&requestEpoch)&1) &&
         (!timed || (isfinite(duration) && duration>=0))) {
         return [FXFGPresenter scheduleAcquiredReal:drawable on:buffer
             minimumDuration:timed ? fmax(duration,1./120) : 1./120 timed:YES];
@@ -197,7 +197,7 @@ void fxfg_control_start(void) {
 
         NSString *root = [[NSFileManager defaultManager] stringWithFileSystemRepresentation:path length:strlen(path)];
         const char *candidate=getenv("PROTON_FX_BETA10");
-        BOOL compare=candidate && (!strcmp(candidate,"compare1121") || !strcmp(candidate,"repair1121"));
+        BOOL compare=candidate && (!strcmp(candidate,"compare1121") || !strcmp(candidate,"repair1121") || !strcmp(candidate,"rebase1121"));
         NSString *requestPath = [root stringByAppendingPathComponent:@"enabled"];
         NSString *statusPath = [root stringByAppendingPathComponent:@"status.json"];
         NSString *claimPath = [root stringByAppendingPathComponent:@"target.json"];

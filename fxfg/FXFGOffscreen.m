@@ -196,7 +196,7 @@ id fxfg_offscreen_acquire(CAMetalLayer *layer, BOOL *handled) {
             return nil;
         }
         if (!state) {
-            (void)[FXFGPresenter takeHandoff:layer];
+            [FXFGPresenter endHandoff:layer];
             FXFGPresenter *presenter = [[FXFGPresenter alloc] initWithLayer:layer];
             if (!presenter) return nil;
             MTLTextureDescriptor *desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:layer.pixelFormat

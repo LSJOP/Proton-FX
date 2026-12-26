@@ -3,7 +3,22 @@
 #import "FXFGPresenter.h"
 #include <assert.h>
 #include <unistd.h>
+// Build the mock and Presenter together with -DCACurrentMediaTime=FXFGReplayClock
+// for exact trace replay, independent of scheduler timer coalescing.
+#ifdef CACurrentMediaTime
+static double testTime=100;
+CFTimeInterval FXFGReplayClock(void) { return testTime; }
+static void pauseFor(double seconds) { testTime+=seconds; }
+#else
+#include <mach/mach_time.h>
 
+static void pauseFor(double seconds) {
+    mach_timebase_info_data_t info;
+    mach_timebase_info(&info);
+    mach_wait_until(mach_absolute_time()+(uint64_t)(seconds*1e9*info.denom/info.numer));
+}
+
+#endif
 // Exercise the production scheduling method with a finite drawable pool and no GPU.
 static unsigned acquired,committed,waited,asap,timed,spaced;
 static useconds_t delayUS=40000;
@@ -50,8 +65,8 @@ static NSMutableArray<FakeBuffer *> *pending;
 - (CGSize)drawableSize { return CGSizeMake(1920,1080); }
 - (id)nextDrawable {
     ++acquired;
-    if (acquired==1 && expireFirst) usleep(30000);
-    if (acquired==2) { assert(committed==1); if(expireSecond) usleep(delayUS); if (missingReal) return nil; }
+    if (acquired==1 && expireFirst) pauseFor(.030);
+    if (acquired==2) { assert(committed==1); if(expireSecond) pauseFor(delayUS*1e-6); if (missingReal) return nil; }
     return [FakeBuffer new];
 }
 @end
@@ -93,16 +108,15 @@ static void recovery(void) {
                 unsigned k=2*i+!generated;
                 assert(times[k]==0); times[k]=time; ++callbacks;
             }]);
-        assert(waited==1 && spaced==(i==0 || i==1 ? 1 : i==2 ? 2 : 0));
+        assert(waited==1 && spaced==(i==0));
         if (i==1) {
-            assert(acquired==1 && committed==1 && spaced==1);
-            assert(pending.lastObject.minimum==tick);
-        } else if(i==2) {
-            assert(committed==2 && pending.lastObject.minimum==tick);
+            assert(acquired==1 && committed==1 && !spaced);
+            assert(pending.lastObject.target>mid);
+        } else if(i>=2) {
+            assert(committed==2 && pending.lastObject.target>pending[pending.count-2].target);
         } else {
             assert(committed==2 && acquired==2 && pending[pending.count-2].target==mid);
-            if (i==0) assert(pending.lastObject.minimum==tick);
-            else assert(pending.lastObject.target==mid+tick && !pending.lastObject.minimum);
+            assert(pending.lastObject.minimum==tick);
         }
     }
     assert(pending.count==9);
@@ -120,35 +134,67 @@ static void recovery(void) {
 // Measured offsets relative to each late endpoint (ms). The next
 // midpoint was still eligible at commit, before the old real callback.
 static void replay(void) {
-    const double records[][5]={{6080,34.454,21.72,34.615,36.870},
-        {6738,17.671,17.54,22.051,35.037},{16210,15.040,10.83,25.995,41.742}};
-    for(unsigned n=0;n<3;n++) {
-        const double *r=records[n]; assert(r[3]<r[4]);
+    // Delay, trigger lead, then each successor's actual commit offset,
+    // nominal target and historical previous display, all in milliseconds.
+    const double records[][12]={
+        {6080,34.454,21.72,22.676,34.615,36.870,45.558,51.282,53.536,64.606,69.119,70.203},
+        {10294,22.888,19.15,26.359,25.718,38.068,42.310,53.708,54.735,60.194,70.650,71.401},
+        {6738,17.671,17.54,10.985,22.051,35.037,36.109,46.919,51.704,53.941,65.940,68.370},
+        {16210,15.040,10.83,16.767,25.995,41.742,43.082,51.222,66.742,59.503,72.764,83.409}};
+    for(unsigned n=0;n<4;n++) {
+        const double *r=records[n]; assert(r[4]<r[5]);
         TestPresenter *p=[TestPresenter new];[p setValue:[FakeQueue new] forKey:@"queue"];
         FakeLayer *layer=[FakeLayer new]; FakeTexture *source=[FakeTexture new];
         layer.device=[NSObject new];source.device=layer.device;
         delayUS=(useconds_t)llround(1000*r[1]);
         double t=CACurrentMediaTime()+r[2]/1000,step=1./120;
         pending=[NSMutableArray array];
-        for (unsigned i=0;i<4;i++) {
+        for (unsigned i=0;i<5;i++) {
             acquired=committed=waited=asap=timed=spaced=0;
             expireSecond=i==0;
-            double mid=i ? t+r[3]/1000+2*step*(i-1) : t-step;
+            double mid=t-step;
+            if(i>0 && i<4) {
+                double pause=t+r[3*i]/1000-CACurrentMediaTime();
+                if (pause>0) pauseFor(pause);
+                mid=t+r[3*i+1]/1000;
+                if(i==2) {
+                    pending[1].drawable.presentedTime=t+r[5]/1000;
+                    pending[1].drawable.handler(pending[1].drawable);
+                }
+            }
+            if (i==4) {
+                mid=t+.120; // source clock caught up
+                pending[7].drawable.presentedTime=t+.096;
+                pending[7].drawable.handler(pending[7].drawable);
+                // A late older callback cannot displace the newer anchor.
+                pending[3].drawable.presentedTime=t+.116;
+                pending[3].drawable.handler(pending[3].drawable);
+            }
             assert([p presentReal:(id)source onLayer:(id)layer generated:(id)source interval:2*step
                 deadline:mid+.004 generatedTargetAt:mid realTargetAt:mid+step producer:nil
                 authorizeGenerated:^BOOL{ return YES; } feedback:^(BOOL gen,double at){(void)gen;(void)at;}]);
-            assert(committed==2 && waited==1 && spaced==(i==0?1:i<=2?2:0));
-            if(i==1) {
-                assert(!pending[2].target && pending[2].minimum==step);
-                pending[1].presentedTime=t+r[4]/1000;
-                pending[1].drawable.handler(pending[1]);
+            assert(committed==2 && waited==1 && spaced==(i==0));
+            if(i>1) {
+                assert(pending[2*i].target>=pending[2*i-1].target+step-1e-8);
+                assert(pending[2*i+1].target>=pending[2*i].target+step-1e-8);
+                if(i==4)assert(pending[2*i].target==mid);
+            }
+            if(i>0 && i<4) {
+                double margin=(pending[2*i].target-t)*1000-r[3*i+2];
+                assert(margin>0 && pending[2*i+1].target==pending[2*i].target+step);
+                printf("%.0f +%u original display to new target margin %.3f ms\n",r[0],i,margin);
             }
         }
-        assert(pending.count==8);
+        assert(pending.count==10);
         [FXFGPresenter beginHandoff:(id)layer];
-        assert(![FXFGPresenter takeHandoff:(id)[FakeLayer new]]);
-        assert([FXFGPresenter takeHandoff:(id)layer] && ![FXFGPresenter takeHandoff:(id)layer]);
-        printf("replay %.0f delay %.3f ms, two relative successors, absolute recovery, isolated single handoff\n",r[0],r[1]);
+        assert(![FXFGPresenter handoffActive:(id)[FakeLayer new]]);
+        assert([FXFGPresenter handoffActive:(id)layer] && [FXFGPresenter handoffActive:(id)layer]);
+        pauseFor(.076);
+        assert(![FXFGPresenter handoffActive:(id)layer]);
+        [FXFGPresenter beginHandoff:(id)layer];
+        [FXFGPresenter endHandoff:(id)layer];
+        assert(![FXFGPresenter handoffActive:(id)layer]);
+        printf("replay %.0f delay %.3f ms, ordered rebased successors, absolute recovery, isolated handoff window\n",r[0],r[1]);
         pending=nil;
     }
 }

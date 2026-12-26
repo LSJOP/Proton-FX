@@ -51,7 +51,9 @@ static void traceMidpoint(FXFGMidpointStage stage, CFTimeInterval deadline) {
     dispatch_queue_t _presentThread;
     BOOL _busy;
     BOOL _stopped;
-    unsigned _relativeRemaining; // serial queue only, never advanced by feedback
+    uint64_t _ordinal, _lateOrdinal; // serial queue
+    uint64_t _shownOrdinal; // guarded with _shownAt
+    double _shownAt;
     CFTimeInterval _lastImageEndpointAt; // Owned by the serial presentation queue.
     NSMutableArray<dispatch_block_t> *_drainCallbacks;
 }
@@ -62,12 +64,18 @@ static char handoffKey;
         objc_setAssociatedObject(layer,&handoffKey,@(CACurrentMediaTime()+.075),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
-+ (BOOL)takeHandoff:(CAMetalLayer *)layer {
++ (void)endHandoff:(CAMetalLayer *)layer {
+    @synchronized(layer) {
+        objc_setAssociatedObject(layer,&handoffKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
++ (BOOL)handoffActive:(CAMetalLayer *)layer {
     if (!objc_getAssociatedObject(layer,&handoffKey)) return NO;
     @synchronized(layer) {
         NSNumber *until=objc_getAssociatedObject(layer,&handoffKey);
+        if (until && CACurrentMediaTime()<until.doubleValue) return YES;
         objc_setAssociatedObject(layer,&handoffKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        return until && CACurrentMediaTime()<until.doubleValue;
+        return NO;
     }
 }
 
@@ -206,10 +214,35 @@ static char handoffKey;
     const char *image=getenv("PROTON_FX_FXFG_IMAGE");
     BOOL imageMode=image && !strcmp(image,"1") && realAt>0;
     id<CAMetalDrawable> reusedReal=nil;
-    // The previous endpoint may still be queued even after its GPU copy
-    // completed. Use two refresh-relative pairs for the three-drawable tail.
-    // Keep the original admission deadline, including for skipped midpoints.
-    const BOOL relative=imageMode && interval>0 && _relativeRemaining>0;
+    // Do not return to stale absolute targets after a fixed number of
+    // submissions. Reserve consecutive slots from the queued endpoint. Use
+    // a positive display receipt only for that exact predecessor and never
+    // accumulate successive display phase errors into the clock.
+    const uint64_t ordinal=++_ordinal;
+    const BOOL recovering=_lateOrdinal && imageMode && interval>0;
+    if (recovering) {
+        const double tick=interval/2;
+        double anchor=_lastImageEndpointAt;
+        BOOL pending;
+        @synchronized(self) {
+            pending=_shownOrdinal!=ordinal-1;
+            if (!pending) anchor=fmax(anchor,_shownAt);
+        }
+        // For at most two acquisitions the triple buffer can still contain
+        // pre-recovery work. Allow two occupied slots plus half a refresh
+        // for phase uncertainty. Never add the margin to the queued target.
+        // Return to source time only with one full refresh of lead. A
+        // near-due absolute target can otherwise coincide with its endpoint.
+        double slots=pending && ordinal-_lateOrdinal<=2 ? 2.5 : 0;
+        anchor=fmax(anchor,CACurrentMediaTime()+slots*tick);
+        const double floor=anchor+tick;
+        fxfg_trace_event(producer,"recovery_floor",floor,generatedAt);
+        if (midpoint && generatedAt>=floor) _lateOrdinal=0;
+        else if (midpoint) {
+            generatedAt=floor;
+            realAt=generatedAt+tick;
+        } else realAt=fmax(realAt,floor);
+    }
     if (imageMode && midpoint && deadline>0 && CACurrentMediaTime()>=deadline) {
         traceMidpoint(FXFGMidpointExpiredAfterDrawable,deadline);
         reusedReal=midpoint; midpoint=nil; generated=nil;
@@ -225,10 +258,7 @@ static char handoffKey;
                 [midpoint addPresentedHandler:^(id<MTLDrawable> drawable) {
                     feedback(YES,drawable.presentedTime);
                 }];
-                if (relative) {
-                    [cb presentDrawable:midpoint afterMinimumDuration:interval/2];
-                    fxfg_trace_event(cb,"relative_mid",interval/2,generatedAt);
-                } else if (realAt>0) [cb presentDrawable:midpoint atTime:generatedAt];
+                if (realAt>0) [cb presentDrawable:midpoint atTime:generatedAt];
                 else [cb presentDrawable:midpoint afterMinimumDuration:interval/2];
                 fxfg_trace_event(cb,"midpoint_commit",generatedAt,deadline);
                 [cb commit];
@@ -256,8 +286,19 @@ static char handoffKey;
     }
     if (!imageMode) submitMidpoint();
     if (!submittedMidpoint) generated=nil;
+    __weak FXFGPresenter *weakOwner=self;
     [realDrawable addPresentedHandler:^(id<MTLDrawable> drawable) {
-        feedback(NO, drawable.presentedTime);
+        double at=drawable.presentedTime;
+        FXFGPresenter *owner=weakOwner;
+        if (imageMode && owner && isfinite(at) && at>0) {
+            @synchronized(owner) {
+                if (ordinal>owner->_shownOrdinal && at>owner->_shownAt) {
+                    owner->_shownOrdinal=ordinal;
+                    owner->_shownAt=at;
+                }
+            }
+        }
+        feedback(NO, at);
     }];
     const double now = CACurrentMediaTime();
     // Without a midpoint there is no reason to reserve a display slot for it.
@@ -268,12 +309,9 @@ static char handoffKey;
     // A blocked second drawable can leave both presents due immediately.
     // Keep one display interval between the submitted pair in this case.
     const BOOL latePair = imageMode && submittedMidpoint && endpoint <= now && interval > 0;
-    if (latePair) _relativeRemaining=2;
-    else if (relative) --_relativeRemaining;
-    if (relative) {
-        fxfg_trace_event(realBuffer,"relative_real",interval/2,_relativeRemaining);
-    }
-    if (latePair || relative) {
+    if (latePair) {
+        _lateOrdinal=ordinal;
+        _lastImageEndpointAt=now+interval;
         [realBuffer presentDrawable:realDrawable afterMinimumDuration:interval / 2];
     } else if (realAt > 0) {
         if (endpoint > now)

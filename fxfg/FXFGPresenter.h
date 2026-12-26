@@ -8,7 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 @interface FXFGPresenter : NSObject
 // Per-layer, finite transition back to direct presentation.
 + (void)beginHandoff:(CAMetalLayer *)layer;
-+ (BOOL)takeHandoff:(CAMetalLayer *)layer;
++ (void)endHandoff:(CAMetalLayer *)layer;
++ (BOOL)handoffActive:(CAMetalLayer *)layer;
 // Schedule an already acquired WMTR drawable. Ownership ends at submission on the
 // original command buffer. Caller uses stock Present if this method returns NO.
 + (BOOL)scheduleAcquiredReal:(id<CAMetalDrawable>)drawable
