@@ -2,6 +2,12 @@
 
 ## Beta.10 · FX 1.12.1 DEV
 
+Stage 4 · Game candidate 7654f4f with d584b8f (repair1121) lost the third generated successor after 10294. Seven of nine OFF transitions returned zero on the first direct original. Synthetic rotation improved after VT outlier refinement, but both game scenes still show breakup. Keep quality experimental.
+
+Follow-up a5335b2 with c989b55 (rebase1121) passed deterministic replay of all four incidents and the visible layer fixture. Cold starts and unmonitored window runs included zero times. No game run on this revision. Check visibility, OFF receipts and recovery latency next. Preserve perf1121 and earlier bindings. Private evidence in .local/evidence/beta10-1121/stage4/report.md.
+
+### Stage 3
+
 Stage 3 · 616b128 with 8ea6670 (compare1121). Three natural late pairs displayed in order. All three next midpoints returned zero time, with generation recovering one pair later. Four OFF transitions lacked a positive original receipt near the boundary. Both presets still show breakup. Keep quality experimental. Replay late successors and OFF transitions before another game run. Private evidence in .local/evidence/beta10-1121/stage3/report.md.
 
 ### Stage 2
