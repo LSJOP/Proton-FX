@@ -8,7 +8,17 @@ app="$data/FX/FX Steam Launcher - FXFG 1.10.1.app"
 graphics=()
 profile=fxfg-1.10.1
 domain=io.github.lsjop.protonfx.fxfg
-if [[ -n ${PROTON_FX_BETA10:-} ]]; then
+receipt="$data/evidence/cow-receipt.json"
+if [[ ${PROTON_FX_BETA10:-} == perf1121 || ${PROTON_FX_BETA10:-} == quality1121 ]]; then
+    [[ -z ${PROTON_FX_BETA9:-} && ${PROTON_FX_DEV_FXFG:-0} == 0 ]] || exit 2
+    suite="$data/evidence/beta10-1121"
+    dev="$suite/DEV-NATIVE"
+    receipt="$suite/cow-receipt.json"
+    app="$data/FX/FX Steam Launcher - Beta10 1.12.1.app"
+    profile=beta10-1.12.1
+    domain=io.github.lsjop.protonfx.beta101121
+    graphics=(--no-gptk)
+elif [[ -n ${PROTON_FX_BETA10:-} ]]; then
     [[ $PROTON_FX_BETA10 == 1 && ${PROTON_FX_BETA9:-} == fxfg1111 ]] || exit 2
 fi
 case ${PROTON_FX_BETA9:-} in
@@ -52,14 +62,14 @@ if [[ $# -gt 2 || ($# -eq 2 && ($1 != --verify-running || $2 != --online)) ||
     echo "Usage: bash scripts/boot-dev-offline.sh [--preflight|--online|--fxfg-fixture-30|--fxfg-fixture-60|--verify-running [--online]]" >&2
     exit 2
 fi
-python3 - "$disk" "$app" <<'PY'
+python3 - "$disk" "$app" "$receipt" <<'PY'
 import json
 from pathlib import Path
 import stat
 import sys
 
-disk, app = map(Path, sys.argv[1:])
-receipt = json.loads(Path(".local/evidence/cow-receipt.json").read_text())
+disk, app, receipt_path = map(Path, sys.argv[1:])
+receipt = json.loads(receipt_path.read_text())
 matches = [item for item in receipt["images"] if item["path"] == str(disk)]
 info = disk.lstat()
 if (
@@ -77,7 +87,28 @@ codesign --verify --strict \
 executable="$app/Contents/MacOS/steamac-vm"
 layer="$app/Contents/Resources/steamac-layer.img"
 wmtr="$app/Contents/Frameworks/libwmtr_host.dylib"
-if [[ ${PROTON_FX_BETA9:-} == fxfg1111 ]]; then
+if [[ ${PROTON_FX_BETA10:-} == perf1121 || ${PROTON_FX_BETA10:-} == quality1121 ]]; then
+    codesign --verify --deep --strict "$app"
+    for key in CFBundleShortVersionString CFBundleVersion; do
+        test "$(plutil -extract "$key" raw "$app/Contents/Info.plist")" = 1.12.1
+    done
+    test "$(plutil -extract SteamacGitCommit raw "$app/Contents/Info.plist")" = b131bc3aa9
+    test "$(shasum -a 256 < "$wmtr" | awk '{print $1}')" = ed1ccbd00ba4b16e0ad6cb4b73e635aa61e2cd6cbf459136f514d9e3b00adb19
+    test "$(shasum -a 256 < "$layer" | awk '{print $1}')" = dabc4897b6f4304e51e521f19737cf1eaaa6879cff6bd33c1ba434837aa6b7b4
+    if [[ $PROTON_FX_BETA10 == quality1121 ]]; then
+        candidate="$suite/quality"
+        test "$(shasum -a 256 < "$candidate/verify" | awk '{print $1}')" = 96af99de41fa613098b296c4e83590f7f798a70b4988a30597a55f0f1e56a389
+    else
+        candidate="$suite/perf"
+        test "$(shasum -a 256 < "$candidate/verify" | awk '{print $1}')" = 2e19c55a47213547d38b50f2cf84b482ed6567ecdc65cf2df3bf798203657cc1
+    fi
+    (cd "$candidate" && ./verify)
+    fxfg="$candidate/payload"
+    vendor="$wmtr"
+    wmtr="$fxfg/libwmtr_host.dylib"
+    codesign --verify --strict "$wmtr"
+    export PROTON_FX_FXFG_TRACE_ON_ONLY=1
+elif [[ ${PROTON_FX_BETA9:-} == fxfg1111 ]]; then
     codesign --verify --deep --strict "$app"
     for key in CFBundleShortVersionString CFBundleVersion; do
         test "$(plutil -extract "$key" raw "$app/Contents/Info.plist")" = 1.11.1
@@ -215,7 +246,7 @@ if [[ ${PROTON_FX_DEV_FXFG:-0} == 1 ]]; then
         echo "FXFG controlled fixture only: do not run a game in this session." >&2
     fi
 fi
-if [[ ${PROTON_FX_BETA9:-} == fxfg || ${PROTON_FX_BETA9:-} == fxfg1111 ]]; then
+if [[ ${PROTON_FX_BETA9:-} == fxfg || ${PROTON_FX_BETA9:-} == fxfg1111 || ${PROTON_FX_BETA10:-} == perf1121 || ${PROTON_FX_BETA10:-} == quality1121 ]]; then
     [[ ${PROTON_FX_FXFG_SESSION_KEY:-} =~ ^[0-9a-f]{64}$ ]] || exit 2
     # A fresh directory per worker prevents stale intent and claim reuse.
     PROTON_FX_FXFG_CONTROL=$(mktemp -d "$data/config/fxfg-beta9.XXXXXXXX")
