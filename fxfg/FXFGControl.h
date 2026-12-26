@@ -2,6 +2,7 @@
 #import <QuartzCore/CAMetalLayer.h>
 
 void fxfg_control_start(void);
+unsigned fxfg_compare_mode(void);
 void fxfg_observe_temporal_scale(void);
 void fxfg_observe_acquire_call(void);
 void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired, id<MTLCommandBuffer> buffer);

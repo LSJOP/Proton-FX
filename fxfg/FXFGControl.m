@@ -174,6 +174,10 @@ static void readTargetClaim(NSString *path, NSString *workerNonce) {
     (void)fxfg_session_admit(jsonPositiveInteger(claim[@"layer"]), jsonPositiveInteger(claim[@"receipt_sequence"]));
 }
 
+// Private compare1121 only. Snapshot at OFF -> ON, never change a live pipeline.
+static atomic_uint compareMode;
+unsigned fxfg_compare_mode(void) { return atomic_load(&compareMode); }
+
 void fxfg_control_start(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -184,6 +188,8 @@ void fxfg_control_start(void) {
             info.st_uid != getuid() || (info.st_mode & 077)) return;
 
         NSString *root = [[NSFileManager defaultManager] stringWithFileSystemRepresentation:path length:strlen(path)];
+        const char *candidate=getenv("PROTON_FX_BETA10");
+        BOOL compare=candidate && !strcmp(candidate,"compare1121");
         NSString *requestPath = [root stringByAppendingPathComponent:@"enabled"];
         NSString *statusPath = [root stringByAppendingPathComponent:@"status.json"];
         NSString *claimPath = [root stringByAppendingPathComponent:@"target.json"];
@@ -224,6 +230,11 @@ void fxfg_control_start(void) {
                 BOOL admitted = fxfg_session_admitted();
                 BOOL shouldEnable = want && supported && admitted;
                 if (wasEnabled && !shouldEnable) fxfg_trace_dump(want ? "target_admission_lost" : "control_disabled");
+                if (compare && !wasEnabled && shouldEnable) {
+                    BOOL quality=enabled([root stringByAppendingPathComponent:@"quality"]);
+                    BOOL audit=enabled([root stringByAppendingPathComponent:@"audit"]);
+                    atomic_store(&compareMode, quality ? (audit ? 2 : 1) : 0);
+                }
                 if (wasEnabled != shouldEnable)
                     atomic_store_explicit(&requestEpoch, epoch + 1, memory_order_relaxed);
                 CFTimeInterval now = CACurrentMediaTime();
@@ -289,7 +300,7 @@ void fxfg_control_start(void) {
                     @"image_last_fallback": fallbackTotal ? labels[atomic_load_explicit(&lastImageFallback,memory_order_relaxed)] : @"none",
                     @"schema": @1, @"worker_pid": @(getpid()), @"worker_nonce": workerNonce,
                     @"target_admitted": @(admitted), @"updated_at": @([NSDate date].timeIntervalSince1970),
-                    @"vendor_dispatch_abi": @(vendorABI), @"vendor_dispatch_slots": @(vendorABI == 1 ? fxfg_vendor_verified_slots() : 0u),
+                    @"compare_mode": @(fxfg_compare_mode()), @"vendor_dispatch_abi": @(vendorABI), @"vendor_dispatch_slots": @(vendorABI == 1 ? fxfg_vendor_verified_slots() : 0u),
                     @"requested": @(want), @"supported": @(supported), @"active": @((BOOL)(shouldEnable && wasEnabled && (recentGame + recentImage) > 0)), @"state": state, @"fx_version": (NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"unknown"),
                     @"wmtr_present_requests_per_second": elapsed > 0 ? @(recentSource / elapsed) : NSNull.null,
                     @"presentation_feedback_available": @(presentationFeedback),

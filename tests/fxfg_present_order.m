@@ -7,14 +7,19 @@
 // Exercise the production scheduling method with a finite drawable pool and no GPU.
 static unsigned acquired,committed,waited,asap,timed,spaced;
 static BOOL expireSecond,expireFirst,failGenerated,missingReal;
+@class FakeBuffer;
+static NSMutableArray<FakeBuffer *> *pending;
 @interface FakeBuffer : NSObject
+@property(nonatomic,copy) void (^handler)(FakeBuffer *);
+@property(nonatomic,strong) FakeBuffer *drawable;
+@property(nonatomic) double presentedTime, target, minimum;
 @end
 @implementation FakeBuffer
-- (void)addPresentedHandler:(id)handler { (void)handler; }
-- (void)presentDrawable:(id)d atTime:(double)t { (void)d;(void)t;++timed; }
-- (void)presentDrawable:(id)d afterMinimumDuration:(double)t { (void)d;assert(t==1./120);++spaced; }
-- (void)presentDrawable:(id)d { (void)d;++asap; }
-- (void)commit { ++committed; }
+- (void)addPresentedHandler:(id)handler { self.handler=handler; }
+- (void)presentDrawable:(id)d atTime:(double)t { self.drawable=d;self.target=t;++timed; }
+- (void)presentDrawable:(id)d afterMinimumDuration:(double)t { self.drawable=d;self.minimum=t;assert(t==1./120);++spaced; }
+- (void)presentDrawable:(id)d { self.drawable=d;++asap; }
+- (void)commit { ++committed; [pending addObject:self]; }
 - (void)waitUntilCompleted { ++waited; }
 - (MTLCommandBufferStatus)status { return MTLCommandBufferStatusCompleted; }
 - (double)GPUStartTime { return 0; }
@@ -62,6 +67,53 @@ static BOOL expireSecond,expireFirst,failGenerated,missingReal;
     return source && drawable && buffer;
 }
 @end
+// Script display callbacks separately from commits. This tests identity and
+// ordering through the real Presenter closures, not Metal display timing.
+static void recovery(void) {
+    pending=[NSMutableArray array];
+    TestPresenter *p=[TestPresenter new]; [p setValue:[FakeQueue new] forKey:@"queue"];
+    FakeLayer *layer=[FakeLayer new]; FakeTexture *source=[FakeTexture new];
+    layer.device=[NSObject new]; source.device=layer.device;
+    const double tick=1./120, start=CACurrentMediaTime()+.020;
+    __block unsigned callbacks=0;
+    double shown[10]={0};
+    double *times=shown;
+    double resumed=0;
+    for (unsigned i=0;i<5;i++) {
+        acquired=committed=waited=asap=timed=spaced=0;
+        expireSecond=i==0;
+        // The blocked second drawable makes the next midpoint stale too.
+        double mid=start+2*i*tick;
+        if (i==2) resumed=fmax(mid,CACurrentMediaTime()+.020);
+        if (i>=2) mid=resumed+2*(i-2)*tick;
+        assert([p presentReal:(id)source onLayer:(id)layer generated:(id)source interval:2*tick
+            deadline:mid generatedTargetAt:mid realTargetAt:mid+tick producer:nil
+            authorizeGenerated:^BOOL{ return YES; } feedback:^(BOOL generated,double time) {
+                unsigned k=2*i+!generated;
+                assert(times[k]==0); times[k]=time; ++callbacks;
+            }]);
+        assert(waited==1 && spaced==(i==0));
+        if (i==1) {
+            assert(acquired==1 && committed==1 && !spaced);
+            assert(asap==1 || pending.lastObject.target==mid+tick);
+        } else {
+            assert(committed==2 && acquired==2 && pending[pending.count-2].target==mid);
+            if (i==0) assert(pending.lastObject.minimum==tick);
+            else assert(pending.lastObject.target==mid+tick && !pending.lastObject.minimum);
+        }
+    }
+    assert(pending.count==9);
+    for (NSInteger j=8;j>=0;--j) {
+        FakeBuffer *d=pending[j].drawable;
+        d.presentedTime=start+j*tick;
+        d.handler(d);
+    }
+    assert(callbacks==9 && !times[2]);
+    for(unsigned i=0;i<10;++i)
+        if(i!=2) assert(times[i]==start+(i-(i>2))*tick);
+    pending=nil;
+    puts("one late pair, stale midpoint skipped, five originals, three recovered pairs, nine reversed synthetic receipts");
+}
 int main(void) {
     @autoreleasepool {
         setenv("PROTON_FX_FXFG_IMAGE","1",1);
@@ -86,6 +138,7 @@ int main(void) {
             assert(spaced==(scenario==7));
             assert(waited==1); // A submitted midpoint drains even if the endpoint is unavailable.
         }
+        recovery();
         puts("midpoint submitted before second acquisition; expired/failed/revoked midpoint reused for original; failure drains and endpoint order preserved");
     }
 }

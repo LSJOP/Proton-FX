@@ -12,7 +12,9 @@
 
 typedef struct { uint64_t generation,frame,queue; } Frame;
 typedef struct { uint64_t serial; Frame key; double time,a,b; const char *stage; } Event;
-static Event events[32768];
+static Event baseEvents[32768], *events=baseEvents;
+static size_t capacity=32768;
+static BOOL compareRun;
 static uint64_t serial;
 static os_unfair_lock traceLock=OS_UNFAIR_LOCK_INIT;
 static atomic_uint_fast64_t queueSerial;
@@ -23,6 +25,11 @@ static BOOL enabled(void) {
     dispatch_once(&once, ^{ const char *p=getenv("PROTON_FX_FXFG_TRACE"); active=p && p[0]=='/';
         const char *scope=getenv("PROTON_FX_FXFG_TRACE_ON_ONLY");
         watchFeedback=active && scope && !strcmp(scope,"1");
+        const char *mode=getenv("PROTON_FX_BETA10");
+        if (active && mode && !strcmp(mode,"compare1121")) {
+            Event *large=calloc(131072,sizeof(Event));
+            if (large) { events=large; capacity=131072; compareRun=YES; }
+        }
     });
     return active;
 }
@@ -93,7 +100,7 @@ void fxfg_trace_event(id<MTLCommandBuffer> buffer,const char *stage,double a,dou
     Frame frame; [data getBytes:&frame length:sizeof(frame)];
     Event event={.key=frame,.time=CACurrentMediaTime(),.stage=stage,.a=a,.b=b};
     os_unfair_lock_lock(&traceLock);
-    event.serial=++serial; events[(serial-1)%32768]=event;
+    event.serial=++serial; events[(serial-1)%capacity]=event;
     const char *reason=watchFeedback && frame.frame>=64 ? observeFeedback(event) : NULL;
     os_unfair_lock_unlock(&traceLock);
     // Never copy the event ring on a drawable callback thread.
@@ -109,25 +116,27 @@ void fxfg_trace_event(id<MTLCommandBuffer> buffer,const char *stage,double a,dou
 void fxfg_trace_dump(const char *reason) {
     if(!enabled()) return;
     os_unfair_lock_lock(&traceLock);
-    BOOL warmed=serial && events[(serial-1)%32768].key.frame>=64;
+    BOOL warmed=serial && events[(serial-1)%capacity].key.frame>=64;
     os_unfair_lock_unlock(&traceLock);
     if(!warmed) return;
     static atomic_bool dumped;
-    if(atomic_exchange(&dumped,true)) return;
-    Event *copy=malloc(sizeof(events)); if(!copy) return;
+    BOOL segment=compareRun && !strcmp(reason,"control_disabled");
+    if(!segment && atomic_exchange(&dumped,true)) return;
+    Event *copy=malloc(capacity*sizeof(Event)); if(!copy) return;
     os_unfair_lock_lock(&traceLock);
-    memcpy(copy,events,sizeof(events)); uint64_t end=serial;
+    memcpy(copy,events,capacity*sizeof(Event)); uint64_t end=serial;
     os_unfair_lock_unlock(&traceLock);
     NSString *path=@(getenv("PROTON_FX_FXFG_TRACE"));
+    NSString *fileName=segment ? [path stringByAppendingFormat:@".%llu",end] : path;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0), ^{
-        int fd=open(path.fileSystemRepresentation,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
+        int fd=open(fileName.fileSystemRepresentation,O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW|O_CLOEXEC,0600);
         if(fd>=0) {
             FILE *file=fdopen(fd,"w");
             if(file) {
                 fprintf(file,"{\"reason\":\"%s\",\"last_serial\":%llu,\"clock\":\"CACurrentMediaTime\"}\n",reason,end);
-                uint64_t start=end>32768 ? end-32768 : 0;
+                uint64_t start=end>capacity ? end-capacity : 0;
                 for(uint64_t i=start;i<end;++i) {
-                    Event e=copy[i%32768];
+                    Event e=copy[i%capacity];
                     fprintf(file,"{\"serial\":%llu,\"generation\":%llu,\"frame\":%llu,\"queue\":%llu,\"time\":%.9f,\"stage\":\"%s\",\"a\":%.9f,\"b\":%.9f}\n",e.serial,e.key.generation,e.key.frame,e.key.queue,e.time,e.stage,e.a,e.b);
                 }
                 fclose(file);

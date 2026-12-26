@@ -28,6 +28,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     FXFGVTBridge *_bridge;
     FXFGInterpolator *_interpolator;
     id<MTLComputePipelineState> _register, _compare;
+    unsigned _compareMode;
     id<MTLRenderPipelineState> _protect;
     id<MTLTexture> _depth, _motion, _output;
     id<MTLBuffer> _changes;
@@ -68,8 +69,10 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     MTLRenderPipelineDescriptor *p=[MTLRenderPipelineDescriptor new];
     p.vertexFunction=[lib newFunctionWithName:@"fxfg_image_vs"];
     const char *mode=getenv("PROTON_FX_BETA10");
-    BOOL quality=mode && !strcmp(mode,"quality1121");
+    _compareMode=fxfg_compare_mode();
+    BOOL quality=_compareMode || (mode && !strcmp(mode,"quality1121"));
     p.fragmentFunction=[lib newFunctionWithName:quality ? @"fxfg_image_quality" : @"fxfg_image_protect_motion"];
+    if (_compareMode==2) p.fragmentFunction=[lib newFunctionWithName:@"fxfg_image_quality_audit"];
     if (!p.fragmentFunction) return nil;
     p.colorAttachments[0].pixelFormat=color.pixelFormat;
     _protect=[queue.device newRenderPipelineStateWithDescriptor:p error:NULL];
@@ -170,6 +173,12 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
             [self->_interpolator invalidateBoundHistory];
             fxfg_image_record_fallback(FXFGImageDeadlineMissed);
         }
+        // Two sampled aggregate counters. No image data leaves the GPU.
+        id<MTLBuffer> counts=nil;
+        if (generated && self->_compareMode==2) {
+            counts=[cb.device newBufferWithLength:2*sizeof(uint32_t) options:MTLResourceStorageModeShared];
+            if (!counts) generated=nil;
+        }
         if (generated) {
             MTLRenderPassDescriptor *p=[MTLRenderPassDescriptor renderPassDescriptor];
             p.colorAttachments[0].texture=self->_output;
@@ -178,6 +187,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
             id<MTLRenderCommandEncoder> e=[cb renderCommandEncoderWithDescriptor:p];
             if (e) {
                 [e setRenderPipelineState:self->_protect];
+                if (counts) [e setFragmentBuffer:counts offset:0 atIndex:0];
                 [e setFragmentTexture:previous atIndex:0]; [e setFragmentTexture:current atIndex:1];
                 [e setFragmentTexture:generated atIndex:2];
                 [e setFragmentTexture:self->_motion atIndex:3];
@@ -185,9 +195,13 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
                 generated=self->_output;
             } else generated=nil;
         }
-        fxfg_trace_event(cb,"metalfx_encoded",generated!=nil,0);
+        fxfg_trace_event(cb,"metalfx_encoded",generated!=nil,self->_compareMode);
         [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
             fxfg_trace_event(done,"metalfx_gpu_done",done.GPUStartTime,done.GPUEndTime);
+            if (counts && done.status==MTLCommandBufferStatusCompleted) {
+                const uint32_t *v=counts.contents;
+                fxfg_trace_event(done,"quality_samples",v[0],v[1]);
+            }
         }];
         completion(cb,generated);
         fxfg_trace_event(cb,"metalfx_commit",0,0);

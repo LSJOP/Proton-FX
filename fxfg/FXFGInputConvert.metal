@@ -144,7 +144,12 @@ inline half fxfg_dist(half3 x, half3 y) {
  half3 d=abs(x-y);
  return max(d.x,max(d.y,d.z));
 }
+#ifdef FXFG_COMPARE_AUDIT
+fragment half4 fxfg_image_quality_audit(float4 position [[position]],
+ device atomic_uint *stats [[buffer(0)]],
+#else
 fragment half4 fxfg_image_quality(float4 position [[position]],
+#endif
  texture2d<half,access::read> a [[texture(0)]], texture2d<half,access::read> b [[texture(1)]],
  texture2d<half,access::read> generated [[texture(2)]],
  texture2d<half,access::read> motion [[texture(3)]]) {
@@ -188,7 +193,12 @@ fragment half4 fxfg_image_quality(float4 position [[position]],
  }
  if(change<.025h) return cur;
  if(!pan && jump<=64 && dot(v,v)<144) return g;
- if(ambiguous || (cost>.18h && jump>64)) return cur;
+ if(ambiguous || (cost>.18h && jump>64)) {
+#ifdef FXFG_COMPARE_AUDIT
+   if(((p.x|p.y)&15)==0) atomic_fetch_add_explicit(stats,1u,memory_order_relaxed);
+#endif
+   return cur;
+ }
  // Repair only a divergent midpoint with two agreeing warped endpoints.
  int2 d=int2(round(float2(prev-p)*.5f));
  int2 l=p+d,r=p-d;
@@ -197,8 +207,12 @@ fragment half4 fxfg_image_quality(float4 position [[position]],
    half mismatch=fxfg_dist(x.rgb,y.rgb);
    half4 estimate=(x+y)*.5h;
    if(mismatch<.065h && fxfg_dist(g.rgb,estimate.rgb)>.14h &&
-      distance_squared(float2(motion.read(uint2(r)).xy),float2(prev-p))<36)
+      distance_squared(float2(motion.read(uint2(r)).xy),float2(prev-p))<36) {
+#ifdef FXFG_COMPARE_AUDIT
+      if(((p.x|p.y)&15)==0) atomic_fetch_add_explicit(stats+1,1u,memory_order_relaxed);
+#endif
       return estimate;
+   }
  }
  return g;
 }
