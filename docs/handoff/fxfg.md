@@ -2,6 +2,11 @@
 
 ## Beta.10 · FX 1.12.1 DEV
 
+Stage 3 · 616b128 with 8ea6670 (compare1121). Three natural late pairs displayed in order. All three next midpoints returned zero time, with generation recovering one pair later. Four OFF transitions lacked a positive original receipt near the boundary. Both presets still show breakup. Keep quality experimental. Replay late successors and OFF transitions before another game run. Private evidence in .local/evidence/beta10-1121/stage3/report.md.
+
+### Stage 2
+
+
 c183000 binds isolated perf1121 (c5b788c) and experimental quality1121 (99600e7). Both completed 60 s bridge diagnostics. Missing original receipts 2 / 0, deadline misses 31 / 2. Late-pair spacing remains fixture-only in the retained trace. Quality and exit remain open. See private .local/evidence/beta10-1121/report.md. Keep earlier candidates and the daily VM intact.
 
 ## Beta.10 DEV
