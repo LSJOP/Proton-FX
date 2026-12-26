@@ -1,5 +1,9 @@
 # FXFG · WMTR host MetalFX
 
+## Beta.10 DEV
+
+Use the existing dev/fxfg-1111 worktree. Private evidence is in .local/evidence/beta10.zh-CN.md and beta10/diagnostics/pairs.json. Keep the signed 14efae6 payload separate from c5b788c. The original trace finished before the 60 s window. Rebind any changed host with an exact DEV manifest before live use. Capture ON timing around the first endpoint tie and measure local guard coverage before any deadline adjustment. Do not count this short run as five-minute acceptance.
+
 ## Beta.9 retained installation · 2026-12-14
 
 [DEV bridge evidence](../testing/beta9-fx111/README.md). FX 1.11.0 6a18f3d36c uses a different vendor WMTR digest but the same ABI 1 and 147 slots. All five sealed renderer files changed. Keep the complete verified Compatible 0.3.3-beta.1 inventory. No fresh upgrade from 0.3.2. Verify the vendor library actually opened by the worker because the reused host still labels itself 1.10.1.
