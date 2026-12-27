@@ -1,14 +1,26 @@
 # FXFG · WMTR host MetalFX
 
-## Beta.10 · FX 1.12.1 DEV
+## Beta.10 · FX 1.12.1 · Pre-release
 
-Stage 7 · The release dispatcher installs Compatible 0.3.3-beta.1 from the verified 0.3.2 installer, the App's JE and RF inputs and the five separately pinned renderer files. The executable core is frozen at 576e13f with 3ff62aa environment binding. See `manifests/fxfg-release.json`. Protected signing and the signed launcher game check remain pending.
+[Compatible 0.3.3-beta.1](https://github.com/LSJOP/Proton-FX/releases/tag/compatible-v0.3.3-beta.1)
+at ca94f4c ships inside [launcher Beta.10](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.10)
+at cacaefc (2026122701). The core stays at 576e13f with environment 3ff62aa.
+The approved input fa2c5d4 includes the installer, pinned renderer and internal
+FXFG 0.1.0-beta.1. Protected run 52078360089, export 52081834911 and
+[delivery CI](https://github.com/LSJOP/Proton-FX/actions/runs/52117018407)
+bind the same signed bytes. Update manifests/fxfg-release.json and the delivery
+pin together for future releases. Do not distribute FXFG separately.
+
+A single-player 1080p DX11/DXMT bridge session verified the published DMG's
+two modes, live status and original presentation after each switch off.
+Both public archives and their inventories were checked. Keep quality experimental.
+Private evidence is under beta10-1121/stage7/delivery. Stable stays at 0.3.2.
 
 2026-12-27 · An isolated offline FX 1.12.1 Guest installed into an empty Steam tools directory. The registered entry ran a Windows command under Steam Runtime 4 in a fresh Prefix. Reuse preserved the directory identity. Missing cached libraries and a damaged installed renderer were repaired. An injected verification failure after the Linux exchange restored the 0.3.2 directory and verified its original inventory. A subsequent upgrade retained that original. The historical Beta.8 tool inventory is identical (61 pins), so that path reuses the tool with a new dispatcher. The test used an isolated HOME, the existing Guest OS and matching prerequisite archives. No game, EAC or online acceptance is implied.
 
 For a bump, review the release lock and rebuild the dispatcher with `scripts/build_fxfg_entry.py --release`. Pin the completed lock in both delivery verifiers and the launcher. Keep the packaging commit separate from the core and environment commits. The owner-approved input digest, run, artifact, public keys and protected signer review remain mandatory.
 
-Stage 6 · tail1121 (576e13f / 3ff62aa) passed the scoped continuity check in one live bridge session. All six handoffs retained both originals. Two natural late recoveries yielded 965 ordered successor pairs. Retain the visible zero timestamps, 80 early targets with outstanding feedback and the unconfirmed post-OFF frame. Quality remains experimental. DEV shut down. Internal launcher Core e430792 passed fixture checks. Launcher UI to game validation is pending. See .local/evidence/beta10-1121/stage6/report.md.
+Stage 6 · tail1121 (576e13f / 3ff62aa) passed the scoped continuity check in one live bridge session. All six handoffs retained both originals. Two natural late recoveries yielded 965 ordered successor pairs. Retain the visible zero timestamps, 80 early targets with outstanding feedback and the unconfirmed post-OFF frame. Quality remains experimental. DEV shut down. Internal launcher Core e430792 passed fixture checks. The stage 7 session covers the launcher path. See .local/evidence/beta10-1121/stage6/report.md.
 
 ### Stage 5
 
