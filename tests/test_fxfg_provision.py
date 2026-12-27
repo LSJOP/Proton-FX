@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import build_fxfg_entry as builder
 import fxfg_provision as installer
-import fxfg_ci_delivery as ci
+import package_compatible_beta as ci
 sys.path.pop(0)
 
 
@@ -24,7 +24,7 @@ class Provision(unittest.TestCase):
 
     def test_input_lock_and_reproducible_dispatch(self):
         release = (ROOT / "manifests/fxfg-release.json").read_bytes()
-        self.assertIn(sha256(release).hexdigest(), (ROOT / "scripts/fxfg_delivery.swift").read_text())
+        self.assertEqual(sha256(release).hexdigest(), ci.delivery_lock()["files"][ci.LOCK])
         binding = json.loads(release)
         lock = ci.compatible_lock()
         self.assertEqual(lock["installedInventorySHA256"], binding["inventory"])
@@ -94,13 +94,10 @@ class Provision(unittest.TestCase):
     def test_delivery_refuses_different_profile_and_stale_inventory(self):
         release = (ROOT / "manifests/fxfg-release.json").read_bytes()
         lock = ci.compatible_lock()
-        p = self.base / "Compatible"
-        p.mkdir()
-        (p / "release.json").write_bytes(release + b" ")
+        pin = ci.delivery_lock()
         with self.assertRaises(ValueError):
-            ci.release_lock(self.base, {}, lock)
-        (p / "release.json").write_bytes(release)
+            ci.validate_locks(pin, lock, release + b" ")
         with self.assertRaises(ValueError):
-            ci.release_lock(self.base, {}, dict(lock, installedInventorySHA256="0" * 64))
+            ci.validate_locks(pin, dict(lock, installedInventorySHA256="0" * 64), release)
         with self.assertRaises(ValueError):
-            ci.release_lock(self.base, {"releaseIntent": "hd2fxnative-beta.8-experimental"}, lock)
+            ci.validate_locks(pin, dict(lock, version="0.3.3-beta.1"), release)

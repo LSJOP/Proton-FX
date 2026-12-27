@@ -1,12 +1,13 @@
 # Project status
 
-## Beta.11 · FX 1.12.1 · pending acceptance
+## Beta.11 · FX 1.12.1 · candidate
 
-Compatible 0.3.3-beta.2 and bundled FXFG 0.1.0-beta.2 add title Prefix
-validation/rollback and early worker control via the verified WMTR table
-(bd18556). Cold control without a ring was verified against stock FX.
-The signed launcher upgrade, historical Prefix repair and cold gameplay
-are pending. No promotion or independent FXFG update.
+Proton-FX Compatible 0.3.3-beta.2 includes FXFG 0.1.0-beta.2. CI assembles
+the locked inputs at d4b37c3 (Host bd18556 and Guest 8be9777) into one
+inventory and payload. The launcher supplies delivery trust. The separate
+signer and its receipts are retired. Earlier package records below describe
+the released Beta.10 only. The historical Prefix and cold gameplay require
+acceptance on the installed user's machine before release.
 
 ## Beta.10 · FX 1.12.1 · Pre-release
 
@@ -16,8 +17,7 @@ at cacaefc (2026122701). The core stays at 576e13f with environment 3ff62aa.
 The approved input fa2c5d4 includes the installer, pinned renderer and internal
 FXFG 0.1.0-beta.1. Protected run 52078360089, export 52081834911 and
 [delivery CI](https://github.com/LSJOP/Proton-FX/actions/runs/52117018407)
-bind the same signed bytes. Update manifests/fxfg-release.json and the delivery
-pin together for future releases. Do not distribute FXFG separately.
+bind the same signed bytes. Do not distribute FXFG separately.
 
 A single-player 1080p DX11/DXMT bridge session verified the published DMG's
 two modes, live status and original presentation after each switch off.

@@ -1,72 +1,74 @@
-"""Public export routing only. No credentials or signature fixture."""
-import hashlib
+"""Compatible is handed to the launcher as a single pinned tree."""
+from hashlib import sha256
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from scripts import fxfg_ci_delivery as ci
+from scripts import package_compatible_beta as ci
 
 
 class Delivery(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.out = Path(temp.name).resolve() / "out"
-        self.root = self.out.parent / "delivery"
-        self.guest = self.root / "payload/Guest"
-        self.guest.mkdir(parents=True)
-        self.source = "a" * 40
-        for name in ("approval.json", "evidence.json", "fxfg-public.raw", "owner-receive-public.pem"):
-            (self.root / name).write_bytes(b"invalid")
-        self.pin = hashlib.sha256(b"invalid").hexdigest()
-        self.feed = {"component": {"sourceCommit": self.source, "version": "0.1.0-beta.2",
-                     "protonMode": "proton-fx-compatible-reclaim", "graphicsMode": "dx11-dxmt",
-                     "channel": "beta"}}
-        lock = ci.compatible_lock()
-        self.feed["component"].update(channel="beta", fxVersion=lock["fxVersion"], fxBuild=lock["fxVersion"],
-                                      fxGitCommit=lock["fxCommit"][:10], officialWMTRSHA256=lock["officialWMTRSHA256"])
-        (self.guest / "compatibility.json").write_text(json.dumps(lock["guest"], sort_keys=True, separators=(",", ":")) + "\n")
-        (self.root / "feed.json").write_text(json.dumps(self.feed))
+        self.pin = ci.delivery_lock()
+        self.lock = ci.compatible_lock()
+        self.raw = (ci.ROOT / "manifests/fxfg-release.json").read_bytes()
+        self.release = ci.validate_locks(self.pin, self.lock, self.raw)
 
-    def stage(self, signed=False):
-        with patch.object(ci, "PUBLIC", self.pin):
-            ci.stage(self.root, self.out, self.source, self.pin, "verifier", signed)
-
-    def test_missing_dispatch_and_wrong_approval(self):
-        with self.assertRaises(ValueError):
-            self.stage()
-        (self.guest / "dispatch.pyz").write_bytes(b"invalid")
-        (self.root / "approval.json").write_bytes(b"changed")
-        with self.assertRaises(ValueError):
-            self.stage()
-        self.assertFalse(self.out.exists())
-
-    def test_rejected_signature_produces_no_launcher_input(self):
-        (self.guest / "dispatch.pyz").write_bytes(b"invalid")
-        (self.root / "manifest.json.sig").write_bytes(b"invalid")
-        with patch.object(ci.subprocess, "run", side_effect=[None, subprocess.CalledProcessError(1, "verify")]) as run:
-            with self.assertRaises(subprocess.CalledProcessError):
-                self.stage(True)
-            self.assertEqual([c.args[0][1] for c in run.call_args_list], ["preflight", "verify"])
-        self.assertFalse(self.out.exists())
-
-    def test_wrong_guest_and_wrong_fx(self):
-        (self.guest / "dispatch.pyz").write_bytes(b"invalid")
-        for key in ("payloadBaseURL", "fxGitCommit", "fxVersion", "fxBuild", "channel", "officialWMTRSHA256"):
+    def test_locked_guest_binding(self):
+        guest = self.lock["guest"]
+        for key in ("wineMetalPESHA256", "wineMetalELFSHA256", "componentVersion", "baseTool", "wineMetalSlots"):
             with self.subTest(key=key), self.assertRaises(ValueError):
-                (self.root / "feed.json").write_text(json.dumps({"component": dict(self.feed["component"], **{key: "wrong"})}))
-                self.stage()
-        (self.root / "feed.json").write_text(json.dumps(self.feed))
-        (self.guest / "compatibility.json").write_bytes(b"{}")
-        with self.assertRaises(ValueError):
-            self.stage()
+                ci.validate_locks(self.pin, dict(self.lock, guest=dict(guest, **{key: "invalid"})), self.raw)
+        for path in (ci.HOST, ci.DEPLOY, ci.DISPATCH, "Compatible/installer.tar.gz", "Guest/x86_64-unix/winepulse.so"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                ci.validate_locks(dict(self.pin, files={**self.pin["files"], path: "0" * 64}), self.lock, self.raw)
 
-    def test_only_public_inputs(self):
-        (self.guest / "dispatch.pyz").write_bytes(b"invalid")
-        (self.root / "extra").write_text("unexpected")
-        with self.assertRaises(ValueError):
-            self.stage()
-        self.assertFalse(self.out.exists())
+    def test_wrong_source_and_data_commit(self):
+        with patch.dict(ci.os.environ, {"GITHUB_SHA": "f" * 40}), patch.object(ci, "git", return_value=b"a" * 40):
+            with self.assertRaisesRegex(ValueError, "checkout"):
+                ci.verify_sources(self.pin, self.release)
+        for source in ("main", "HEAD", "0" * 39, "1" * 40 + "~"):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                ci.validate_locks(dict(self.pin, dataCommit=source), self.lock, self.raw)
+
+    def test_missing_extra_symlink_duplicate_and_corrupted_blob(self):
+        name = "Notices/test.txt"
+        pin = dict(dataCommit="a" * 40, files={name: sha256(b"test").hexdigest()})
+        entry = b"100644 blob 123 4\tpayload/Notices/test.txt\0"
+        for tree, contents in ((b"", b""), (entry.replace(b"100644", b"120000"), b"test"),
+                               (entry.replace(b"payload/Notices", b"payload/.."), b"test"),
+                               (entry + entry, b"test"), (entry, b"tEst"),
+                               (entry + b"100644 blob 456 4\treceipt.json\0", b"test")):
+            with self.subTest(tree=tree), patch.object(ci, "git", side_effect=[b"commit\n", tree, contents]):
+                with self.assertRaises(ValueError):
+                    ci.read_payload(pin)
+
+    def test_reject_wrong_architecture(self):
+        for path in (ci.HOST, "Guest/wrong.dll", "Guest/wrong.so", "FXFGInputs.metallib"):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                ci.verify_binary(path, b"MZ" + b"\x00" * 64)
+
+    def test_stale_dispatch_never_published(self):
+        blobs = {ci.LOCK: self.raw, ci.DEPLOY: ci.canonical(self.lock["guest"]), ci.DISPATCH: b"stale"}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(ci, "read_payload", return_value=blobs), \
+                patch.object(ci, "verify_sources", return_value="1" * 40):
+            out = Path(tmp) / "result"
+            with self.assertRaisesRegex(ValueError, "Dispatcher"):
+                ci.package(out)
+            self.assertFalse(out.exists())
+
+    def test_launcher_manifest_is_flat_and_bound_to_current_source(self):
+        source = "e" * 40
+        m = ci.manifest(source, self.release, self.lock["guest"], {ci.LOCK: self.raw})
+        self.assertEqual(m["sourceCommit"], source)
+        self.assertEqual(m["version"], "0.1.0-beta.2")
+        self.assertEqual(m["architecture"], "arm64")
+        self.assertEqual(m["channel"], "beta")
+        self.assertEqual(m["renderExtent"], dict(width=1920, height=1080))
+        self.assertFalse({"releaseIntent", "acceptance", "payloadBaseURL", "component", "signature"} & m.keys())
+        self.assertNotIn("productionWindowEvidenceSHA256", m["guestRuntime"])
+        self.assertEqual(m["guestRuntime"]["deploymentManifestSHA256"], self.pin["files"][ci.DEPLOY])
+        self.assertEqual(m["files"], [dict(path=ci.LOCK, bytes=len(self.raw), sha256=self.pin["files"][ci.LOCK])])
+        self.assertEqual(json.loads(ci.canonical(m)), m)

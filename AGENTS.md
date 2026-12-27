@@ -54,29 +54,29 @@ At version close, update the current summary in Project Status and its existing 
 ## FXFG Beta handoff
 
 See the [FXFG Beta admission guide](docs/testing/acceptance.md#fxfg-beta-core-gate).
-Keep FXFG separately testable and versioned internally. Build, sign, ship,
-install, repair, upgrade and roll it back only with its exact Compatible release.
-No public FXFG feed, separate installer, tag or independent update UI. Internal
-signing inputs are not releases. The signed Compatible/release.json and signed
-inventory bind the Host, Guest, installer, renderer, source and launcher build.
-Require protected approval for new bytes. Reuse unchanged approved archives
-only by exact provenance, signature and digest. Never replace a leased version.
-Retire older standalone selectors only after the unified installation verifies.
-Keep runtime controls independent. Preserve historical releases and channels,
-Stable Latest and the production trust roots. Require explicit release approval.
+Keep FXFG independently testable and versioned inside Proton-FX Compatible.
+Only the launcher's trusted CI, native code signing, notarization where used,
+and authenticated update channel distribute it. Bind the reviewed build source,
+architecture, version, ABI and complete SHA-256 inventory. Do not create an
+FXFG signer, owner intake, separate approval, download, update path or duplicate
+authorization. Keep CI checks out of the player workflow. Preserve window
+and process admission, active leases, safe fallback and transactional repairs.
+An optional component failure must not block a verified ordinary game path.
+Never replace a leased payload. Preserve Stable, published packages and rollback.
+Public release always requires explicit authorization.
 
 ### One-click MetalFX acceptance
 
 Enabling generation must select Compatible and DX11/DXMT automatically. Bind
 the actual title, tool, boot and physical disk. Verify and recover the live
-title Prefix and its graphics dependencies from the same signed Compatible
+title Prefix and its graphics dependencies from the same bundled Compatible
 package. Never pre-repair the acceptance environment or modify a running
 title. Queue unsafe changes for its next launch. Preserve the original path
 on disable. Display an active state only with positive generated presentation
 feedback for the admitted game and current enable interval.
 Before releasing, prove a cold start without warm-up on a real historical
 user environment. Deployment and updater changes require an in-place upgrade
-from the installed release and recovery evidence. Keep the single signed
+from the installed release and recovery evidence. Keep the single bundled
 Compatible distribution and the separate internal FXFG runtime controls.
 
 ## Current execution-efficiency work

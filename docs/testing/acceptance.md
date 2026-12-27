@@ -53,11 +53,11 @@ Qualify the exact component on an eligible Mac using the owned official Steam ro
   with stock WMTR recovery. Generation continues while the launcher is closed.
   Reopening restores verified state and control. Preserve vendor files, game,
   EAC and VM settings. Restore the isolated test environment. No multiplayer.
-- Deliver the complete signed component inside the launcher. Verify normal
-  installation and the signed Beta update path using applicable evidence.
-  Independent component updates and repeated in-place upgrades are outside
-  this gate. Retain protected review, exact compatibility, signature, inventory,
-  SHA-256 and channel checks for the actual artifacts.
+- Deliver the unified tool inside the launcher. Check CI provenance, the
+  complete SHA-256 inventory, native code signature and signed Beta update.
+  Test the previous release in place when deployment or updates change.
+  Validate the actual historical title Prefix with no manual repair or warm-up.
+  Keep ordinary launch available without an optional FXFG service.
 
 The stage trace should keep source supply, drawable acquisition, queue/submit,
 motion estimation, texture return, missed deadlines and positive presentation

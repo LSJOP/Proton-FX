@@ -6,14 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      fxfg_signed_commit:
-        description: Reviewed public FXFG delivery data commit after protected signing
-        type: string
-        required: false
       package:
         type: boolean
         default: false
-        description: Validate private packaging from the selected commit
+        description: Assemble the current Compatible Beta on dev/fxfg or validate private packaging
 permissions:
   contents: read
 concurrency:
@@ -21,11 +17,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    if: inputs.fxfg_signed_commit == ''
     runs-on: ubuntu-24.04
     outputs:
       fxfg: ${{ steps.scope.outputs.fxfg }}
-      delivery: ${{ steps.scope.outputs.delivery }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -38,24 +32,22 @@ jobs:
           BASE: ${{ github.event.before }}
         run: |
           set -euo pipefail
-          # A source build must never repackage the previous signed release.
-          # Always validate a changed delivery pin, or an explicit package request.
-          if [[ -z "$BASE" ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null ||
-             ! git diff --quiet "$BASE" HEAD -- manifests/compatible-beta-delivery.json; then
-            echo 'delivery=true' >> "$GITHUB_OUTPUT"
+          # Packaging, launcher policy and documentation changes reuse the
+          # pinned Host. A manual run can compare against its compiled source.
+          if [[ -z "$BASE" ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            BASE=$(jq -er .coreSource manifests/fxfg-release.json)
           fi
-          if [[ -n "$BASE" ]] && git cat-file -e "$BASE^{commit}" 2>/dev/null &&
-             git diff --quiet "$BASE" HEAD -- fxfg 'tests/*fxfg*.c' 'tests/*fxfg*.m' \
-               tests/test_fxfg_delivery.sh scripts/fxfg_delivery.swift scripts/build_fxfg_inputs.sh \
-               scripts/build_fxfg_host.sh patches/wmtr-fxfg-host.patch scripts/verify_fxfg_fixture.py \
-               .github/workflows/checks.yml; then
-            echo 'fxfg=false' >> "$GITHUB_OUTPUT"
-          else
+          if ! git diff --quiet "$BASE" HEAD -- ':(glob)fxfg/**/*.[chm]' ':(glob)fxfg/**/*.metal' \
+                scripts/build_fxfg_inputs.sh scripts/build_fxfg_host.sh patches/wmtr-fxfg-host.patch \
+                'tests/fxfg_*.m'; then
             echo 'fxfg=true' >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --quiet "$BASE" HEAD -- 'tests/fxfg_*.c'; then
+            echo 'portable=true' >> "$GITHUB_OUTPUT"
           fi
       - run: python3 scripts/check_project.py
       - name: Run the portable FXFG frame-gate fixture
-        if: steps.scope.outputs.fxfg == 'true'
+        if: steps.scope.outputs.fxfg == 'true' || steps.scope.outputs.portable == 'true'
         run: |
           cc -std=c11 -Wall -Wextra -Werror -I fxfg \
             fxfg/FXFGFrameGate.c tests/fxfg_frame_gate.c -lm -o "${RUNNER_TEMP}/fxfg_frame_gate"
@@ -97,8 +89,6 @@ jobs:
         with:
           path: .local/build/fxfg-source-*/work/cache/dxmt
           key: fxfg-dxmt-source-v2
-      - name: Verify the FXFG delivery wire fixture (ephemeral key only)
-        run: bash tests/test_fxfg_delivery.sh
       - name: Check the pinned development host (compile and ABI exports only)
         run: |
           set -euo pipefail
@@ -161,84 +151,32 @@ jobs:
           path: ${{ runner.temp }}/fxfg-arm64-compile-fixture.tar.gz
           if-no-files-found: error
           retention-days: 14
-  fxfg-delivery:
-    needs: check
-    if: >-
-      always() && !cancelled() && github.repository == 'LSJOP/Proton-FX' &&
-      github.ref == 'refs/heads/dev/fxfg' &&
-      ((github.event_name == 'push' && needs.check.result == 'success' &&
-        vars.FXFG_ACCEPTED_SOURCE == github.sha && vars.FXFG_ACCEPTED_COMMIT != '') ||
-       (github.event_name == 'workflow_dispatch' && inputs.fxfg_signed_commit != '' && !inputs.package))
-    runs-on: macos-26
-    permissions:
-      contents: read
-    env:
-      DATA_COMMIT: ${{ inputs.fxfg_signed_commit || vars.FXFG_ACCEPTED_COMMIT }}
-      APPROVAL: ${{ vars.FXFG_ACCEPTED_APPROVAL_SHA256 }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Require pinned public data
-        run: |
-          [[ "$DATA_COMMIT" =~ ^[0-9a-f]{40}$ && "$APPROVAL" =~ ^[0-9a-f]{64}$ ]]
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
-        with:
-          ref: ${{ env.DATA_COMMIT }}
-          path: reviewed-data
-          persist-credentials: false
-      - name: Verify exact source, public evidence, dispatcher and component
-        run: |
-          set -eu
-          test "$(git -C reviewed-data rev-parse HEAD)" = "$DATA_COMMIT"
-          core=$(python3 -c 'import json;print(json.load(open("manifests/fxfg-release.json"))["coreSource"])')
-          binding=$(python3 -c 'import json;print(json.load(open("manifests/fxfg-release.json"))["environmentCommit"])')
-          [[ "$core" =~ ^[a-f0-9]{40}$ && "$binding" =~ ^[a-f0-9]{40}$ ]]
-          git merge-base --is-ancestor "$core" "$binding"
-          git merge-base --is-ancestor "$binding" HEAD
-          git diff --exit-code "$core" HEAD -- fxfg patches/wmtr-fxfg-host.patch
-          python3 -B scripts/build_fxfg_entry.py "$RUNNER_TEMP/dispatch.pyz" --release
-          cmp "$RUNNER_TEMP/dispatch.pyz" reviewed-data/delivery/payload/Guest/dispatch.pyz
-          xcrun swiftc -warnings-as-errors scripts/fxfg_delivery.swift -o "$RUNNER_TEMP/verify"
-          mode=
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then mode=--signed; fi
-          python3 -I -B scripts/fxfg_ci_delivery.py "$PWD/reviewed-data/delivery" "$RUNNER_TEMP/export" \
-            "$GITHUB_SHA" "$APPROVAL" "$RUNNER_TEMP/verify" $mode
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: ${{ github.event_name == 'push' && 'fxfg-accepted-signing-inputs' || 'fxfg-beta1-signed-launcher-input' }}
-          path: ${{ runner.temp }}/export/
-          if-no-files-found: error
-          retention-days: 14
   compatible-beta:
     needs: check
     if: >-
       github.repository == 'LSJOP/Proton-FX' && github.ref == 'refs/heads/dev/fxfg' &&
-      ((github.event_name == 'push' && needs.check.outputs.delivery == 'true') || (github.event_name == 'workflow_dispatch' && inputs.package))
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.package))
     runs-on: ubuntu-24.04
     permissions:
-      actions: read
       contents: read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          # The exact input commit lives on a separate data branch. Package
+          # reads its pinned Git objects directly, never a moving branch tip.
           fetch-depth: 0
           persist-credentials: false
-      - name: Verify protected input, Compatible lock and all embedded FXFG bytes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python3 -B scripts/package_compatible_beta.py "$RUNNER_TEMP/compatible"
-          (cd "$RUNNER_TEMP/compatible" && sha256sum --strict -c SHA256SUMS)
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+      - name: Assemble Proton-FX Compatible
+        run: python3 -B scripts/package_compatible_beta.py "$RUNNER_TEMP/compatible"
+      - name: Upload Proton-FX Compatible
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: proton-fx-compatible-beta
           path: ${{ runner.temp }}/compatible/
           if-no-files-found: error
           retention-days: 30
   package:
-    if: github.ref != 'refs/heads/dev/dot' && github.event.repository.private && inputs.package
+    if: github.ref != 'refs/heads/dev/dot' && github.ref != 'refs/heads/dev/fxfg' && github.event.repository.private && inputs.package
     needs: check
     runs-on: ubuntu-24.04
     permissions:

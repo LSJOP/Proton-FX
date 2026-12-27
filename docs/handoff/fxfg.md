@@ -1,5 +1,22 @@
 # FXFG · WMTR host MetalFX
 
+## Current delivery
+
+The canonical dev/fxfg workflow rebuilds the dispatcher, checks the fixed
+renderer and worker inputs against their source commits and inventories,
+and uploads one proton-fx-compatible-beta artifact. It contains manifest.json
+and payload/ only. The launcher binds an exact successful first-party commit,
+job and artifact digest, then verifies the manifest, every file, the release
+lock, architecture and ABI. Native code signing and the existing signed Beta
+update channel cover the entire app. Do not add another signature or approval.
+Keep the previous app intact for rollback. Each app reads its own bundle.
+Never use an old catalogue to select a component.
+
+Use scripts/package_compatible_beta.py with a new output directory for local
+checks. Runtime leases, authenticated Guest transport and actual display
+receipts remain necessary. See AGENTS.md for live rollout requirements.
+The older observations below describe their own releases only.
+
 ## Beta.10 · FX 1.12.1 · Pre-release
 
 [Compatible 0.3.3-beta.1](https://github.com/LSJOP/Proton-FX/releases/tag/compatible-v0.3.3-beta.1)
@@ -8,8 +25,7 @@ at cacaefc (2026122701). The core stays at 576e13f with environment 3ff62aa.
 The approved input fa2c5d4 includes the installer, pinned renderer and internal
 FXFG 0.1.0-beta.1. Protected run 52078360089, export 52081834911 and
 [delivery CI](https://github.com/LSJOP/Proton-FX/actions/runs/52117018407)
-bind the same signed bytes. Update manifests/fxfg-release.json and the delivery
-pin together for future releases. Do not distribute FXFG separately.
+bind the same signed bytes. Do not distribute FXFG separately.
 
 A single-player 1080p DX11/DXMT bridge session verified the published DMG's
 two modes, live status and original presentation after each switch off.
@@ -17,8 +33,6 @@ Both public archives and their inventories were checked. Keep quality experiment
 Private evidence is under beta10-1121/stage7/delivery. Stable stays at 0.3.2.
 
 2026-12-27 · An isolated offline FX 1.12.1 Guest installed into an empty Steam tools directory. The registered entry ran a Windows command under Steam Runtime 4 in a fresh Prefix. Reuse preserved the directory identity. Missing cached libraries and a damaged installed renderer were repaired. An injected verification failure after the Linux exchange restored the 0.3.2 directory and verified its original inventory. A subsequent upgrade retained that original. The historical Beta.8 tool inventory is identical (61 pins), so that path reuses the tool with a new dispatcher. The test used an isolated HOME, the existing Guest OS and matching prerequisite archives. No game, EAC or online acceptance is implied.
-
-For a bump, review the release lock and rebuild the dispatcher with `scripts/build_fxfg_entry.py --release`. Pin the completed lock in both delivery verifiers and the launcher. Keep the packaging commit separate from the core and environment commits. The owner-approved input digest, run, artifact, public keys and protected signer review remain mandatory.
 
 Stage 6 · tail1121 (576e13f / 3ff62aa) passed the scoped continuity check in one live bridge session. All six handoffs retained both originals. Two natural late recoveries yielded 965 ordered successor pairs. Retain the visible zero timestamps, 80 early targets with outstanding feedback and the unconfirmed post-OFF frame. Quality remains experimental. DEV shut down. Internal launcher Core e430792 passed fixture checks. The stage 7 session covers the launcher path. See .local/evidence/beta10-1121/stage6/report.md.
 
@@ -56,18 +70,6 @@ Use scripts/stage_beta9_fxfg.py with the extracted verified CI 49150399479 direc
 2026-12-13 · Proton-FX `cec6af6`, launcher `59332c2`, signing preflight `342b995`. The [Beta lock](../../manifests/fxfg-compatible-beta1.json) pairs the signed FX 1.10.1 layer at `62e3371f3a` with the 0.3.2 RF base. All five renderer files differ from 1.9.17. The DEV pair `fe0b3c850949` / `73bb0dbeced0` came from the private advanced renderer. The old proposed Guest expected `6d6c5bea44c3` / `187eb37633f1`. The new dispatcher uses the local official WineMetal pair `8ee1d518f69c` / `4e89e2573e4d`, normalizes the three DXMT markers and preserves the Steam ID and prefix. Native session DXMT `81c06bec6a20` resolves 116 imports, DXGI 17 and WineMetal exposes 147 slots. WinePulse uses b9fe6e8 from run 48963541762. Static ABI checks exclude live calls.
 
 Private evidence under `.local/evidence/fxfg-compatible-beta.XthvKJXz` includes abi.json, inventory.json, linux2.log and tx3.log through tx4.log. Steam probes in other tools blocked installation. Only an identified sibling wine and ntdll pair can pass the Wine idle check. The verified offline DEV boot used a temporary HOME and copies of the 53 tracked inputs plus WinePulse. The dispatcher prepared and rechecked the 61-entry tree. The launcher layer check passed, the original was retained and a harness reverse exchange restored the receipt. No persistent Steam changes. The Stable mismatch and tampered WineMetal were rejected. The [prior game evidence](#five-minute-dev-result) uses different bytes.
-
-### Beta.8 experimental evidence
-
-Build 2026121321 on FX 1.10.1 bound the real 1920×1080 game window. It measured 60.50 unique actual displayed FPS across 120.26 seconds with interpolation, versus 48.54 in an 18.00-second same-scene off sample. Original rendering fell from approximately 55 to 39 FPS. These are internal candidate results; stable 2× and full final App acceptance are not claimed.
-
-The narrowly scoped Beta.8 production receipt identifies the exact host payload and observed game/window. It records the experimental release intent instead of altering performance acceptance flags. The release must retain protected signing review, payload and compatibility checks, no component network update, and an opt-in switch. Internal test signatures cannot ship; an internal run is not a public release.
-
-After acceptance, a canonical `dev/fxfg` push matching `FXFG_ACCEPTED_SOURCE`, `FXFG_ACCEPTED_COMMIT` and `FXFG_ACCEPTED_APPROVAL_SHA256` stages the reviewed `delivery/` tree. Keep the exact payload including reproducible `Guest/dispatch.pyz`, `feed.json`, redacted `evidence.json`, `approval.json` and the two public inputs. Bind the evidence digest in the Guest window record and approval. Bind feed, source, version and signing key in the approval. Keep private evidence outside Actions.
-
-The protected signer's `.github/fxfg-signing/approved.json` identifies the immutable `fxfg-accepted-signing-inputs` archive. Schema 1 requires numeric `runId`, `runAttempt`, `workflowId`, `artifactId`, full `sourceCommit` and exact `archiveSHA256`, `approvalSHA256`, `ownerReceiveKeySHA256`. Use the actual successful run and archive, then independently review and pin the descriptor digest in `FXFG_OWNER_INTAKE_SHA256`. Never substitute a local payload hash or a placeholder ID.
-
-After protected signing, dispatch on the same source with `fxfg_signed_commit` pointing at the corresponding delivery tree plus `manifest.json.sig`. Pass the successful run ID, source SHA, artifact ID and archive SHA-256 for `fxfg-beta1-signed-launcher-input` to Beta.8. The hosted handoff remains unverified.
 
 ## Guest source interruption
 
@@ -233,125 +235,6 @@ first-missing-stage evidence. Vulkan first-effect behavior is not proof
 for DXMT waits or seconds-long stalls. Code, compile and controlled
 fixtures are never substitutes for the required real-game stability evidence.
 
-## Beta.8 early launcher integration contract (no accepted package)
-
-Runtime version `0.1.0-beta.1` is independent of the launcher and Proton-FX
-core. Reserve the component-only tag `fxfg-v0.1.0-beta.1`; do not create a tag
-or public release for this handoff. The package root contains
-`libwmtr_host.dylib` and `FXFGInputs.metallib`, plus required runtime-owned
-resources and license notices. Preserve the input build's
-`FG-Metal-LICENSE.txt` and `FG-Metal-SOURCE.md`, and include all applicable
-notices and locked-source/build correspondence identified in the repository
-[third-party review](../../THIRD_PARTY_NOTICES.md) before authorizing distribution.
-Inventory every delivered regular file with `path`, `sha256` and `bytes`. Reject
-traversal, link entries and unexpected files. Do not package the installed FX
-vendor library; the executor loads that independently from the verified
-installed FX App.
-
-### Feed wire profile and trust
-
-Use [launcher d734cf1](https://github.com/LSJOP/helldivers2-fx-launcher/blob/d734cf1/native-app/Core/FXFGComponent.swift)
-as the committed compatibility baseline. The launcher implements the Beta
-schema, exact signed inventory, transactions, and worker controls with its
-production trust settings still disabled. Launcher c9baa54 now validates `fxGitCommit`. Production target evidence remains open. Retain signed inventory and redirect restrictions on network installation.
-
-| Object | Wire contract |
-|---|---|
-| Feed | `schema: 1`, `channel: "beta"`, integer `revision`, numeric `expires` in seconds since 2001-01-01T00:00:00Z (launcher default Swift `JSONDecoder` Date), `revoked` as an array of exact component version strings, and `component` as the selected manifest or `null`. Require an explicit expiry and a nonnegative, monotonically increasing revision; same revision is idempotent only if it has the same SHA-256 of signed feed bytes. Do not reset the monotonic floor on rollback. |
-| Selected manifest | `schema: 1`, `version: "0.1.0-beta.1"` for the first component, `channel: "beta"`, full 40-hex `sourceCommit`, exact `fxVersion` / `fxBuild` / `officialWMTRSHA256`, integer `wmtrABI` / `controlSchema`, `minimumMacOS`, `architecture: "arm64"`, `protonMode`, `graphicsMode`, `acceptance` and `files`. Match the launcher's current `fxBuild` reader, exact `CFBundleVersion` (currently `1.10.1`); pin `SteamacGitCommit` and full upstream commit independently in the accepted compatibility evidence. Proposed required additive `fxGitCommit` records the exact installed `SteamacGitCommit` string (`62e3371f3a` for the observed FX App); require both plus the official WMTR SHA-256 at activation once the launcher implements this field. Do not substitute the 10-hex value for `fxBuild` against the current consumer. Use the accepted Proton/graphics identifiers as consumed by the launcher. |
-| Signed acceptance | Require `realGame`, `p0Fixed`, `targetWindow`, `basicQuality`, `dynamicControl`, `safeFallback`, `officialRestore` and `launcherIndependent`. For new Beta.8 receipts record `stabilitySeconds` (whole continuous game seconds rounded down, at least 120). Legacy receipts without a duration may be read using their original `fiveMinutes` flag; do not set that flag for a two-minute run or let it override an explicit short duration. The field does not replace the underlying real-game evidence. |
-| Network payload locator | Signed manifest `payloadBaseURL` points to the immutable component version directory on an independently approved HTTPS endpoint. Fetch each exact `files[].path` from that base, with bounded `bytes` and matching `sha256`; reject missing locator for network installation, escapes, and redirects outside the allowed service/path policy. This is not an archive URL or a reference to core Latest. The same files can be transported together for the internal handoff using one immutable CI artifact ID and an independently recorded archive digest. |
-| Signature transport | Detached signature over the original UTF-8 feed bytes, with no JSON reserialization; the configured feed URL plus `.sig` returns base64 of the exact 64 signature bytes. Verify with an independently pinned 32-byte raw Ed25519 public key. Pin endpoint and key out of band (never bootstrap either from the feed). Persist verified bytes, signature, accepted revision and digest for later selection verification. |
-
-Use a separately reviewed FXFG-only Ed25519 key, with a fingerprint
-`SHA256(raw 32-byte public key)` in the approval/receipt. It is not the core
-`proton-fx-release` SSH signer, nor an Apple code-signing identity, nor a
-fixture key. No verified FXFG production key or feed is configured yet.
-The launcher's production fields remain disabled; exercise only non-shipping
-fixtures until counterpart verification and protected custody are in place.
-
-#### Isolated custody and canonical feed (not active)
-
-1. The owner repository has an empty `fxfg-signing` environment with
-   owner review and an exact `fxfg-signing` branch-only rule; no tag, job or
-   secret is configured. The branch has not been created. The existing
-   `compatible-stable` environment and secret are not used. Before adding a
-   key, scope the signer to one reviewed FXFG signing job/ref only:
-   no PR/unreviewed source execution or consumption of arbitrary scripts,
-   no logs or artifacts containing private bytes, read-only repository
-   permissions and no feed-write credentials in the signer. Before generating
-   a key, verify an owner-approved encrypted offline recovery destination and
-   a recovery/rotation procedure. Never place the key in either repository or
-   use generic repository secrets. An offline owner-held signer may replace
-   CI custody if protected secret storage is unavailable; it must produce
-   the identical raw Ed25519 signatures. Provisioning alone does not imply
-   publishing or pinning the root.
-2. Publish only the public key, its fingerprint, audited fixture and signed
-   receipt through the agreed handoff; the launcher verifies them and pins
-   the key/endpoint out-of-band. A signing job can operate with the exact
-   frozen runtime package and evidence without a running launcher project.
-   The launcher can integrate later from immutable handoff bytes without
-   access to the key or an online runtime process. No network installation
-   configuration is required to verify an internally delivered bundle.
-3. The canonical HTTPS feed target for future authorized public updates is
-   `https://raw.githubusercontent.com/LSJOP/Proton-FX/fxfg-feed/beta/manifest.json`
-   with detached `manifest.json.sig`. The dedicated `fxfg-feed` ref does not
-   exist yet and the endpoint is not suitable for enabling download today.
-   Store payload files under a separate immutable version/commit path; never
-   overwrite them. Verify those bytes first, then publish manifest and
-   `.sig` together in one commit using a distinct constrained publisher.
-   Pin feed URL and validate resolved URLs; cache/CDN reads can straddle
-   revisions, so a mismatched pair fails closed and can be retried later
-   without changing the current component. The public-repository raw ref and
-   public asset URLs are themselves publication: do not create or push them
-   prior to authorization. No change to core Latest, Stable, main or
-   `dev/core` is needed. If raw immutable delivery does not support the
-   payload size, agree a separate approved immutable payload backend and
-   fixture before activating the feed.
-4. Withdrawal uses a newer signed revision and deny-list, never a revision
-   reset. If the key is compromised, disable or replace the launcher pin
-   through its signed update channel or equivalent authenticated owner
-   decision; do not authorize a new key from the compromised feed. A
-   component rollback cannot rewrite the pinned trust root.
-
-### Internal delivery entry points
-
-`scripts/fxfg_delivery.swift inventory PAYLOAD` writes the precise inventory
-for a prepared owner-reviewed component directory. Supply the exact launcher
-schema-1 feed (without a public `payloadBaseURL` for a bundled-only delivery).
-`sign FEED PAYLOAD APPROVAL EVIDENCE PINNED_PUBLIC_KEY PRIVATE_KEY SIG_OUT`
-signs the original feed bytes after verifying that the payload matches its
-inventoried bytes and a separately approved acceptance record matches its
-feed, component, evidence and pinned signing identity. The approval JSON
-must contain `evidenceSHA256`, `feedSHA256`, `sourceCommit`,
-`componentVersion` and `signingKeySHA256`. Approval is an operational
-responsibility of the runtime/release owners: the helper checks binding, not
-the truth of gameplay evidence. Signing inputs are raw CryptoKit Ed25519
-representations. Invoke signing only in the authorized isolated signer;
-do not commit or archive a private key or approval credentials.
-`verify FEED PAYLOAD SIG PINNED_PUBLIC_KEY` independently verifies that
-same detached signature and same staged bytes. The helper does not publish
-or activate anything.
-
-The Mac fixture `bash tests/test_fxfg_delivery.sh` uses an ephemeral test-only
-key. Set `FXFG_LAUNCHER_COMPONENT_SOURCE` to the absolute path to the matching
-launcher's `Core/FXFGComponent.swift` for a check against its actual parser
-and tree verifier. Source/fixture success is not in-game component acceptance.
-
-Current candidate scope, not a compatibility claim: arm64, signed FX 1.10.1
-(`SteamacGitCommit` prefix `62e3371f3a`, upstream commit
-`62e3371f3ae2aaa0af12dec304e5cc14e105c345`), WMTR ABI 1 with 147 dispatch slots.
-The observed official WMTR SHA-256 is
-`aed321f587d985333e8d783c1baa5e4db2e77ee3a00ee9b251f130e05d4f9933`.
-An accepted receipt must also pin FX app identity, actual macOS/device and
-Proton/graphics route. A stock worker is never hot-replaced. At the next
-explicit eligible start, use `--wmtr-lib <absolute-version-dir>/libwmtr_host.dylib`,
-`PROTON_FX_FXFG_VENDOR` for the verified installed official library and
-`PROTON_FX_FXFG_CONTROL` for a private per-worker directory. Current image
-candidate flags are `PROTON_FX_FXFG_IMAGE=1`, `PROTON_FX_FXFG_OFFSCREEN_REAL=1`,
-`PROTON_FX_FXFG_INPUT_LIBRARY=<absolute-version-dir>/FXFGInputs.metallib` and
-`WMTR_DRAWABLES=3`; these are fixture inputs until the exact runtime passes.
-
 ### Local control, worker matching and recovery
 
 The [existing control](#hd2fxnative-control-contract-and-rollback) accepts only
@@ -364,30 +247,10 @@ from actually generating. A diagnostic last fallback is not a live state.
 
 A production reattachment record must bind component version/digest, worker
 PID plus start identity, FX app/build and selected image to the same private
-control directory; a live game target additionally needs the verified AppID,
-process/session and native layer generation from the runtime, invalidated
-on replacement, resize when applicable, exit or ambiguity. These are required
-semantics; exact additive target/status fields await the implementation and
-shared fixture. Worker-level status alone never proves the game window; do not
-use `host_aggregate_fps` for game FPS. A stock worker is never hot-replaced.
-OFF and failures drain FXFG and preserve stock presents without a resident
-launcher or forced restart.
 
-Serialize version activation/pointer changes with lifecycle leases. Keep
-immutable side-by-side versions outside the signed App, and keep current,
-previous and bundled candidates. Verify version and file tree against the
-exact signed selected manifest immediately before launch. An update can stage
-while a different version is leased but must not overwrite or delete anything
-leased, or hot-swap a live worker. On expiry, revocation, signature or
-compatibility failure, select only an eligible candidate backed by current
-trusted signed policy; otherwise use stock. Never treat a revoked current
-version as a rollback candidate. Where a currently running revoked worker can
-be matched exactly, request original frames safely without restarting FX.
-The launcher keeps its readiness independent of update transport failure.
-
-The final acceptance receipt is one immutable package plus its signature/key
-ID, digest, source commit, build and matching core acceptance evidence. This
-early interface is not such a receipt.
+Match the live worker PID, start identity, signed app's mapped library and
+target guest process before enabling generation. Do not mutate a live tool.
+Keep the tool and title dependencies recoverable as one transaction.
 
 ## Host placement and inputs
 
