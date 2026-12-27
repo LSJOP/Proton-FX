@@ -68,18 +68,29 @@
 +      call == 47 || call == 48 || call == 58 || call == 129) && fxfg_scene_trace_active(&h->fxfg_trace))
 +    fxfg_scene_observe(&h->fxfg_trace, call, params, r->payload_size);
 +#endif
-@@ -1477,0 +1535,5 @@
+@@ -1458,0 +1516,9 @@
++#ifdef FXFG_HOST
++  // The worker queries the executor ABI while enumerating capsets. A signed
++  // dispatch ticket needs its nonce before Steam creates the first game ring.
++  // No context, ring, target or presentation is inferred from this query.
++  const char *bootstrap = getenv("PROTON_FX_FXFG_BOOTSTRAP");
++  const char *bound = getenv("PROTON_FX_FXFG_BOUND_SESSION");
++  if (bootstrap && !strcmp(bootstrap, "1") && bound && !strcmp(bound, "1") &&
++      fxfg_vendor_table()) fxfg_control_start();
++#endif
+@@ -1477,0 +1544,6 @@
 +#ifdef FXFG_HOST
 +  const void *const *fxfg_impl = fxfg_vendor_table();
 +  if (!fxfg_impl) return NULL;
++  fxfg_control_ring_ready();
 +  fxfg_control_start();
 +#endif
-@@ -1484,0 +1547,4 @@
+@@ -1484,0 +1557,4 @@
 +#ifdef FXFG_HOST
 +  h->fxfg_impl = fxfg_impl;
 +  fxfg_scene_trace_start(&h->fxfg_trace);
 +#endif
-@@ -1734,0 +1801,3 @@
+@@ -1734,0 +1811,3 @@
 +#ifdef FXFG_HOST
 +  fxfg_session_detach(v);
 +#endif

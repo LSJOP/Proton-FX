@@ -6,7 +6,7 @@
 #include <stdatomic.h>
 #include "FXFGVendor.h"
 
-// The build helper binds this development executor to FX 1.10.1's existing DXMT implementation.
+// Use the vendor library bound to the selected FX instance by the signed launch plan.
 static const void *const *table;
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 static _Atomic uint32_t verifiedABI;
@@ -34,7 +34,7 @@ static void openVendor(void) {
         (uintptr_t)end == (uintptr_t)dispatch + 147 * sizeof(void *)) {
         table = dispatch;
         atomic_store_explicit(&verifiedABI, 1, memory_order_release);
-        fprintf(stderr, "FXFG loaded FX 1.10.1 DXMT dispatch table (ABI 1, 147 slots)\n");
+        fprintf(stderr, "FXFG loaded FX DXMT dispatch table (ABI 1, 147 slots)\n");
     } else {
         fprintf(stderr, "FXFG vendor dispatch ABI mismatch\n");
         dlclose(handle);

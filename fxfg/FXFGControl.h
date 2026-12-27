@@ -2,6 +2,7 @@
 #import <QuartzCore/CAMetalLayer.h>
 
 void fxfg_control_start(void);
+void fxfg_control_ring_ready(void);
 unsigned fxfg_compare_mode(void);
 void fxfg_observe_temporal_scale(void);
 void fxfg_observe_acquire_call(void);

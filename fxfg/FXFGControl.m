@@ -186,6 +186,12 @@ static void readTargetClaim(NSString *path, NSString *workerNonce) {
 static atomic_uint compareMode;
 unsigned fxfg_compare_mode(void) { return atomic_load(&compareMode); }
 
+// Distinguish a real WMTR ring accepted by this worker from control readiness.
+static atomic_bool ringObserved;
+void fxfg_control_ring_ready(void) {
+    atomic_store_explicit(&ringObserved, YES, memory_order_release);
+}
+
 void fxfg_control_start(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -313,6 +319,8 @@ void fxfg_control_start(void) {
                     @"image_fallback_counts": fallbackCounts,
                     @"image_last_fallback": fallbackTotal ? labels[atomic_load_explicit(&lastImageFallback,memory_order_relaxed)] : @"none",
                     @"schema": @1, @"worker_pid": @(getpid()), @"worker_nonce": workerNonce,
+                    @"wmtr_ring_observed": @(atomic_load_explicit(&ringObserved, memory_order_acquire)),
+                    @"image_presented_in_interval": @(shouldEnable && wasEnabled && recentImage > 0),
                     @"target_admitted": @(admitted), @"updated_at": @([NSDate date].timeIntervalSince1970),
                     @"compare_mode": @(fxfg_compare_mode()), @"vendor_dispatch_abi": @(vendorABI), @"vendor_dispatch_slots": @(vendorABI == 1 ? fxfg_vendor_verified_slots() : 0u),
                     @"requested": @(want), @"supported": @(supported), @"active": @((BOOL)(shouldEnable && wasEnabled && (recentGame + recentImage) > 0)), @"state": state, @"fx_version": (NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"unknown"),
