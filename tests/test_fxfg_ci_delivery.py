@@ -22,7 +22,7 @@ class Delivery(unittest.TestCase):
         for name in ("approval.json", "evidence.json", "fxfg-public.raw", "owner-receive-public.pem"):
             (self.root / name).write_bytes(b"invalid")
         self.pin = hashlib.sha256(b"invalid").hexdigest()
-        self.feed = {"component": {"sourceCommit": self.source, "version": "0.1.0-beta.1",
+        self.feed = {"component": {"sourceCommit": self.source, "version": "0.1.0-beta.2",
                      "protonMode": "proton-fx-compatible-reclaim", "graphicsMode": "dx11-dxmt",
                      "channel": "beta"}}
         lock = ci.compatible_lock()

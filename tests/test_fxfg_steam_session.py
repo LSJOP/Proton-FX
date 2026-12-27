@@ -141,8 +141,20 @@ class SteamSession(unittest.TestCase):
                 patch.object(os, "execve") as original:
             runpy.run_path(str(wrapper), run_name="__main__")
         self.deploy.claim.assert_called_once_with(tool, self.data)
+        self.deploy.prepare_launch_prefix.assert_called_once()
         original.assert_called_once()
         self.assertEqual(original.call_args.args[1][3], str(tool / "tool/proton"))
         self.assertEqual(original.call_args.args[1][4:], self.args)
         self.assertNotIn("FXFG_WINDOW_SESSION_V1", original.call_args.args[2])
         self.start.assert_not_called()
+        # Historical title arguments must not force an incompatible renderer.
+        argv = [str(wrapper), *self.args, "--use-d3d12", "--use-vulkan", "--label"]
+        with patch.dict(os.environ, self.env, clear=True), patch.object(sys, "argv", argv), \
+                patch.object(os, "execve") as original:
+            runpy.run_path(str(wrapper), run_name="__main__")
+        self.assertEqual(original.call_args.args[1][4:], self.args[:2] + ["--label", "--use-d3d11"])
+        self.deploy.prepare_launch_prefix.side_effect = Refused("damaged prefix")
+        with patch.dict(os.environ, self.env, clear=True), patch.object(sys, "argv", argv), \
+                patch.object(os, "execve") as original, self.assertRaises(SystemExit):
+            runpy.run_path(str(wrapper), run_name="__main__")
+        original.assert_not_called()

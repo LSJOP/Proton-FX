@@ -22,6 +22,10 @@ import fxfg_entry as entry
 import fxfg_guest_deploy as guest
 from fxfg_guest_deploy import require
 
+# Migration inputs only: old signed bytes can identify an existing install,
+# never satisfy check_install() or obtain a ticket for this release.
+BETA10_INVENTORY = "a09423f09e21e545a2a647f05ffa118d2412b3496938e331945678b13ac4f1da"
+BETA10_WRAPPER = "33d47e84ebcf30c613bcd9814240dd11af7c6a951de4aa9412d91f2ecc3df5df"
 HELPERS = {"__main__.py", beta.LOCK, "fxfg_compatible.py", "fxfg_entry.py",
            "fxfg_beta9_layer.py", "release.json"}
 
@@ -53,17 +57,20 @@ def snapshot(root, lock):
         launcher = guest.read(root / "run-proton-fx", limit=2 << 20)
         with zipfile.ZipFile(sys.argv[0]) as z:
             require(launcher == z.read("run-proton-fx") or
-                    hashlib.sha256(launcher).hexdigest() == entry.STOCK["run-proton-fx"])
+                    hashlib.sha256(launcher).hexdigest() in {entry.STOCK["run-proton-fx"], BETA10_WRAPPER})
         return st.st_dev, st.st_ino, st.st_ctime_ns, None
     require(record["schema"] == 2 and record["tool"] == guest.TOOL)
     inventory = beta.inventory(record["sha256"])
     require((record["version"] == lock["version"] and inventory == lock["installedInventorySHA256"])
+            or (record["version"] == "0.3.3-beta.1" and inventory == BETA10_INVENTORY)
             or (record["version"] == "0.3.2" and inventory in lock["baseInventorySHA256"].values()))
     return st.st_dev, st.st_ino, st.st_ctime_ns, raw
 
 
 def check_install(layer, lock, root, entries):
     retained.verify_retained(layer, lock, root, entries)
+    template = root / "tool/files/share/default_pfx/drive_c/windows/system32/winemetal.dll"
+    require(template.resolve(strict=True) == root / guest.LIB / guest.PE / "winemetal.dll")
     for name in ("run-proton-fx", "tool/proton", "tool/files/bin/wine",
                  "tool/files/bin/wineserver", "rf-fex/usr/bin/FEX"):
         require(os.access(root / name, os.X_OK))
@@ -78,6 +85,8 @@ def checked_variant(root, cache, digest, upload=None):
     for name, pin in pins.items():
         if name.startswith("tool/") and name not in replaced:
             guest.read(dest / name, pin, 256 << 20)
+    template = dest / "tool/files/share/default_pfx/drive_c/windows/system32/winemetal.dll"
+    require(template.resolve(strict=True) == dest / guest.LIB / guest.PE / "winemetal.dll")
     return dest, data
 
 
@@ -146,6 +155,7 @@ def prepare(root, upload, boot, digest, lock, release, entries, layer):
         cache = guest.cache_dir()
         saved = None
         committing = False
+        prefix = None
         try:
             if matched:
                 candidate = root
@@ -176,9 +186,13 @@ def prepare(root, upload, boot, digest, lock, release, entries, layer):
             _, data = checked_variant(candidate, cache, digest, upload)
 
             def verify():
+                nonlocal prefix
                 guest.check_boot(boot)
                 check_install(layer, lock, root, entries)
                 checked_variant(root, cache, digest)
+                # Last step inside the tool exchange. A failed Prefix check
+                # restores its prior files, then replace_checked reverts root.
+                prefix = guest.reconcile_prefix(root, root.parent.parent / guest.TITLE_DATA, repair=True)
 
             entry.idle()
             require(snapshot(root, lock) == before)
@@ -199,7 +213,7 @@ def prepare(root, upload, boot, digest, lock, release, entries, layer):
             raise
         if not any(backup.iterdir()):
             backup.rmdir()
-        return dict(boot=boot, sha256=digest, files=data["files"])
+        return dict(boot=boot, sha256=digest, files=data["files"], prefix=prefix)
 
 
 def main():
@@ -224,8 +238,18 @@ def main():
     require(guest.HEX.fullmatch(args[1]))
     with guest.locked():
         checked_variant(root, guest.cache_dir(), args[1])
-    return guest.main([verb, *args], root)
+        prefix = guest.reconcile_prefix(root, root.parent.parent / guest.TITLE_DATA)
+    result = guest.main([verb, *args], root)
+    return dict(result, prefix=prefix)
+
+
+def dispatch():
+    try:
+        print(json.dumps(main()))
+    except guest.PrefixError:
+        # No exception paths or Guest metadata are copied to SSH output.
+        sys.exit(73)
 
 
 if __name__ == "__main__":
-    print(json.dumps(main()))
+    dispatch()

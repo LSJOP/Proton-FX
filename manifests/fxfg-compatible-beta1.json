@@ -1,12 +1,12 @@
 {
-  "version": "0.3.3-beta.1",
+  "version": "0.3.3-beta.2",
   "fxVersion": "1.10.1",
   "fxCommit": "62e3371f3ae2aaa0af12dec304e5cc14e105c345",
   "layerSHA256": "9dfacb62667bbd10f357b76a5f56fcd083f40e4bdd85e209b9238df823a6de77",
   "officialWMTRSHA256": "aed321f587d985333e8d783c1baa5e4db2e77ee3a00ee9b251f130e05d4f9933",
   "guest": {
     "baseTool": "proton-fx-compatible-reclaim",
-    "componentVersion": "0.1.0-beta.1",
+    "componentVersion": "0.1.0-beta.2",
     "files": {
       "x86_64-unix/fxfg_window_v1.so": "18ff3d2de2161b4327f02c26ed3389a6acbaf5ba7f60dd73df65070e086a53c2",
       "x86_64-unix/winepulse.so": "8b3e5335f6d62692ce8e10c6856f475b0aa94cebf2a622fb4076e9287af30bb3",
@@ -45,5 +45,5 @@
     "v0.3.2": "027d704e6e3565babaad3fc4bcb107c3d693efe03b148f6c74ea3cdcec714e4e",
     "devRendererOnStableRF": "600e89b692d411dac268dbe0f1d152b491761fd519809b7a088ee5403324fd18"
   },
-  "installedInventorySHA256": "a09423f09e21e545a2a647f05ffa118d2412b3496938e331945678b13ac4f1da"
+  "installedInventorySHA256": "c71b71be199674a306ecc1a97b8bacd436a7166eab8a95033bdbcbc4acb3fc79"
 }

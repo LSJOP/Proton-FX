@@ -1,13 +1,18 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -IB
 """Launch the isolated Compatible tool through the Steam-managed Runtime 4."""
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import subprocess
 import sys
 import tempfile
 
-from compatible_profile import HD2, launch_arguments
+# The isolated shebang excludes working-directory and user-site modules.
+# Enable only the sibling modules installed with the signed entry.
+if sys.flags.isolated:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from compatible_profile import HD2, HD2_ENTRY_POINTS, launch_arguments
 
 
 def main():
@@ -94,6 +99,20 @@ def main():
         env.setdefault("VKD3D_CONFIG", "single_queue")
     env.setdefault("tu_override_uncached_as_cache_coherent", "true")
     args = launch_arguments(app_id, arguments)
+    if (app_id == HD2 and len(args) > 1 and args[0] in {"run", "waitforexitandrun"}
+            and PurePosixPath(args[1].replace("\\", "/")).name.lower() in HD2_ENTRY_POINTS):
+        # Only the Compatible title route owns these arguments. Do not edit
+        # Steam's persistent launch options or apply them to install scripts.
+        args = args[:2] + [arg for arg in args[2:] if arg.lower() not in
+                          {"--use-d3d11", "--use-d3d12", "--use-vulkan"}] + ["--use-d3d11"]
+        from fxfg_guest_deploy import prepare_launch_prefix
+
+        def initialize():
+            subprocess.run([str(runtime), "--verb=getcompatpath", "--", str(proton),
+                            "getcompatpath", "/"], env=env, stdout=subprocess.DEVNULL,
+                           check=True, timeout=120)
+
+        prepare_launch_prefix(root, data, initialize)
     if app_id == HD2 and (root / "fxfg_steam_session.py").is_file():
         try:
             from fxfg_steam_session import run_if_claimed
@@ -109,5 +128,5 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (OSError, KeyError, ValueError) as error:
+    except (OSError, KeyError, ValueError, subprocess.SubprocessError) as error:
         sys.exit(f"Proton-FX Compatible: {error}")

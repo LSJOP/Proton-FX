@@ -96,6 +96,195 @@ def check_tool(base, data, files):
             read(base / LIB / name, files[role], 16 << 20)
 
 
+# These are the installed (not raw layer) pins in the signed Compatible entry.
+# Steam cannot take repair sources or hashes from a mutable local receipt.
+RENDERER = {
+    "winemetal.dll": "8ee1d518f69cc7430e23d3ff231b43914a50fbc45d1def8eee84b1fea17dad22",
+    "winemetal.so": "4e89e2573e4dcdf2670019073bd2ada0866dc79e62a70a4383187f0b090f275e",
+    "dxgi.dll": "b0a6d093be7fad35f4aa6ee2427386f5b02dce3ebc79e4a995d3dea7bb8d94d3",
+    "d3d11.dll": "4ca25f2686cfd0f7726a45ad29d35c05f36b94e25e16180b90a86d089c608757",
+    "d3d10core.dll": "3713a09bd43160c80260a4a0b4d204aae3d2d8ed798b23e6863260368d66c9ad",
+}
+FXFG_D3D11 = "258fc582d9ed31c609e692e1f1e7248d72eebc3b9181c81ea230f49bbfb28ff1"
+PROTON = "4d8392f0ec4adebed83513589f4be30ad6a9c669230a94724a18dff0acdd203a"
+SYSTEM32 = Path("pfx/drive_c/windows/system32")
+TITLE_DATA = Path("steamapps/compatdata/553850-proton-fx-reclaim")
+
+
+def renderer_files(root):
+    files = {}
+    for name, pin in RENDERER.items():
+        folder = ELF if name.endswith(".so") else PE if name == "winemetal.dll" else "dxvk/" + PE
+        content = read(root / LIB / folder / name, pin, 16 << 20)
+        if name.endswith(".dll"):
+            files[name] = content
+    return files
+
+
+def title_directory(root, data):
+    require(root.name == TOOL and root.parent.name == "compatibilitytools.d")
+    require(data == root.parent.parent / TITLE_DATA and data.resolve() == data)
+    for directory in (data, data / "pfx", data / "pfx/drive_c", data / "pfx/drive_c/windows", data / SYSTEM32):
+        try:
+            st = directory.lstat()
+        except FileNotFoundError:
+            return False
+        require(stat.S_ISDIR(st.st_mode) and st.st_uid == os.getuid() and not st.st_mode & 0o002)
+    return True
+
+
+def title_idle():
+    # The launcher also checks the whole tool at install time. At Steam
+    # dispatch the wrapper and reaper themselves are necessarily running.
+    for name in Path("/proc").glob("[0-9]*/comm"):
+        try:
+            if name.stat().st_uid == os.getuid():
+                require(name.read_bytes().strip().lower() not in {b"helldivers2.exe", b"start_protected"})
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+
+
+def managed_metal_link(root, path):
+    # Proton uses an absolute link into the current tool for Wine builtins.
+    # Accept only that tool or its matching private variant, with exact bytes.
+    target = Path(os.readlink(path))
+    member = LIB / PE / "winemetal.dll"
+    if target == root / member:
+        return True  # renderer_files already checked the regular target
+    cache = root.parent.parent.parent / "proton-fx/fxfg"
+    if not target.is_absolute() or not target.is_relative_to(cache):
+        return False
+    leaf = target.relative_to(cache).parts[0] if target != cache else ""
+    if not re.fullmatch("[a-f0-9]{64}-[a-f0-9]{64}", leaf) or target != cache / leaf / member:
+        return False
+    receipt = read(root / ".proton-fx-compatible.json", limit=8192)
+    if leaf[:64] != hashlib.sha256(receipt).hexdigest():
+        return False
+    try:
+        read(target, RENDERER["winemetal.dll"], 16 << 20)
+        return True
+    except (OSError, Refused):
+        return False
+
+
+def prefix_repairs(root, data, sources):
+    tracked = set(read(data / "tracked_files", limit=8 << 20).splitlines())
+    # Only the known title's existing Proton system files are in scope.
+    # A fresh Prefix must first be made by Proton itself, including its ledger.
+    require({b"drive_c/windows/system32/dxgi.dll", b"drive_c/windows/system32/d3d11.dll"} <= tracked)
+    changes = {}
+    for name, payload in sources.items():
+        path = data / SYSTEM32 / name
+        if os.path.lexists(path):
+            info = path.lstat()
+            require(info.st_uid == os.getuid() and (stat.S_ISLNK(info.st_mode) or stat.S_ISREG(info.st_mode)))
+            if stat.S_ISLNK(info.st_mode) and name == "winemetal.dll" and managed_metal_link(root, path):
+                continue
+            # Proton try_copy always adds S_IWGRP on the destination. Compare
+            # it byte-for-byte; it is never a repair source or trust anchor.
+            if stat.S_ISREG(info.st_mode) and 0 < info.st_size <= 16 << 20 and not info.st_mode & 0o002:
+                with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+                    require(os.path.samestat(info, os.fstat(f.fileno())))
+                    current = f.read((16 << 20) + 1)
+                # Proton refreshes its DXVK set from the selected tool on
+                # dispatch. Do not overwrite a valid last-used FXFG variant.
+                if current == payload or (name == "d3d11.dll" and hashlib.sha256(current).hexdigest() == FXFG_D3D11):
+                    continue
+            require(os.fsencode("drive_c/windows/system32/" + name) in tracked)
+        changes[path] = payload
+    return changes
+
+
+class PrefixError(Refused):
+    """The title Prefix, not the authenticated source or VM boot, failed."""
+
+
+def reconcile_prefix(root, data, repair=False, complete=False):
+    # A renderer source mismatch must go through the signed tool repair
+    # path, never be reported to the launcher as a title fault.
+    sources = renderer_files(root)
+    try:
+        return _reconcile(root, data, sources, repair, complete)
+    except (OSError, Refused, RuntimeError) as exc:
+        raise PrefixError("Proton-FX title prefix unavailable") from exc
+
+
+def _reconcile(root, data, sources, repair, complete):
+    """Verify the title and undo all replacements on a failed final check."""
+    if not title_directory(root, data):
+        require(not complete)
+        return "pending"
+    fd = os.open(data / "pfx.lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_nlink == 1)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        require(title_directory(root, data))
+        changes = prefix_repairs(root, data, sources)
+        if not changes:
+            return "ready"
+        require(repair)
+        title_idle()
+        parent = data / SYSTEM32
+        # A retained leaf symlink is backed up as a link, never dereferenced.
+        # New data comes only from the signed tool and is staged on this FS.
+        staging = Path(tempfile.mkdtemp(dir=parent, prefix=".proton-fx-"))
+        replaced = []
+        try:
+            for path, payload in changes.items():
+                with (staging / path.name).open("xb") as out:
+                    os.fchmod(out.fileno(), 0o600)
+                    out.write(payload)
+                    out.flush()
+                    os.fsync(out.fileno())
+                if os.path.lexists(path):
+                    os.link(path, staging / (path.name + ".old"), follow_symlinks=False)
+            require(title_directory(root, data) and changes == prefix_repairs(root, data, sources))
+            title_idle()
+            for path in changes:
+                (staging / path.name).replace(path)
+                replaced.append(path)
+            require(title_directory(root, data) and not prefix_repairs(root, data, sources))
+        except BaseException:
+            # Do not remove the backups if a filesystem failure prevents undo.
+            for path in reversed(replaced):
+                old = staging / (path.name + ".old")
+                if os.path.lexists(old):
+                    old.replace(path)
+                else:
+                    path.unlink()
+            shutil.rmtree(staging)
+            raise
+        shutil.rmtree(staging, ignore_errors=True)
+        return "repaired"
+    finally:
+        os.close(fd)
+
+
+def prepare_launch_prefix(root, data, initialize):
+    # A Steam install verb, first launch or Proton version change may rebuild
+    # pfx *after* provisioning. Use Proton's own setup before rechecking.
+    proton = read(root / "tool/proton", PROTON, 2 << 20)
+    want = re.search(rb"""(?m)^CURRENT_PREFIX_VERSION\s*=\s*["']([^"']+)["']""", proton)
+    require(want is not None)
+    version = data / "version"
+    present = title_directory(root, data)
+    # Before letting Proton create or upgrade its tree, reject metadata
+    # pointing outside this managed Prefix, including broken links.
+    for name in ("version", "tracked_files", "config_info", "pfx.lock"):
+        item = data / name
+        if os.path.lexists(item):
+            info = item.lstat()
+            require(stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_nlink == 1)
+    if (not present or not os.path.lexists(version)
+            or read(version, limit=1024).strip() != want[1]):
+        title_idle()
+        renderer_files(root)
+        initialize()
+        require(read(version, limit=1024).strip() == want[1])
+    reconcile_prefix(root, data, repair=True, complete=True)
+
+
 def source_id(root):
     receipt = read(root / ".proton-fx-compatible.json", limit=1 << 20)
     obj = json.loads(receipt)
@@ -239,6 +428,8 @@ class Session:
         paths = {
             "d3d11.dll": (self.files[DXMT], [self.data / "pfx/drive_c/windows/system32/d3d11.dll",
                                             self.dest / LIB / "dxvk" / DXMT]),
+            "dxgi.dll": (RENDERER["dxgi.dll"], [self.data / SYSTEM32 / "dxgi.dll",
+                                              self.dest / LIB / "dxvk" / PE / "dxgi.dll"]),
             "winepulse.so": (self.files[PULSE], [self.dest / LIB / PULSE]),
             "fxfg_window_v1.dll": (self.files[WINDOW_PE], [companion / "fxfg_window_v1.dll"]),
             "fxfg_window_v1.so": (self.files[WINDOW_ELF], [companion / "fxfg_window_v1.so"]),

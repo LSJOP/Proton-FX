@@ -1,5 +1,13 @@
 # Project status
 
+## Beta.11 · FX 1.12.1 · pending acceptance
+
+Compatible 0.3.3-beta.2 and bundled FXFG 0.1.0-beta.2 add title Prefix
+validation/rollback and early worker control via the verified WMTR table
+(bd18556). Cold control without a ring was verified against stock FX.
+The signed launcher upgrade, historical Prefix repair and cold gameplay
+are pending. No promotion or independent FXFG update.
+
 ## Beta.10 · FX 1.12.1 · Pre-release
 
 [Compatible 0.3.3-beta.1](https://github.com/LSJOP/Proton-FX/releases/tag/compatible-v0.3.3-beta.1)

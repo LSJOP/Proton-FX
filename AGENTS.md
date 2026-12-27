@@ -65,6 +65,20 @@ Retire older standalone selectors only after the unified installation verifies.
 Keep runtime controls independent. Preserve historical releases and channels,
 Stable Latest and the production trust roots. Require explicit release approval.
 
+### One-click MetalFX acceptance
+
+Enabling generation must select Compatible and DX11/DXMT automatically. Bind
+the actual title, tool, boot and physical disk. Verify and recover the live
+title Prefix and its graphics dependencies from the same signed Compatible
+package. Never pre-repair the acceptance environment or modify a running
+title. Queue unsafe changes for its next launch. Preserve the original path
+on disable. Display an active state only with positive generated presentation
+feedback for the admitted game and current enable interval.
+Before releasing, prove a cold start without warm-up on a real historical
+user environment. Deployment and updater changes require an in-place upgrade
+from the installed release and recovery evidence. Keep the single signed
+Compatible distribution and the separate internal FXFG runtime controls.
+
 ## Current execution-efficiency work
 
 Prioritize FEX translated code, Wine and Wine Server CPU, DX11/DXMT submission, WineMetal/WMTR and independently compatible ARM migrations. Use actual Wine request types and affected frame or command metrics to choose changes. Pause swap, host-memory, leak and exit-stall investigations while keeping their evidence. Keep normal game exit in acceptance. Combine independently verified and ABI-compatible changes for one focused game run when practical. The mapped-view index and XInput experiments remain available if new workload evidence warrants revisiting them.

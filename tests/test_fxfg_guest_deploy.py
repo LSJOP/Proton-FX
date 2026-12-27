@@ -223,7 +223,12 @@ class GuestDeploy(unittest.TestCase):
             companion = self.runtime / "companion"
             for role in (deploy.WINDOW_PE, deploy.WINDOW_ELF):
                 write(companion / Path(role).name, (self.upload / role).read_bytes())
-            paths = [lib / "dxvk" / deploy.DXMT, lib / deploy.PULSE,
+            dxgi = lib / "dxvk" / deploy.PE / "dxgi.dll"
+            pin = write(dxgi, b"signed DXGI")
+            fixture = patch.dict(deploy.RENDERER, {"dxgi.dll": pin})
+            fixture.start()
+            self.addCleanup(fixture.stop)
+            paths = [lib / "dxvk" / deploy.DXMT, lib / deploy.PULSE, dxgi,
                      companion / "fxfg_window_v1.dll", companion / "fxfg_window_v1.so",
                      lib / deploy.PE / "winemetal.dll", lib / deploy.ELF / "winemetal.so"]
 
@@ -240,6 +245,10 @@ class GuestDeploy(unittest.TestCase):
 
             rows = list(map(row, paths))
             self.assertTrue(verify(rows + [rows[0]]))
+            self.assertFalse(verify([r for r in rows if not r.endswith("/dxgi.dll")]))
+            dxgi.write_bytes(b"wrong DXGI")
+            self.assertFalse(verify(rows))
+            dxgi.write_bytes(b"signed DXGI")
             self.assertFalse(verify(rows[1:]))
             self.assertFalse(verify([row(self.stock)] + rows[1:]))
             self.assertFalse(verify(rows + [row(self.stock)]))

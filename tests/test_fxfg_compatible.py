@@ -23,7 +23,7 @@ class CompatibleBeta(unittest.TestCase):
             archive = Path(temp) / "dispatch.pyz"
             build_fxfg_entry.build(archive)
             lock = beta.contract(archive)
-            self.assertEqual(lock["version"], "0.3.3-beta.1")
+            self.assertEqual(lock["version"], "0.3.3-beta.2")
             self.assertEqual(len(lock["layer"]), 5)
             for path, key in (("x86_64-windows/winemetal.dll", "wineMetalPESHA256"),
                               ("x86_64-unix/winemetal.so", "wineMetalELFSHA256")):
