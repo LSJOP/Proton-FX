@@ -40,6 +40,77 @@ class Provision(unittest.TestCase):
             self.assertEqual(z.read("__main__.py"), (ROOT / "scripts/fxfg_provision.py").read_bytes())
             self.assertTrue(installer.HELPERS <= set(z.namelist()))
 
+    def proc(self, pid, comm, maps=""):
+        directory = self.base / str(pid)
+        directory.mkdir(exist_ok=True)
+        (directory / "maps").write_text(maps)
+        (directory / "comm").write_text(comm)
+        return directory / "comm"
+
+    def test_idle_does_not_wait_or_inspect_probe_maps_again(self):
+        with patch.object(installer.entry, "idle") as idle, patch.object(installer, "pending_wine") as retry:
+            installer.prepare_idle()
+            idle.assert_called_once()
+            retry.assert_not_called()
+
+    def test_cold_probe_exit_rechecks_all_processes_with_one_deadline(self):
+        first = self.proc(3833, "wine", "0000 r-xp 0000 00:00 1 /probe/ntdll.so")
+        second = self.proc(3997, "wine64", "0000 r-xp 0000 00:00 2 /probe/ntdll.so")
+        scans = [[first], [first], [second], [second], []]
+        with patch.object(Path, "glob", side_effect=scans) as scan, \
+                patch.object(installer.os, "pidfd_open", side_effect=[91, 92], create=True) as opened, \
+                patch.object(installer.os, "close") as close, patch.object(installer.select, "poll") as poll, \
+                patch.object(installer.time, "monotonic", side_effect=[0, 0, 0, 36, 36]):
+            poll.return_value.poll.side_effect = [[(91, installer.select.POLLIN)], [(92, installer.select.POLLIN)]]
+            installer.prepare_idle()
+            self.assertEqual(scan.call_count, 5)
+            self.assertEqual([c.args for c in opened.call_args_list], [(3833,), (3997,)])
+            self.assertEqual([c.args for c in poll.return_value.poll.call_args_list], [(45000,), (9000,)])
+            self.assertEqual([c.args for c in close.call_args_list], [(91,), (92,)])
+
+    def test_probe_exit_never_overrides_a_game_or_an_unverified_session(self):
+        probe = self.proc(3833, "wine", "0000 r-xp 0000 00:00 1 /probe/ntdll.so")
+        for name in ("helldivers2.exe", "reaper", "start_protected", "run-proton-fx", "wineserver", "proton"):
+            game = self.proc(4000, name)
+            with self.subTest(name=name), patch.object(Path, "glob", return_value=[probe, game]), \
+                    patch.object(installer.os, "pidfd_open", create=True) as opened:
+                with self.assertRaises(installer.guest.Refused):
+                    installer.prepare_idle()
+                opened.assert_not_called()
+        game = self.proc(4000, "helldivers2.exe")
+        with patch.object(Path, "glob", side_effect=[[probe], [probe], [game], [game]]), \
+                patch.object(installer.os, "pidfd_open", return_value=91, create=True), \
+                patch.object(installer.os, "close"), patch.object(installer.select, "poll") as poll:
+            poll.return_value.poll.return_value = [(91, installer.select.POLLIN)]
+            with self.assertRaises(installer.guest.Refused):
+                installer.prepare_idle()
+        for maps in ("unknown", "/proton-fx/fxfg/temp/ntdll.so", "/probe/ntdll.so /game/helldivers2.exe"):
+            unknown = self.proc(4001, "wine", maps)
+            with self.subTest(maps=maps), patch.object(Path, "glob", return_value=[unknown]), \
+                    patch.object(installer.os, "pidfd_open", create=True) as opened:
+                with self.assertRaises(installer.guest.Refused):
+                    installer.prepare_idle()
+                opened.assert_not_called()
+
+    def test_timeout_or_bad_pidfd_fails_closed(self):
+        for events in ([], [(91, installer.select.POLLERR)], [(92, installer.select.POLLIN)],
+                       [(91, installer.select.POLLNVAL | installer.select.POLLIN)]):
+            with self.subTest(events=events), patch.object(installer.entry, "idle", side_effect=installer.guest.Refused), \
+                    patch.object(installer, "pending_wine", return_value=3833), \
+                    patch.object(installer.os, "pidfd_open", return_value=91, create=True), \
+                    patch.object(installer.os, "close") as close, patch.object(installer.select, "poll") as poll:
+                poll.return_value.poll.return_value = events
+                with self.assertRaises(installer.guest.Refused):
+                    installer.prepare_idle()
+                close.assert_called_once_with(91)
+
+    def test_exit_before_pidfd_creation_requires_a_fresh_idle_check(self):
+        with patch.object(installer.entry, "idle", side_effect=[installer.guest.Refused(), None]) as idle, \
+                patch.object(installer, "pending_wine", return_value=3833), \
+                patch.object(installer.os, "pidfd_open", side_effect=ProcessLookupError, create=True):
+            installer.prepare_idle()
+            self.assertEqual(idle.call_count, 2)
+
     def test_exchange_failure_restores_exact_previous(self):
         root, new = self.base / "root", self.base / "new"
         root.mkdir()

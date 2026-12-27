@@ -9,11 +9,13 @@ import io
 import json
 import os
 from pathlib import Path
+import select
 import shutil
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 
 import fxfg_beta9_layer as retained
@@ -128,6 +130,63 @@ def replace_checked(root, incoming, previous, verify):
         raise
 
 
+def pending_wine():
+    # Steam can probe several tools during a cold boot. A PID here can
+    # authorize waiting for exit only, never installation under that PID.
+    pending = None
+    for name in Path("/proc").glob("[0-9]*/comm"):
+        try:
+            if name.stat().st_uid != os.getuid():
+                continue
+            comm = name.read_text().strip().lower()
+            require(comm not in {"helldivers2.exe", "start_protected", "reaper", "proton",
+                                 "run-proton-fx", "wineserver", "wineserver64"})
+            if comm not in {"wine", "wine64"}:
+                continue
+            maps = (name.parent / "maps").read_text()
+            if comm == "wine" and entry.unrelated_wine(maps):
+                continue
+            require("/ntdll.so" in maps and "/proton-fx/fxfg/" not in maps
+                    and "helldivers2.exe" not in maps.lower() and "start_protected_game.exe" not in maps.lower())
+            pending = int(name.parent.name)
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+    return pending
+
+
+def prepare_idle():
+    # Only preparation may wait. The check/arm fast paths and final
+    # pre-exchange idle check remain immediate, including on a timeout.
+    deadline = time.monotonic() + 45
+    while True:
+        # Recheck all processes after each exit. A different probe or
+        # a game may have started while the installer was waiting.
+        try:
+            entry.idle()
+            return
+        except guest.Refused:
+            pid = pending_wine()
+            if pid is None:
+                # The process may already have gone between the scans.
+                entry.idle()
+                return
+        require(time.monotonic() < deadline and hasattr(os, "pidfd_open"))
+        try:
+            fd = os.pidfd_open(pid)
+        except ProcessLookupError:
+            continue
+        try:
+            events = select.poll()
+            events.register(fd, select.POLLIN)
+            remaining = int((deadline - time.monotonic()) * 1000)
+            require(remaining > 0)
+            ready = events.poll(remaining)
+            require(any(f == fd and flags & select.POLLIN and not flags & (select.POLLERR | select.POLLNVAL)
+                        for f, flags in ready))
+        finally:
+            os.close(fd)
+
+
 def prepare(root, upload, boot, digest, lock, release, entries, layer):
     guest.check_boot(boot)
     require(guest.contract(upload, digest) == lock["guest"])
@@ -141,7 +200,8 @@ def prepare(root, upload, boot, digest, lock, release, entries, layer):
     fd = os.open(state / "lock", os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "r+b"), guest.locked():
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        entry.idle()
+        prepare_idle()
+        guest.title_idle()
         require(snapshot(root, lock) == before)
         matched = False
         if before is not None and before[-1] is not None:
