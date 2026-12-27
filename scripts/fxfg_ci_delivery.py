@@ -20,6 +20,21 @@ def compatible_lock():
     return json.loads((Path(__file__).resolve().parents[1] / "manifests/fxfg-compatible-beta1.json").read_bytes())
 
 
+def release_lock(payload, manifest, lock):
+    reviewed = (Path(__file__).resolve().parents[1] / "manifests/fxfg-release.json").read_bytes()
+    require((payload / "Compatible/release.json").read_bytes() == reviewed)
+    release = json.loads(reviewed)
+    require(release["schema"] == 1 and release["compatibleVersion"] == lock["version"]
+            and release["inventory"] == lock["installedInventorySHA256"]
+            and manifest["releaseIntent"] == release["intent"] and manifest["version"] == release["componentVersion"])
+    for key in ("fxVersion", "fxBuild", "fxGitCommit", "officialWMTRSHA256"):
+        require(manifest[key] == release[key])
+    for name, digest in release["pins"].items():
+        require(sha256((payload / name).read_bytes()).hexdigest() == digest)
+    for name, pin in lock["layer"].items():
+        require(release["pins"]["Compatible/renderer/" + name] == pin["source"])
+
+
 def stage(root, out, source, approval, verifier, signed):
     require(re.fullmatch("[a-f0-9]{40}", source) and re.fullmatch("[a-f0-9]{64}", approval))
     require(root.resolve() == root and not out.exists())
@@ -39,11 +54,13 @@ def stage(root, out, source, approval, verifier, signed):
     lock = compatible_lock()
     guest = json.dumps(lock["guest"], sort_keys=True, separators=(",", ":")).encode() + b"\n"
     receipt = payload / "Guest/compatibility.json"
-    require(manifest.get("channel") == "beta"
-            and manifest.get("fxVersion") == manifest.get("fxBuild") == lock["fxVersion"]
-            and manifest.get("fxGitCommit") == lock["fxCommit"][:10]
-            and manifest.get("officialWMTRSHA256") == lock["officialWMTRSHA256"]
-            and receipt.is_file() and receipt.read_bytes() == guest)
+    require(manifest.get("channel") == "beta" and receipt.is_file() and receipt.read_bytes() == guest)
+    if (payload / "Compatible").exists():
+        release_lock(payload, manifest, lock)
+    else:
+        require(manifest.get("fxVersion") == manifest.get("fxBuild") == lock["fxVersion"]
+                and manifest.get("fxGitCommit") == lock["fxCommit"][:10]
+                and manifest.get("officialWMTRSHA256") == lock["officialWMTRSHA256"])
     subprocess.run([verifier, "preflight", root/"feed.json", payload, root/"approval.json",
                     root/"evidence.json", root/"fxfg-public.raw", approval], check=True)
     if signed:

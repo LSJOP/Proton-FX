@@ -41,6 +41,34 @@ struct GuestDeployment: Codable {
     let componentVersion, baseTool, wineMetalPESHA256, wineMetalELFSHA256: String
     let files: [String: String]
 }
+// A new experimental release changes one reviewed lock digest. The signer
+// independently pins this file and also verifies the exact approval and run.
+struct ReleaseBinding: Decodable {
+    static let path = "Compatible/release.json"
+    static let digest = "eb842a3980d0e11207dbec3258a5a80ff819a8653880d7122820edc9dd782405"
+    let schema: Int
+    let profile, appVersion, appBuild, componentVersion, compatibleVersion: String
+    let coreSource, environmentCommit, intent, fxVersion, fxBuild, fxGitCommit: String
+    let officialWMTRSHA256, installerSHA256, inventory: String
+    let pins: [String: String]
+
+    func matches(_ m: Manifest) -> Bool {
+        let actual = m.files.filter {
+            $0.path.hasPrefix("Guest/") || $0.path.hasPrefix("Compatible/") ||
+                ["libwmtr_host.dylib", "FXFGInputs.metallib"].contains($0.path)
+        }.filter { $0.path != Self.path }
+        return schema == 1 && m.releaseIntent == intent && m.version == componentVersion &&
+            m.fxVersion == fxVersion && m.fxBuild == fxBuild && m.fxGitCommit == fxGitCommit &&
+            m.officialWMTRSHA256 == officialWMTRSHA256 && m.channel == "beta" &&
+            m.graphicsMode == "dx11-dxmt" && m.protonMode == "proton-fx-compatible-reclaim" &&
+            hex(coreSource, 40) && hex(environmentCommit, 40) && hex(inventory, 64) &&
+            pins["Compatible/installer.tar.gz"] == installerSHA256 &&
+            actual.count == pins.count && actual.allSatisfy { pins[$0.path] == $0.sha256 } &&
+            m.payloadBaseURL == nil && m.acceptance.realGame && m.acceptance.targetWindow &&
+            m.acceptance.dynamicControl &&
+            m.guestRuntime.map { $0.productionWindowEvidenceSHA256 != String(repeating: "0", count: 64) } == true
+    }
+}
 struct Manifest: Codable {
     let schema: Int
     let version, channel, sourceCommit, fxVersion, fxBuild, fxGitCommit, officialWMTRSHA256: String
@@ -133,13 +161,21 @@ func decodeFeed(_ envelope: Data, root: URL, requiresProductionExtent: Bool = fa
         !m.minimumMacOS.isEmpty && !m.protonMode.isEmpty && !m.graphicsMode.isEmpty &&
         m.version.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$"#, options: .regularExpression) != nil &&
         hex(m.sourceCommit, 40) && hex(m.fxGitCommit, 10) && hex(m.officialWMTRSHA256, 64) &&
-        !feed.revoked.contains(m.version) && m.releaseEligible, "component manifest is incompatible, revoked or not accepted")
+        !feed.revoked.contains(m.version), "component manifest is incompatible, revoked or not accepted")
     if requiresProductionExtent || m.version == "0.1.0-beta.1" || m.renderExtent != nil {
         try require(m.renderExtent == RenderExtent(width: 1920, height: 1080),
                     "signed FXFG renderExtent must be exactly 1920x1080")
     }
     let actual = try inventory(root)
     try require(actual == m.files.sorted(by: { $0.path < $1.path }), "payload differs from exact signed inventory")
+    if actual.contains(where: { $0.path.hasPrefix("Compatible/") }) {
+        let bytes = try load(root.appendingPathComponent(ReleaseBinding.path), max: 16_384)
+        try require(hash(bytes) == ReleaseBinding.digest, "unreviewed release binding")
+        let binding = try JSONDecoder().decode(ReleaseBinding.self, from: bytes)
+        try require(binding.matches(m), "wrong experimental release or payload")
+    } else {
+        try require(m.releaseEligible, "component manifest is incompatible, revoked or not accepted")
+    }
     if requiresProductionExtent || m.version == "0.1.0-beta.1" {
         guard let pair = m.guestRuntime else { throw DeliveryError("missing signed production Guest pair") }
         let companion = Set(["Guest/x86_64-windows/d3d11.dll", "Guest/x86_64-unix/winepulse.so",

@@ -2,6 +2,8 @@
 
 ## Beta.10 · FX 1.12.1 DEV
 
+Stage 7 · The release dispatcher installs Compatible 0.3.3-beta.1 from the verified 0.3.2 installer, the App's JE and RF inputs and the five separately pinned renderer files. The executable core is frozen at 576e13f with 3ff62aa environment binding. See `manifests/fxfg-release.json`. Protected signing and the signed launcher game check remain pending.
+
 Stage 6 · tail1121 (576e13f / 3ff62aa) passed the scoped continuity check in one live bridge session. All six handoffs retained both originals. Two natural late recoveries yielded 965 ordered successor pairs. Retain the visible zero timestamps, 80 early targets with outstanding feedback and the unconfirmed post-OFF frame. Quality remains experimental. DEV shut down. Internal launcher Core e430792 passed fixture checks. Launcher UI to game validation is pending. See .local/evidence/beta10-1121/stage6/report.md.
 
 ### Stage 5

@@ -2,6 +2,12 @@
 
 ## Beta.10 · FX 1.12.1 DEV
 
+Stage 7 · The release dispatcher installs Compatible 0.3.3-beta.1 from the verified 0.3.2 installer, the App's JE and RF inputs and the five separately pinned renderer files. The executable core is frozen at 576e13f with 3ff62aa environment binding. See `manifests/fxfg-release.json`. Protected signing and the signed launcher game check remain pending.
+
+2026-12-27 · An isolated offline FX 1.12.1 Guest installed into an empty Steam tools directory. The registered entry ran a Windows command under Steam Runtime 4 in a fresh Prefix. Reuse preserved the directory identity. Missing cached libraries and a damaged installed renderer were repaired. An injected verification failure after the Linux exchange restored the 0.3.2 directory and verified its original inventory. A subsequent upgrade retained that original. The historical Beta.8 tool inventory is identical (61 pins), so that path reuses the tool with a new dispatcher. The test used an isolated HOME, the existing Guest OS and matching prerequisite archives. No game, EAC or online acceptance is implied.
+
+For a bump, review the release lock and rebuild the dispatcher with `scripts/build_fxfg_entry.py --release`. Pin the completed lock in both delivery verifiers and the launcher. Keep the packaging commit separate from the core and environment commits. The owner-approved input digest, run, artifact, public keys and protected signer review remain mandatory.
+
 Stage 6 · tail1121 (576e13f / 3ff62aa) passed the scoped continuity check in one live bridge session. All six handoffs retained both originals. Two natural late recoveries yielded 965 ordered successor pairs. Retain the visible zero timestamps, 80 early targets with outstanding feedback and the unconfirmed post-OFF frame. Quality remains experimental. DEV shut down. Internal launcher Core e430792 passed fixture checks. Launcher UI to game validation is pending. See .local/evidence/beta10-1121/stage6/report.md.
 
 ### Stage 5

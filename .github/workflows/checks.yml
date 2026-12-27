@@ -171,6 +171,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Require pinned public data
         run: |
@@ -184,7 +185,13 @@ jobs:
         run: |
           set -eu
           test "$(git -C reviewed-data rev-parse HEAD)" = "$DATA_COMMIT"
-          python3 -B scripts/build_fxfg_entry.py "$RUNNER_TEMP/dispatch.pyz"
+          core=$(python3 -c 'import json;print(json.load(open("manifests/fxfg-release.json"))["coreSource"])')
+          binding=$(python3 -c 'import json;print(json.load(open("manifests/fxfg-release.json"))["environmentCommit"])')
+          [[ "$core" =~ ^[a-f0-9]{40}$ && "$binding" =~ ^[a-f0-9]{40}$ ]]
+          git merge-base --is-ancestor "$core" "$binding"
+          git merge-base --is-ancestor "$binding" HEAD
+          git diff --exit-code "$core" HEAD -- fxfg patches/wmtr-fxfg-host.patch
+          python3 -B scripts/build_fxfg_entry.py "$RUNNER_TEMP/dispatch.pyz" --release
           cmp "$RUNNER_TEMP/dispatch.pyz" reviewed-data/delivery/payload/Guest/dispatch.pyz
           xcrun swiftc -warnings-as-errors scripts/fxfg_delivery.swift -o "$RUNNER_TEMP/verify"
           mode=
