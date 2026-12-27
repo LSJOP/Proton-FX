@@ -14,7 +14,7 @@ Source for the bundled binaries follows. No user data or VM image is shipped.
   build instructions, notices and patches. Corresponding Wine source is at
   https://github.com/LSJOP/Proton-FX/releases/download/v0.3.2/wine-source-v0.3.2.tar.gz
   The dispatcher and assembly scripts for this distribution are at
-  https://github.com/LSJOP/Proton-FX/tree/8be977780a71d6d64866a0d44eda73a19f3de820/scripts
+  https://github.com/LSJOP/Proton-FX/tree/9ca3773e475f0ec994b99b4456f9b5f4fd90af83/scripts
 - **Guest DXMT d3d11.dll**, SHA-256 258fc582d9ed31c609e692e1f1e7248d72eebc3b9181c81ea230f49bbfb28ff1.
   Copyright Feifan He for CodeWeavers and contributors; LGPL 2.1 or later.
   The `dxmt/` tree starts at e94c312f5c054263acf261cfa109edf13e757587
