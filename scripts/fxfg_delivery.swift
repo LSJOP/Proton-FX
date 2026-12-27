@@ -45,7 +45,7 @@ struct GuestDeployment: Codable {
 // independently pins this file and also verifies the exact approval and run.
 struct ReleaseBinding: Decodable {
     static let path = "Compatible/release.json"
-    static let digest = "eb842a3980d0e11207dbec3258a5a80ff819a8653880d7122820edc9dd782405"
+    static let digest = "ff37af5389140c7e31b5f3877011907d87003eca3843d41c4d82f98d2bd25926"
     let schema: Int
     let profile, appVersion, appBuild, componentVersion, compatibleVersion: String
     let coreSource, environmentCommit, intent, fxVersion, fxBuild, fxGitCommit: String
@@ -162,7 +162,7 @@ func decodeFeed(_ envelope: Data, root: URL, requiresProductionExtent: Bool = fa
         m.version.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9]+([.-][A-Za-z0-9]+)*)?$"#, options: .regularExpression) != nil &&
         hex(m.sourceCommit, 40) && hex(m.fxGitCommit, 10) && hex(m.officialWMTRSHA256, 64) &&
         !feed.revoked.contains(m.version), "component manifest is incompatible, revoked or not accepted")
-    if requiresProductionExtent || m.version == "0.1.0-beta.1" || m.renderExtent != nil {
+    if requiresProductionExtent || ["0.1.0-beta.1", "0.1.0-beta.2"].contains(m.version) || m.renderExtent != nil {
         try require(m.renderExtent == RenderExtent(width: 1920, height: 1080),
                     "signed FXFG renderExtent must be exactly 1920x1080")
     }
@@ -176,7 +176,7 @@ func decodeFeed(_ envelope: Data, root: URL, requiresProductionExtent: Bool = fa
     } else {
         try require(m.releaseEligible, "component manifest is incompatible, revoked or not accepted")
     }
-    if requiresProductionExtent || m.version == "0.1.0-beta.1" {
+    if requiresProductionExtent || ["0.1.0-beta.1", "0.1.0-beta.2"].contains(m.version) {
         guard let pair = m.guestRuntime else { throw DeliveryError("missing signed production Guest pair") }
         let companion = Set(["Guest/x86_64-windows/d3d11.dll", "Guest/x86_64-unix/winepulse.so",
                              "Guest/x86_64-windows/fxfg_window_v1.dll", "Guest/x86_64-unix/fxfg_window_v1.so"])
@@ -242,7 +242,7 @@ func approvedDelivery(_ feedPath: String, _ rootPath: String, _ approvalPath: St
     try require(approval.evidenceSHA256 == hash(evidence) && approval.feedSHA256 == hash(feed) &&
         approval.sourceCommit == component.sourceCommit && approval.componentVersion == component.version &&
         approval.signingKeySHA256 == hash(pinned.rawRepresentation), "approval does not match feed, evidence or trusted key")
-    if let pair = component.guestRuntime, expectedApproval != nil || component.version == "0.1.0-beta.1" {
+    if let pair = component.guestRuntime, expectedApproval != nil || ["0.1.0-beta.1", "0.1.0-beta.2"].contains(component.version) {
         try require(pair.productionWindowEvidenceSHA256 == approval.evidenceSHA256,
                     "production Guest window evidence differs from the independently approved evidence")
     }

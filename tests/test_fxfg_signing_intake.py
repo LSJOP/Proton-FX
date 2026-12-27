@@ -24,7 +24,7 @@ class ProtectedIntakeTests(unittest.TestCase):
             "owner-receive-public.pem": b"synthetic-public",
             "payload/libwmtr_host.dylib": b"not executable",
         }
-        component = {"sourceCommit": "a" * 40, "version": "0.1.0-beta.1",
+        component = {"sourceCommit": "a" * 40, "version": "0.1.0-beta.2",
                      "files": [{"path": "libwmtr_host.dylib", "bytes": 14, "sha256": sha(b"not executable")}]}
         self.names["feed.json"] = json.dumps({"component": component}).encode()
         self.offer = dict(schema=1, runId=25, runAttempt=2, artifactId=40, workflowId=42,

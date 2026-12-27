@@ -192,7 +192,7 @@ def extract(offer, archive, destination):
         feed = parse(z.read(entries["feed.json"]))
         manifest = feed.get("component", {})
         need(type(manifest) is dict and manifest.get("sourceCommit") == offer["sourceCommit"] and
-             manifest.get("version") == "0.1.0-beta.1", "wrong approved source or first Beta version")
+             manifest.get("version") == "0.1.0-beta.2", "wrong approved source or reviewed Beta version")
         inventory = manifest.get("files", [])
         need(type(inventory) is list and 0 < len(inventory) <= 128, "invalid payload inventory length")
         files = {}
