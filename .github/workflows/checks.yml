@@ -13,13 +13,14 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.ref == 'refs/heads/dev/fxfg' && github.event_name == 'workflow_dispatch' && inputs.package && '-package' || '' }}
+  cancel-in-progress: ${{ !(github.ref == 'refs/heads/dev/fxfg' && github.event_name == 'workflow_dispatch' && inputs.package) }}
 jobs:
   check:
     runs-on: ubuntu-24.04
     outputs:
       fxfg: ${{ steps.scope.outputs.fxfg }}
+      package: ${{ steps.scope.outputs.package }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -32,6 +33,11 @@ jobs:
           BASE: ${{ github.event.before }}
         run: |
           set -euo pipefail
+          # Do not re-export the same binary set for workflow, test or docs changes.
+          if [[ -z "$BASE" ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null ||
+             ! git diff --quiet "$BASE" HEAD -- . ':(exclude).github/' ':(exclude)tests/' ':(exclude,glob)**/*.md'; then
+            echo 'package=true' >> "$GITHUB_OUTPUT"
+          fi
           # Packaging, launcher policy and documentation changes reuse the
           # pinned Host. A manual run can compare against its compiled source.
           if [[ -z "$BASE" ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then
@@ -155,7 +161,8 @@ jobs:
     needs: check
     if: >-
       github.repository == 'LSJOP/Proton-FX' && github.ref == 'refs/heads/dev/fxfg' &&
-      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.package))
+      ((github.event_name == 'push' && needs.check.outputs.package == 'true') ||
+       (github.event_name == 'workflow_dispatch' && inputs.package))
     runs-on: ubuntu-24.04
     permissions:
       contents: read
