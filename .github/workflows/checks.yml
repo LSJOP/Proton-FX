@@ -204,6 +204,32 @@ jobs:
           path: ${{ runner.temp }}/export/
           if-no-files-found: error
           retention-days: 14
+  compatible-beta:
+    needs: check
+    if: >-
+      github.repository == 'LSJOP/Proton-FX' && github.ref == 'refs/heads/dev/fxfg' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.package))
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify protected input, Compatible lock and all embedded FXFG bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 -B scripts/package_compatible_beta.py "$RUNNER_TEMP/compatible"
+          (cd "$RUNNER_TEMP/compatible" && sha256sum --strict -c SHA256SUMS)
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: proton-fx-compatible-beta
+          path: ${{ runner.temp }}/compatible/
+          if-no-files-found: error
+          retention-days: 30
   package:
     if: github.ref != 'refs/heads/dev/dot' && github.event.repository.private && inputs.package
     needs: check

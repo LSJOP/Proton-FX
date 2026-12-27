@@ -46,12 +46,12 @@ def stage(root, out, source, approval, verifier, signed):
     require(sha256((root / "fxfg-public.raw").read_bytes()).hexdigest() == PUBLIC)
     require(sha256((root / "approval.json").read_bytes()).hexdigest() == approval)
     feed = (root / "feed.json").read_bytes()
+    lock = compatible_lock()
     manifest = json.loads(feed)["component"]
-    require(manifest["sourceCommit"] == source and manifest["version"] == "0.1.0-beta.1"
+    require(manifest["sourceCommit"] == source and manifest["version"] == lock["guest"]["componentVersion"]
             and manifest["protonMode"] == "proton-fx-compatible-reclaim"
             and manifest["graphicsMode"] == "dx11-dxmt" and manifest.get("payloadBaseURL") is None
             and (payload / "Guest/dispatch.pyz").is_file())
-    lock = compatible_lock()
     guest = json.dumps(lock["guest"], sort_keys=True, separators=(",", ":")).encode() + b"\n"
     receipt = payload / "Guest/compatibility.json"
     require(manifest.get("channel") == "beta" and receipt.is_file() and receipt.read_bytes() == guest)

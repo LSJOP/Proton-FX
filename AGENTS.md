@@ -1,6 +1,6 @@
 # Proton-FX development
 
-Use four long-running branches: `main` for Stable, `dev/core` for Proton integration, `dev/fxfg` for FXFG integration and Mac GPU validation, and `dev/dot` for cloud research and independently reviewable candidates. Dot opens a PR into the relevant integration branch after comparing the exact branch diff. Dot does not merge or publish Stable. The explicitly authorized FXFG Beta pre-release may ship only after the exact runtime and launcher acceptance passes. Keep source locks and minimal patches in Git and project environments, builds and private evidence under .local. Keep HELLDIVERS 2 FX Launcher separate.
+Use four long-running branches: `main` for Stable, `dev/core` for Proton integration, `dev/fxfg` for FXFG integration and Mac GPU validation, and `dev/dot` for cloud research and independently reviewable candidates. Dot opens a PR into the relevant integration branch after comparing the exact branch diff. Dot does not merge or publish Stable. The explicitly authorized unified Compatible Beta pre-release may ship only after the exact runtime and launcher acceptance passes. Keep source locks and minimal patches in Git and project environments, builds and private evidence under .local. Keep HELLDIVERS 2 FX Launcher separate.
 
 ## FX runtime binding
 
@@ -54,11 +54,16 @@ At version close, update the current summary in Project Status and its existing 
 ## FXFG Beta handoff
 
 See the [FXFG Beta admission guide](docs/testing/acceptance.md#fxfg-beta-core-gate).
-Beta.8 bundles the complete, independently versioned and signed FXFG component.
-Keep its compatibility contract separate from Proton-FX Latest. No standalone
-update service is required for Beta.8. Only the reviewed payload with matching
-real-game and launcher evidence may enter protected signing. Fixtures and
-provisional trust cannot authorize delivery. Preserve explicit release approval.
+Keep FXFG separately testable and versioned internally. Build, sign, ship,
+install, repair, upgrade and roll it back only with its exact Compatible release.
+No public FXFG feed, separate installer, tag or independent update UI. Internal
+signing inputs are not releases. The signed Compatible/release.json and signed
+inventory bind the Host, Guest, installer, renderer, source and launcher build.
+Require protected approval for new bytes. Reuse unchanged approved archives
+only by exact provenance, signature and digest. Never replace a leased version.
+Retire older standalone selectors only after the unified installation verifies.
+Keep runtime controls independent. Preserve historical releases and channels,
+Stable Latest and the production trust roots. Require explicit release approval.
 
 ## Current execution-efficiency work
 
