@@ -22,8 +22,9 @@ presenting during the recorded acceptance interval.
 
 ## FXFG Beta core gate
 
-For HD2FXNative v1.6.1-beta.8, reuse evidence for matching payload hashes,
-interfaces, configuration and relevant runtime conditions. Recheck affected
+For launcher features, fixes and optimizations, start on the latest launcher `dev/dot` containing [launcher Beta.12](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.12) (`35c1019`). Preserve the existing launcher lifecycle, receipt checks and unified Compatible transactions. Retain prior tags and commits for comparison and rollback. A3 and A4 remain research until their product integrations are verified against that architecture. No Stable or main promotion follows from Beta acceptance.
+
+Reuse evidence for matching payload hashes, interfaces, configuration and relevant runtime conditions. Recheck affected
 inputs after a change. A diagnostic iteration can stop as soon as it answers
 its question. Do not repeat ABI probes, installation, a cold/hot launch matrix
 or a five-minute run for each edit. Always verify the active identity before

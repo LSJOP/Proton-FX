@@ -55,6 +55,8 @@ At version close, update the current summary in Project Status and its existing 
 
 ## FXFG Beta handoff
 
+For launcher integration use the latest **launcher** `dev/dot` containing the released Beta.12 refactor (`35c1019`). The Proton-FX branch of the same name has its own role. Retain old launcher branches for evidence and rollback only. Keep A3 and A4 separate. Integrate proven results through the [launcher Beta contract](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/BETA_DEVELOPMENT_RULES.md), without reviving legacy launcher workflows.
+
 See the [FXFG Beta admission guide](docs/testing/acceptance.md#fxfg-beta-core-gate).
 Keep FXFG independently testable and versioned inside Proton-FX Compatible.
 Only the launcher's trusted CI, native code signing, notarization where used,

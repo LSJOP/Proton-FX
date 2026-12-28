@@ -1,6 +1,11 @@
 # Project status
 
-## Beta.11 · FX 1.12.1 · candidate
+## Launcher Beta.12 · FX 1.12.1
+
+[launcher Beta.12](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.12) (`35c1019`, build 2026122802) is the launcher integration baseline. The [release verification](https://github.com/LSJOP/helldivers2-fx-launcher/actions/runs/52271962110) and the [launcher handoff](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/docs/DEVELOPMENT_STATUS.md) cover the signed Beta channel, historical cold boot, both live modes, original presentation and released resources.
+It retains the Beta.11 Compatible and FXFG payload from `3bac7c7` and the existing update trust root. Continue launcher development on its latest `dev/dot`. [Beta.11](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.11) (`e33e00b`) remains available for rollback.
+
+## Beta.11 · FX 1.12.1 · rollback
 
 Proton-FX Compatible 0.3.3-beta.2 includes FXFG 0.1.0-beta.2. [CI 52170742835](https://github.com/LSJOP/Proton-FX/actions/runs/52170742835)
 assembled the locked payload at 3bac7c7 with the cold Guest dispatcher and unchanged
@@ -18,7 +23,7 @@ D3D11, DXGI and WineMetal files. Performance and experimental quality both
 presented generated frames. OFF resumed original presentation, and returning
 to the game restored generation on the same worker. The VM powered off cleanly.
 Private evidence is in `.local/evidence/beta11-1121/unified/acceptance.json`.
-No public release is authorized.
+The launcher subsequently shipped this candidate as [Beta.11](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.11).
 
 ## Beta.10 · FX 1.12.1 · Pre-release
 
