@@ -1,10 +1,10 @@
 {
   "schema": 1,
-  "dataCommit": "ad7eb902f42d2e81d33159f9eb0a2278d53a15c1",
-  "guestSource": "9ca3773e475f0ec994b99b4456f9b5f4fd90af83",
+  "dataCommit": "804e95f6c584e4230ef5a4a7b150a3eadaa9d8fb",
+  "guestSource": "50902250d053c71091af6bd579ef936cc773f12f",
   "files": {
     "Compatible/installer.tar.gz": "58fac505c1ac3bbe2f2c2af61a615953a895d41fcf60ab0e85346449208008f9",
-    "Compatible/release.json": "22555d077ba02800d2627bcd7449063f566442a6769babd7e6751826fd7d2627",
+    "Compatible/release.json": "ccc4629145168d1254582191173d856d9df876aceaf124485bc78a19d055d685",
     "Compatible/renderer/x86_64-unix/winemetal.so": "4e89e2573e4dcdf2670019073bd2ada0866dc79e62a70a4383187f0b090f275e",
     "Compatible/renderer/x86_64-windows/d3d10core.dll": "4f05dec79ace00d7fc99623e617c79f3ce13c71a4bd5e2622a3f9b6a08b72bd7",
     "Compatible/renderer/x86_64-windows/d3d11.dll": "a16879942130a406d840b4e2e1cc9f61ff4c1d7238878f2e460d217510e4b5b2",
@@ -12,7 +12,7 @@
     "Compatible/renderer/x86_64-windows/winemetal.dll": "8ee1d518f69cc7430e23d3ff231b43914a50fbc45d1def8eee84b1fea17dad22",
     "FG-Metal-LICENSE.txt": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "FG-Metal-SOURCE.md": "063f47bb268e23673f0508babc34d03949c9b59f4766193621d4131009b5bf70",
-    "FXFGInputs.metallib": "f4baec3fb34f497f820096ffa56847de213f1e6e491657c62e61b90f5111dbfb",
+    "FXFGInputs.metallib": "b69547a1bb99017f24409fbb2e2044f112604bc518a705dc04c4d67998b17648",
     "Guest/compatibility.json": "38f824aa5da6aa0992ab72e138117db48461ce8ee8038e74696662f27e5760d5",
     "Guest/dispatch.pyz": "cc928c0cdbdaa41924a994646e76945a587ae8361c58cfe4f321a2e6595362e9",
     "Guest/x86_64-unix/fxfg_window_v1.so": "18ff3d2de2161b4327f02c26ed3389a6acbaf5ba7f60dd73df65070e086a53c2",
@@ -21,7 +21,7 @@
     "Guest/x86_64-windows/fxfg_window_v1.dll": "530c9efe5ba662f33649957c87c2691af4f1614492bd5863efe04c83440fc23e",
     "Notices/AMD-FidelityFX-MIT.txt": "5e37f00a4339ed14461200214c15d8916ee636d99c04234338ec3b735023d91d",
     "Notices/BSD-3-Clause.txt": "f71b05baf3d3c42ca653ed4e91074e0af0fec093f72d969fc761ba5aac7b78e5",
-    "Notices/Corresponding-Source.md": "6f63fe282ed96f8458fd9b5c7efa81039ff2d2b4704cac0bf139baa99211608a",
+    "Notices/Corresponding-Source.md": "f72fecbdf5fd5d9258612cc8e38e7b9fbd597ef0c0a6a0a63a9824eb6d8eb93d",
     "Notices/DXMT-LICENSE.txt": "b87c35aef7b2cf14de854118ca55ce5c4b284c85b5f002421fb8d46d868c2d17",
     "Notices/DXMT-guest-COPYING.LIB.txt": "e237fa56668030e928551ddd60f05df5fe957f75eab874bbd017e085ed722e7c",
     "Notices/DXMT-guest-LICENSE.OLD.txt": "3422f02eb18f1e598731b586832afab8b322badd61d45a4b95674ceec4b6108d",
@@ -36,6 +36,6 @@
     "Notices/Proton-FX-LICENSE.txt": "a5c8972f24327aabaed8160f3fb70cdafe4f23aa83f4d01de417aca3c4c89eb0",
     "Notices/Wine-COPYING.LIB.txt": "e237fa56668030e928551ddd60f05df5fe957f75eab874bbd017e085ed722e7c",
     "Notices/Wine-LICENSE.txt": "ae025f125a5d639f0f7abe5146efa1e3d7453cc10b744b2910806fa3f46626ef",
-    "libwmtr_host.dylib": "5708d16a1ba3c80af4f4dfb3bcc2a22ace38ad96c096b1b0a797f4a872196ebb"
+    "libwmtr_host.dylib": "de1a372291b2a6889de9df50039ca23fa11b6ea085e601e1215ccf5826936fd7"
   }
 }
