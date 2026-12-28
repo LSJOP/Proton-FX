@@ -29,7 +29,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     FXFGInterpolator *_interpolator;
     id<MTLComputePipelineState> _register, _compare;
     unsigned _compareMode;
-    id<MTLComputePipelineState> _refine;
+    id<MTLComputePipelineState> _refine, _direct;
     id<MTLTexture> _refined;
     id<MTLRenderPipelineState> _protect;
     id<MTLTexture> _depth, _motion, _output;
@@ -77,11 +77,18 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     if (_compareMode==2) p.fragmentFunction=[lib newFunctionWithName:@"fxfg_image_quality_audit"];
     if (quality && mode && (!strcmp(mode,"repair1121") || !strcmp(mode,"rebase1121") || !strcmp(mode,"split1121") || !strcmp(mode,"tail1121"))) {
         if (native1440) return nil;
-        _refine=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_refine_motion"] error:NULL];
-        d.pixelFormat=MTLPixelFormatRG16Float;
-        d.usage=MTLTextureUsageShaderRead|MTLTextureUsageShaderWrite;
-        _refined=[queue.device newTextureWithDescriptor:d];
-        if (!_refined || _refine.maxTotalThreadsPerThreadgroup<256) return nil;
+        if (_compareMode==1 && !strcmp(mode,"tail1121")) {
+            id<MTLFunction> fn=[lib newFunctionWithName:@"fxfg_refine_flat_vt"];
+            if (fn) _direct=[queue.device newComputePipelineStateWithFunction:fn error:NULL];
+            if (_direct.maxTotalThreadsPerThreadgroup<64) _direct=nil;
+        }
+        if (!_direct) {
+            _refine=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_refine_motion"] error:NULL];
+            d.pixelFormat=MTLPixelFormatRG16Float;
+            d.usage=MTLTextureUsageShaderRead|MTLTextureUsageShaderWrite;
+            _refined=[queue.device newTextureWithDescriptor:d];
+            if (!_refined || _refine.maxTotalThreadsPerThreadgroup<256) return nil;
+        }
     }
     if (!p.fragmentFunction) return nil;
     p.colorAttachments[0].pixelFormat=color.pixelFormat;
@@ -172,7 +179,9 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
         if (field && !cut && deadline>CACurrentMediaTime()) {
             FXFGTextureStamp depth=pair.currentColor; depth.allocation=3;
             FXFGColorViewport viewport={0,0,self->_grid.colorWidth,self->_grid.colorHeight};
-            if (authorized() && fxfg_encode_registered_vt(cb,self->_register,field,self->_grid,viewport,depth,self->_depth,self->_motion)) {
+            if (authorized() && (self->_direct ?
+                fxfg_encode_flat_vt(cb,self->_direct,field,self->_grid,viewport,depth,self->_depth,self->_motion,previous,current) :
+                fxfg_encode_registered_vt(cb,self->_register,field,self->_grid,viewport,depth,self->_depth,self->_motion))) {
                 if (self->_refine) {
                     id<MTLComputeCommandEncoder> enc=[cb computeCommandEncoder];
                     [enc setComputePipelineState:self->_refine];

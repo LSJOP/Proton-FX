@@ -240,16 +240,23 @@ inline float fxfg_patch_error(texture2d<half,access::read> a,texture2d<half,acce
  }
  return sum/16;
 }
-kernel void fxfg_refine_motion(texture2d<half,access::read> a [[texture(0)]],
- texture2d<half,access::read> b [[texture(1)]],texture2d<half,access::read> m [[texture(2)]],
+// Both specializations use the same hypotheses, thresholds and rounding.
+// Only the flat 1080p image path has a calibrated 120x68 VT source.
+template<typename T>
+kernel void fxfg_refine_impl(texture2d<half,access::read> a [[texture(0)]],
+ texture2d<half,access::read> b [[texture(1)]],texture2d<T,access::read> m [[texture(2)]],
  texture2d<half,access::write> out [[texture(3)]],uint2 group [[threadgroup_position_in_grid]],
  uint tid [[thread_index_in_threadgroup]],uint2 p [[thread_position_in_grid]]) {
  threadgroup float2 neighbors[25],best;
  threadgroup uint support[25];
- int2 center=int2(group)*16+8,limit=int2(m.get_width(),m.get_height())-1;
+ constexpr bool direct=is_same_v<T,float>;
+ int2 center=int2(group)*16+8,limit=direct?int2(1919,1079):int2(m.get_width(),m.get_height())-1;
  if(tid<25) {
     int2 q=center+16*(int2(tid%5,tid/5)-2);
-    neighbors[tid]=float2(m.read(uint2(clamp(q,int2(0),limit))).xy);
+    uint2 at=uint2(clamp(q,int2(0),limit));
+    // Center (8,8), step 16. Center y=1080 lies outside this viewport.
+    if(direct)at=min(at/16,uint2(119,66));
+    neighbors[tid]=float2(half2(m.read(at).xy));
  }
  threadgroup_barrier(mem_flags::mem_threadgroup);
  if(tid<25) {
@@ -305,9 +312,22 @@ kernel void fxfg_refine_motion(texture2d<half,access::read> a [[texture(0)]],
     part[tid]=fields[k];
  }
  threadgroup_barrier(mem_flags::mem_threadgroup);
- if(all(int2(p)<=limit))out.write(half4(half2(part[(p.x%16)/8+2*((p.y%16)/8)]),0,1),p);
+ if(direct) {
+    for(uint i=tid;i<256;i+=32) {
+       uint2 offset=uint2(i%16,i/16),xy=group*16+offset;
+       if(xy.y<1080)out.write(half4(half2(part[offset.x/8+2*(offset.y/8)]),0,1),xy);
+    }
+ } else if(all(int2(p)<=limit))out.write(half4(half2(part[(p.x%16)/8+2*((p.y%16)/8)]),0,1),p);
 #else
  if(all(int2(p)<=limit))out.write(half4(half2(best),0,1),p);
 #endif
 }
+template [[host_name("fxfg_refine_motion")]]
+kernel void fxfg_refine_impl<half>(texture2d<half,access::read>,texture2d<half,access::read>,
+    texture2d<half,access::read>,texture2d<half,access::write>,uint2,uint,uint2);
+#ifdef FXFG_SPLIT_MATCH
+template [[host_name("fxfg_refine_flat_vt")]]
+kernel void fxfg_refine_impl<float>(texture2d<half,access::read>,texture2d<half,access::read>,
+    texture2d<float,access::read>,texture2d<half,access::write>,uint2,uint,uint2);
+#endif
 #endif
