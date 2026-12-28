@@ -8,13 +8,17 @@ Host renderer. The launcher verifies and distributes the complete inventory.
 The separate FXFG signer and release receipts are retired. Earlier records below
 describe the released Beta.10 only.
 
-The installed launcher repaired WineMetal in the existing title Prefix. Launcher
-9ce9fbb reached the bridge on a cold boot and confirmed live DXMT, generated
-presentations in both modes and original presentations after OFF. It also
-reproduced loss of the re-enable request when focus moved to the launcher.
-The [launcher candidate e32f7c5](https://github.com/LSJOP/helldivers2-fx-launcher/actions/runs/52189541673)
-retains this exact Proton payload. Its focus handoff requires live acceptance on the
-same machine. No public release is authorized.
+The installed launcher repaired WineMetal in the existing title Prefix. After
+9ce9fbb reproduced loss of reactivation on focus change, e32f7c5 exposed a
+cold launch rejection when the same disk already had an armed DXMT transaction.
+[Launcher e33e00b](https://github.com/LSJOP/helldivers2-fx-launcher/actions/runs/52235240240)
+reused that exact transaction for boot only. The same machine reached the
+single-player bridge from a stopped VM. The real process mapped the pinned
+D3D11, DXGI and WineMetal files. Performance and experimental quality both
+presented generated frames. OFF resumed original presentation, and returning
+to the game restored generation on the same worker. The VM powered off cleanly.
+Private evidence is in `.local/evidence/beta11-1121/unified/acceptance.json`.
+No public release is authorized.
 
 ## Beta.10 · FX 1.12.1 · Pre-release
 

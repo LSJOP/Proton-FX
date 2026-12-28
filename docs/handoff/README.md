@@ -1,6 +1,7 @@
 # Handoff
 
-- [FXFG host development and held Beta acceptance](fxfg.md#guest-source-interruption) covers the separate `dev/fxfg` MetalFX branch, evidence and launcher contract.
+- [Current Beta.11 live result](../../PROJECT_STATUS.md#beta11--fx-1121--candidate) · launcher e33e00b, Proton-FX payload 3bac7c7. Await release authorization.
+- [FXFG host development and historical acceptance](fxfg.md#guest-source-interruption) covers the separate `dev/fxfg` MetalFX branch, evidence and launcher contract.
 
 ## v0.3.3 integration
 
