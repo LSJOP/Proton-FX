@@ -1,5 +1,9 @@
 # Project status
 
+## Launcher Beta.14 · FX 1.12.1
+
+Internal [Beta.14 candidate](https://github.com/LSJOP/helldivers2-fx-launcher/actions/runs/52375772658) [d2a21b4](https://github.com/LSJOP/helldivers2-fx-launcher/commit/d2a21b44a9a10472b552b72748083a084fa82145), build 2026122902, consumes the [7161dc3 inventory](https://github.com/LSJOP/Proton-FX/actions/runs/52368851847) with FXFG 0.1.0-beta.4, Compatible 0.3.3-beta.2 and unchanged Guest 0.1.0-beta.2. [Controlled tests and the exact-package smoke](docs/handoff/fxfg.md#current-delivery) support lower generation GPU time and less drift at stable edges. Original render rate, input latency and memory savings remain unproved. Signed artifacts verified. Public release awaits confirmation. Roll back to the full Beta.13 application below.
+
 ## Launcher Beta.13 · FX 1.12.1
 
 [Launcher Beta.13](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.13) (`d170214`, build 2026122901) embeds the [121401a Compatible inventory](https://github.com/LSJOP/Proton-FX/actions/runs/52346068717). FXFG host 0.1.0-beta.3 saves one 1080p motion texture in experimental Quality mode. Compatible 0.3.3-beta.2 and the Guest receipt 0.1.0-beta.2 are unchanged. [Live acceptance and channel checks](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/docs/DEVELOPMENT_STATUS.md) cover the launcher and real display receipts. Use the full [Beta.12 app](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.12) for rollback (`35c1019`, inventory `3bac7c7`).

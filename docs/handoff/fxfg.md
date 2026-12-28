@@ -2,6 +2,14 @@
 
 ## Current delivery
 
+[Beta.14](https://github.com/LSJOP/helldivers2-fx-launcher/actions/runs/52375772658) is an internal candidate. [Proton-FX CI](https://github.com/LSJOP/Proton-FX/actions/runs/52368851847) verified the delivery lock `7161dc3`, host `127635e`, release lock `7de53df` and input `28757b9`. The launcher pins the Compatible artifact `18079344872` and its 34 entries. Only the Host, Metal library, release manifest and source notice differ from Beta.13. Reuse the whole Beta.13 app for rollback.
+
+Performance uses the calibrated flat motion grid. Quality alone uses local subpixel refinement. Consecutive reference reuse, constant-depth initialization, private VT warmup, shared reads and combined stock observers retain the prior fallbacks. In a single M4 Pro ship session, 30-second pairs reduced median generation GPU time from 6.533 to 5.713 ms in Performance, and 6.178 to 5.947 and 6.160 to 5.833 ms in Quality. Original GPU completion to display increased by 0.46–1.59 ms at the median. One fast-turn sample had two acquisition deadlines and a zero original display time. Keep the existing presenter and scheduling. The local research branch records results in `42e43a2` and contains the diagnostics only.
+
+The separate final cold run loaded the DMG’s Host and Metal library on the private test disk. The enabled windows had 241 and 247 strictly bracketed intermediate displays, with 6 and 2 more during handoff. Both settled OFF intervals recovered original-only presentation. The private CoW was retired after restoration checks. See the private `.local/evidence/beta14/report/index.html` for comparisons and measured limitations. Launcher cold start was checked separately. No public release was made.
+
+### Published Beta.13
+
 [Launcher Beta.13](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.13) contains [the four-file VT patch](https://github.com/LSJOP/Proton-FX/commit/94c0d67feee28820d068e72ece89f812ec7912f6) validated in Route B phase two. Delivery `121401a` pins the payload at `804e95f` and the release lock at `5090225`. Use the host version for leases and the deployment digest of the retained Guest for file checks. The older kernel remains available. The performance path, Presenter, HUD and Guest files are unchanged.
 
 Prior paired 30-second ship tests on M4 Pro at 1080p saved one 8,355,840-byte texture. Median GPU time for the generation command buffer fell 17.6% with the original first and 11.4% with the candidate first. The tests recorded 7,163 presented intermediate frames across four timing windows and bitwise agreement for 232,243,200 vectors in separate quality checks. FPS, 1% Low and host RSS gains were inconsistent. The [final launcher smoke test](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/docs/DEVELOPMENT_STATUS.md) verifies presentation separately. Research evidence stays local at `cd868d0`, `6dadc2b` and `.local/evidence/route-b2/` in the Route B worktree.
