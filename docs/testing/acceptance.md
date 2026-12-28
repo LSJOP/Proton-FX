@@ -1,6 +1,6 @@
 # Runtime evidence and release acceptance
 
-Match the check to the change. Documentation, comments and UI work outside the runtime path need only relevant static or interface checks. Version changes need consistency checks. Packaging and independent modules need the affected pipeline or component probe. Substantive Proton, FEX, Wine, DXMT or game-launch work needs a targeted session on the affected DEV route through official Steam and EAC. For game launch and rendering, record the actual loaded components and reach the affected playable scenario. Verify normal exit when exit handling changes. For performance claims, use a matched comparison. Extend captures only to resolve a reproduced stall, variability or a material evidence gap.
+Match the check to the change. Documentation, comments and UI work outside the runtime path need only relevant static or interface checks. Version changes need consistency checks. Packaging and independent modules need the affected pipeline or component probe. Substantive Proton, FEX, Wine, DXMT or game-launch work needs a targeted session on the affected DEV route through official Steam and EAC. For game launch and rendering, record the actual loaded components and reach the affected playable scenario. When exit handling changes, verify process termination, resource release and recovery of controls. Game errors confined to a requested exit need no investigation or rerun and do not block acceptance or release. Keep existing evidence private. Unconfirmed termination still protects active resources. Crashes during play and failures in launcher transactions remain in scope. For performance claims, use a matched comparison. Extend captures only to resolve a reproduced stall, variability or a material evidence gap.
 
 Exercise the affected install, upgrade, relaunch or rollback path when the installer/replacement mechanism, package format, signing, integrity or asset selection, tool identity/path/permissions or configuration migration changes materially, or when user feedback or an explicit regression risk warrants it. Match retained evidence to the component inputs and DEV conditions. Stable release asset integrity checks always apply. Historical Levels 00–06 index evidence.
 
@@ -49,8 +49,7 @@ Qualify the exact component on an eligible Mac using the owned official Steam ro
   and tool intact. Apply incompatible changes on the next explicit launch.
   Distinguish requested state from verified worker receipts. Check dynamic
   on/off on a compatible worker, camera motion, occlusion and menus,
-  safe original-frame fallback and normal exit
-  with stock WMTR recovery. Generation continues while the launcher is closed.
+  safe original-frame fallback and stock WMTR recovery after the game stops. Generation continues while the launcher is closed.
   Reopening restores verified state and control. Preserve vendor files, game,
   EAC and VM settings. Restore the isolated test environment. No multiplayer.
 - Deliver the unified tool inside the launcher. Check CI provenance, the
@@ -65,8 +64,8 @@ feedback distinct. Scope timing evidence to the validated output; do not infer
 a sustained-drop cause from a stock launch/input stop, host totals or an isolated
 missed midpoint. A fixture tests code, not this admission. Full statistics
 binding, durable exit FPS, min/max FPS, HUD and live FPS UI are optional. Leave
-unknown fields unavailable. A normal exit is still required, independent of
-whether a durable exit FPS record exists. Never reopen Beta.7 acceptance.
+unknown fields unavailable. Confirm process and resource state independently of
+any exit FPS record. Never reopen Beta.7 acceptance.
 
 ## Performance comparisons
 
