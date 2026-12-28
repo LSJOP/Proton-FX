@@ -2,6 +2,8 @@
 
 Use dev/core for integration and merge independently verified changes into main. Keep source locks and minimal patches in Git and project environments, builds and private evidence under .local. Keep HELLDIVERS 2 FX Launcher separate.
 
+For launcher features, fixes and optimizations, continue from the latest launcher `dev/dot` that contains [Beta.12](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.12) (`35c1019`). Keep old launcher branches for evidence and rollback only. Follow the [launcher Beta rules](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/BETA_DEVELOPMENT_RULES.md) and [FXFG handoff](https://github.com/LSJOP/Proton-FX/blob/dev/fxfg/docs/handoff/README.md). A3 and A4 remain independent until their product integrations use the new launcher workflows. The Proton-FX branches keep their existing roles.
+
 ## FX runtime binding
 
 Use `.local/FX/FX Steam Launcher - Proton.app` through `scripts/boot-dev-offline.sh` with `.local/environments/DEV-NATIVE/steamos.img`. The sibling HD2 project owns `FX/FX Steam Launcher.app` and `Images/steamos.img`. Keep the vendor signature and Bundle ID. The Proton launch sets its own preference domain, private FX home and explicit disk, renderer and network settings.
