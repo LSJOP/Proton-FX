@@ -15,6 +15,9 @@ API_AVAILABLE(macos(26.0))
 // Immediate failure means no completion. Motion is borrowed for the callback.
 - (OSStatus)submitPrevious:(CVPixelBufferRef)previous current:(CVPixelBufferRef)current
                 completion:(FXFGAppleMotionResult)completion;
+// A session hint only. Never substitutes for checking the next texture loan.
+- (OSStatus)submitPrevious:(CVPixelBufferRef)previous current:(CVPixelBufferRef)current
+         expectCurrentReuse:(BOOL)reuse completion:(FXFGAppleMotionResult)completion;
 - (nullable NSDictionary *)sourceAttributes;
 @end
 

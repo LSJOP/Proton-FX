@@ -28,6 +28,10 @@
 }
 - (OSStatus)submitPrevious:(CVPixelBufferRef)previous current:(CVPixelBufferRef)current
                 completion:(FXFGAppleMotionResult)completion {
+    return [self submitPrevious:previous current:current expectCurrentReuse:NO completion:completion];
+}
+- (OSStatus)submitPrevious:(CVPixelBufferRef)previous current:(CVPixelBufferRef)current
+         expectCurrentReuse:(BOOL)reuse completion:(FXFGAppleMotionResult)completion {
     if (previous == current || CVPixelBufferGetWidth(previous) != _width ||
         CVPixelBufferGetWidth(current) != _width || CVPixelBufferGetHeight(previous) != _height ||
         CVPixelBufferGetHeight(current) != _height ||
@@ -36,7 +40,8 @@
     CFRetain(previous);
     CFRetain(current);
     OSStatus status = VTMotionEstimationSessionEstimateMotionVectors(_session, previous, current,
-        0, NULL, ^(OSStatus result, VTMotionEstimationInfoFlags flags, CFDictionaryRef info,
+        reuse ? kVTMotionEstimationFrameFlags_CurrentBufferWillBeNextReferenceBuffer : 0,
+        NULL, ^(OSStatus result, VTMotionEstimationInfoFlags flags, CFDictionaryRef info,
                     CVPixelBufferRef motion) {
             (void)flags; (void)info;
             completion(result, motion);

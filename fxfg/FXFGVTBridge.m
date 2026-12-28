@@ -121,6 +121,7 @@ static BOOL sameStream(FXFGStream a,FXFGStream b) {
             fxfg_trace_event(done,"vt_submit",0,0);
             OSStatus s=[self->_provider submitPrevious:previousLuma.pixelBuffer
                                                 current:currentLuma.pixelBuffer
+                                     expectCurrentReuse:reuse
                                              completion:^(OSStatus status, CVPixelBufferRef motion) {
                 fxfg_trace_event(done,"vt_complete",status,0);
                 FXFGVTField *field=nil;
