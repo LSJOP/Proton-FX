@@ -20,6 +20,8 @@ Protect production FX, its sessions, preferences, disks and game state, the hist
 
 Use the existing historical CoW clone. Keep writable Steam tools, runtimes, prefixes and game caches isolated. Normal shared system compiler caches are fine. Before going online, verify account authorization, Steam Cloud protection and a viable recovery path. Use the controlled launcher’s `--online` mode for an authorized networked run and match it with `--verify-running --online`. Use official Steam authorization and the game's security checks. Preserve game settings. Judge workload size from live host conditions and avoid VM experiments that could interfere with an active user session.
 
+On GitHub Actions capacity errors, automatically follow the [shared maintenance policy](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/docs/development/ACTIONS_MAINTENANCE.md) without further approval. Check both repositories. For storage, reclaim only verified obsolete artifacts or caches after preserving unique evidence. For runner shortages, cancel only older development jobs fully covered by a replacement. Protect active work, releases, rollback inputs and useful caches. Verify the remaining inventory and resume only unfinished work.
+
 At version close, update the current summary in Project Status and its existing handoff where needed. Update ROADMAP or CHANGELOG only for changes to milestones or release notes.
 
 ## Current execution-efficiency work
