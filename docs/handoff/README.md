@@ -1,8 +1,8 @@
 # Handoff
 
-- [Current launcher integration](../../PROJECT_STATUS.md#launcher-beta12--fx-1121) · launcher `dev/dot` from `35c1019`, unchanged Proton-FX payload `3bac7c7`. Follow the [Beta acceptance rules](../testing/acceptance.md#fxfg-beta-core-gate) for A3 and A4 product work.
-- [Beta.11 live evidence](../../PROJECT_STATUS.md#beta11--fx-1121--rollback) · rollback launcher `e33e00b` with the same payload.
-- [FXFG host development and historical acceptance](fxfg.md#guest-source-interruption) covers the separate `dev/fxfg` MetalFX branch, evidence and launcher contract.
+- [Current launcher integration](../../PROJECT_STATUS.md#launcher-beta13--fx-1121) · launcher `dev/dot` from `d170214`, Proton-FX payload `121401a`, [Beta.12 rollback](../../PROJECT_STATUS.md#launcher-beta12--fx-1121). A3 and A4 remain frozen. See the [Beta acceptance rules](../testing/acceptance.md#fxfg-beta-core-gate).
+- [Beta.11 live evidence](../../PROJECT_STATUS.md#beta11--fx-1121--rollback) · rollback launcher `e33e00b` with the Beta.12 payload `3bac7c7`.
+- [FXFG host development and historical acceptance](fxfg.md#current-delivery) covers the separate `dev/fxfg` MetalFX branch, evidence and launcher contract.
 
 ## v0.3.3 integration
 

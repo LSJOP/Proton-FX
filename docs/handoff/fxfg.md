@@ -2,6 +2,10 @@
 
 ## Current delivery
 
+[Launcher Beta.13](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.13) contains [the four-file VT patch](https://github.com/LSJOP/Proton-FX/commit/94c0d67feee28820d068e72ece89f812ec7912f6) validated in Route B phase two. Delivery `121401a` pins the payload at `804e95f` and the release lock at `5090225`. Use the host version for leases and the deployment digest of the retained Guest for file checks. The older kernel remains available. The performance path, Presenter, HUD and Guest files are unchanged.
+
+Prior paired 30-second ship tests on M4 Pro at 1080p saved one 8,355,840-byte texture. Median GPU time for the generation command buffer fell 17.6% with the original first and 11.4% with the candidate first. The tests recorded 7,163 presented intermediate frames across four timing windows and bitwise agreement for 232,243,200 vectors in separate quality checks. FPS, 1% Low and host RSS gains were inconsistent. The [final launcher smoke test](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/docs/DEVELOPMENT_STATUS.md) verifies presentation separately. Research evidence stays local at `cd868d0`, `6dadc2b` and `.local/evidence/route-b2/` in the Route B worktree.
+
 The canonical dev/fxfg workflow rebuilds the dispatcher, checks the fixed
 renderer and worker inputs against their source commits and inventories,
 and uploads one proton-fx-compatible-beta artifact. It contains manifest.json

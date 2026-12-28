@@ -1,8 +1,12 @@
 # Project status
 
+## Launcher Beta.13 · FX 1.12.1
+
+[Launcher Beta.13](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.13) (`d170214`, build 2026122901) embeds the [121401a Compatible inventory](https://github.com/LSJOP/Proton-FX/actions/runs/52346068717). FXFG host 0.1.0-beta.3 saves one 1080p motion texture in experimental Quality mode. Compatible 0.3.3-beta.2 and the Guest receipt 0.1.0-beta.2 are unchanged. [Live acceptance and channel checks](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/docs/DEVELOPMENT_STATUS.md) cover the launcher and real display receipts. Use the full [Beta.12 app](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.12) for rollback (`35c1019`, inventory `3bac7c7`).
+
 ## Launcher Beta.12 · FX 1.12.1
 
-[launcher Beta.12](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.12) (`35c1019`, build 2026122802) is the launcher integration baseline. The [release verification](https://github.com/LSJOP/helldivers2-fx-launcher/actions/runs/52271962110) and the [launcher handoff](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/docs/DEVELOPMENT_STATUS.md) cover the signed Beta channel, historical cold boot, both live modes, original presentation and released resources.
+[launcher Beta.12](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.12) (`35c1019`, build 2026122802) is the baseline for the launcher refactor and the rollback target for Beta.13. The [release verification](https://github.com/LSJOP/helldivers2-fx-launcher/actions/runs/52271962110) and the [launcher handoff](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/docs/DEVELOPMENT_STATUS.md) cover the signed Beta channel, historical cold boot, both live modes, original presentation and released resources.
 It retains the Beta.11 Compatible and FXFG payload from `3bac7c7` and the existing update trust root. Continue launcher development on its latest `dev/dot`. [Beta.11](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.11) (`e33e00b`) remains available for rollback.
 
 ## Beta.11 · FX 1.12.1 · rollback
