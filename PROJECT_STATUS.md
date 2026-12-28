@@ -2,12 +2,19 @@
 
 ## Beta.11 · FX 1.12.1 · candidate
 
-Proton-FX Compatible 0.3.3-beta.2 includes FXFG 0.1.0-beta.2. CI assembles
-the locked inputs at d4b37c3 (Host bd18556 and Guest 8be9777) into one
-inventory and payload. The launcher supplies delivery trust. The separate
-signer and its receipts are retired. Earlier package records below describe
-the released Beta.10 only. The historical Prefix and cold gameplay require
-acceptance on the installed user's machine before release.
+Proton-FX Compatible 0.3.3-beta.2 includes FXFG 0.1.0-beta.2. [CI 52170742835](https://github.com/LSJOP/Proton-FX/actions/runs/52170742835)
+assembled the locked payload at 3bac7c7 with the cold Guest dispatcher and unchanged
+Host renderer. The launcher verifies and distributes the complete inventory.
+The separate FXFG signer and release receipts are retired. Earlier records below
+describe the released Beta.10 only.
+
+The installed launcher repaired WineMetal in the existing title Prefix. Launcher
+9ce9fbb reached the bridge on a cold boot and confirmed live DXMT, generated
+presentations in both modes and original presentations after OFF. It also
+reproduced loss of the re-enable request when focus moved to the launcher.
+The [launcher candidate e32f7c5](https://github.com/LSJOP/helldivers2-fx-launcher/actions/runs/52189541673)
+retains this exact Proton payload. Its focus handoff requires live acceptance on the
+same machine. No public release is authorized.
 
 ## Beta.10 · FX 1.12.1 · Pre-release
 

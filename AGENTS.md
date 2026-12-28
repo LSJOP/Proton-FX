@@ -18,6 +18,8 @@ Protect production FX, its sessions, preferences, disks and game state, the hist
 
 Use the existing historical CoW clone. Keep writable Steam tools, runtimes, prefixes and game caches isolated. Normal shared system compiler caches are fine. Before going online, verify account authorization, Steam Cloud protection and a viable recovery path. Use the controlled launcher’s `--online` mode for an authorized networked run and match it with `--verify-running --online`. Use official Steam authorization and the game's security checks. Preserve game settings.
 
+When GitHub reports hosted ARM64 capacity pressure, first inspect both Proton-FX and launcher Actions queues. Cancel only older, superseded development jobs after matching the branch, workflow, commit lineage, outputs and replacement coverage. Preserve active candidates, signing, release and rollback work, unique evidence and useful caches. Retry only outstanding work, with one ARM64 build per candidate. Do not schedule cleanup or purge storage to obtain a runner.
+
 ### Standing FXFG development authorization
 
 The repository owner authorizes independent source work, builds and GitHub
