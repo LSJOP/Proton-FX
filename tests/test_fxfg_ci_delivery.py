@@ -18,7 +18,7 @@ class Delivery(unittest.TestCase):
 
     def test_locked_guest_binding(self):
         guest = self.lock["guest"]
-        for version in (guest["componentVersion"], "0.1.0-beta.4"):
+        for version in (guest["componentVersion"], "0.1.0-beta.3", "0.1.0-beta.5"):
             raw = ci.canonical(dict(self.release, componentVersion=version))
             files = {**self.pin["files"], ci.LOCK: sha256(raw).hexdigest()}
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, "Unexpected Guest"):
@@ -68,7 +68,7 @@ class Delivery(unittest.TestCase):
         source = "e" * 40
         m = ci.manifest(source, self.release, self.lock["guest"], {ci.LOCK: self.raw})
         self.assertEqual(m["sourceCommit"], source)
-        self.assertEqual(m["version"], "0.1.0-beta.3")
+        self.assertEqual(m["version"], "0.1.0-beta.4")
         self.assertEqual(m["guestRuntime"]["componentVersion"], "0.1.0-beta.2")
         self.assertEqual(m["architecture"], "arm64")
         self.assertEqual(m["channel"], "beta")
