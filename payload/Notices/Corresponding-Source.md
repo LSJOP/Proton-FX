@@ -1,4 +1,4 @@
-# Corresponding source for bundled FXFG in HD2FXNative Beta.13
+# Corresponding source for bundled FXFG in HD2FXNative Beta.14
 
 Source for the bundled binaries follows. No user data or VM image is shipped.
 
@@ -35,10 +35,10 @@ Source for the bundled binaries follows. No user data or VM image is shipped.
   `winepulse-corresponding-source.tar.gz` is the original complete patched
   build source containing the pinned SDK build recipe and license. Proton-FX
   modified the capture path on 2026-12-12 (b9fe6e8).
-- **FXFG Host libwmtr_host.dylib**, SHA-256 de1a372291b2a6889de9df50039ca23fa11b6ea085e601e1215ccf5826936fd7.
+- **FXFG Host libwmtr_host.dylib**, SHA-256 42b64f031258fc8981aea15a78608c1c584c5daa93f54f64a690efb88d5db197.
   Uses BSD-3-Clause WMTR source from FX 62e3371f3ae2aaa0af12dec304e5cc14e105c345
   (provided in the source archive) with the Proton-FX WMTR patch and source
-  additions at 94c0d67feee28820d068e72ece89f812ec7912f6, built by `scripts/build_fxfg_host.sh --check`.
+  additions at 127635eec3ec4494da3af9442dc71f20f45cb4ee, built by `scripts/build_fxfg_host.sh --check`.
   The matching FXFGInputs.metallib uses the same revision with
   `PROTON_FX_BETA10=tail1121 scripts/build_fxfg_inputs.sh`.
   No FX stock dylib nor Apple framework is shipped in the FXFG payload;
