@@ -37,7 +37,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     FXFGVTGridCalibration _grid;
     double _lastSource;
     uint64_t _lastEncodedFrame; // accessed only on _encoding
-    atomic_bool _busy;
+    atomic_bool _busy, _flatReady;
     dispatch_queue_t _encoding;
 }
 - (instancetype)initWithQueue:(id<MTLCommandQueue>)queue color:(id<MTLTexture>)color {
@@ -54,6 +54,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     _generationQueue = native1440 ? queue : [queue.device newCommandQueue];
     if (!_generationQueue) return nil;
     atomic_init(&_busy,false);
+    atomic_init(&_flatReady,false);
     _encoding=dispatch_queue_create("Proton-FX.FXFG.ImageEncode",DISPATCH_QUEUE_SERIAL);
     id<MTLComputePipelineState> luma=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_color_luma"] error:NULL];
     _compare=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_image_compare"] error:NULL];
@@ -113,6 +114,24 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     _interpolator=[[FXFGInterpolator alloc] initWithColor:color depth:_depth motion:_motion];
     return _bridge && _register && _compare && _protect && _interpolator && _changes && _output ? self : nil;
 }
+// Uniform image-mode depth is immutable for this owner's lifetime. Initialize
+// on the consuming queue. A failed command cannot publish a successful clear.
+- (BOOL)prepareFlatDepth:(id<MTLCommandBuffer>)cb {
+    if (atomic_load_explicit(&_flatReady,memory_order_acquire)) return YES;
+    MTLRenderPassDescriptor *pass=[MTLRenderPassDescriptor renderPassDescriptor];
+    pass.colorAttachments[0].texture=_depth;
+    pass.colorAttachments[0].loadAction=MTLLoadActionClear;
+    pass.colorAttachments[0].storeAction=MTLStoreActionStore;
+    pass.colorAttachments[0].clearColor=MTLClearColorMake(.5,0,0,1);
+    id<MTLRenderCommandEncoder> clear=[cb renderCommandEncoderWithDescriptor:pass];
+    if (!clear) return NO;
+    [clear endEncoding];
+    [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
+        if (done.status==MTLCommandBufferStatusCompleted)
+            atomic_store_explicit(&self->_flatReady,true,memory_order_release);
+    }];
+    return YES;
+}
 - (BOOL)encodeOn:(id<MTLCommandBuffer>)producer previous:(id<MTLTexture>)previous
         current:(id<MTLTexture>)current pair:(FXFGOffscreenColors)pair deadline:(double)deadline
      authorized:(BOOL (^)(void))authorized
@@ -124,14 +143,6 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
         fxfg_image_record_fallback(FXFGImageMotionBusy); return NO;
     }
     *(uint32_t *)_changes.contents=0;
-    MTLRenderPassDescriptor *pass=[MTLRenderPassDescriptor renderPassDescriptor];
-    pass.colorAttachments[0].texture=_depth;
-    pass.colorAttachments[0].loadAction=MTLLoadActionClear;
-    pass.colorAttachments[0].storeAction=MTLStoreActionStore;
-    pass.colorAttachments[0].clearColor=MTLClearColorMake(.5,0,0,1);
-    id<MTLRenderCommandEncoder> clear=[producer renderCommandEncoderWithDescriptor:pass];
-    if (!clear) { fxfg_image_record_fallback(FXFGImageEncodeFailed); atomic_store(&_busy,false); return NO; }
-    [clear endEncoding];
     id<MTLComputeCommandEncoder> compare=[producer computeCommandEncoder];
     if (!compare) { fxfg_image_record_fallback(FXFGImageEncodeFailed); atomic_store(&_busy,false); return NO; }
     [compare setComputePipelineState:_compare];
@@ -196,7 +207,7 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
         if (field && !cut && deadline>CACurrentMediaTime()) {
             FXFGTextureStamp depth=pair.currentColor; depth.allocation=3;
             FXFGColorViewport viewport={0,0,self->_grid.colorWidth,self->_grid.colorHeight};
-            if (authorized() && (self->_direct ?
+            if (authorized() && [self prepareFlatDepth:cb] && (self->_direct ?
                 fxfg_encode_flat_vt(cb,self->_direct,field,self->_grid,viewport,depth,self->_depth,self->_motion,previous,current) :
                 fxfg_encode_registered_vt(cb,self->_register,field,self->_grid,viewport,depth,self->_depth,self->_motion))) {
                 if (self->_refine) {
