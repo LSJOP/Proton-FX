@@ -28,6 +28,9 @@ API_AVAILABLE(macos(26.0))
                           lumaPipeline:(id<MTLComputePipelineState>)luma
                              colorSize:(MTLSize)color
                    calibratedGridSize:(MTLSize)expected;
+// First-use setup only, before the first real offer. Discards the result.
+- (void)primeOnQueue:(id<MTLCommandQueue>)queue scratch:(id<MTLTexture>)scratch
+          preparation:(dispatch_group_t)preparation;
 - (BOOL)encodeOnProducer:(id<MTLCommandBuffer>)producer
                 previous:(id<MTLTexture>)previous current:(id<MTLTexture>)current
            previousStamp:(FXFGTextureStamp)previousStamp

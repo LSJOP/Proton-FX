@@ -74,6 +74,47 @@ static BOOL sameStream(FXFGStream a,FXFGStream b) {
     if (_cache) CFRelease(_cache);
 }
 
+// Overlap the first hardware-session callback with pipeline and interpolator
+// creation. These are our two *unused* staging planes and the private output,
+// never a camera sample, a history seed or a drawable. No queue waits.
+- (void)primeOnQueue:(id<MTLCommandQueue>)queue scratch:(id<MTLTexture>)scratch
+          preparation:(dispatch_group_t)preparation {
+    if (!preparation || !scratch || queue.device!=_queue.device ||
+        scratch.width!=_color.width || scratch.height!=_color.height ||
+        !(scratch.usage&MTLTextureUsageRenderTarget) ||
+        atomic_exchange_explicit(&_busy,true,memory_order_acq_rel)) return;
+    _cachedCurrent=(FXFGTextureStamp){0};
+    id<MTLCommandBuffer> cb=[queue commandBuffer];
+    MTLRenderPassDescriptor *pass=[MTLRenderPassDescriptor renderPassDescriptor];
+    pass.colorAttachments[0].texture=scratch;
+    pass.colorAttachments[0].loadAction=MTLLoadActionClear;
+    pass.colorAttachments[0].storeAction=MTLStoreActionStore;
+    id<MTLRenderCommandEncoder> clear=[cb renderCommandEncoderWithDescriptor:pass];
+    [clear endEncoding];
+    if (!clear || ![_previousSurface encodeFrom:scratch on:cb lumaPipeline:_luma] ||
+                  ![_currentSurface encodeFrom:scratch on:cb lumaPipeline:_luma]) {
+        atomic_store_explicit(&_busy,false,memory_order_release);
+        return;
+    }
+    dispatch_group_enter(preparation);
+    void (^ready)(void)=^{
+        atomic_store_explicit(&self->_busy,false,memory_order_release);
+        dispatch_group_leave(preparation);
+    };
+    [cb addCompletedHandler:^(id<MTLCommandBuffer> done) {
+        dispatch_async(self->_worker, ^{
+            if (done.status!=MTLCommandBufferStatusCompleted) { ready(); return; }
+            OSStatus s=[self->_provider submitPrevious:self->_previousSurface.pixelBuffer
+                current:self->_currentSurface.pixelBuffer completion:^(OSStatus status,CVPixelBufferRef motion) {
+                    (void)status; (void)motion;
+                    ready();
+                }];
+            if (s) ready();
+        });
+    }];
+    [cb commit];
+}
+
 - (BOOL)encodeOnProducer:(id<MTLCommandBuffer>)producer
                 previous:(id<MTLTexture>)previous current:(id<MTLTexture>)current
            previousStamp:(FXFGTextureStamp)old currentStamp:(FXFGTextureStamp)now

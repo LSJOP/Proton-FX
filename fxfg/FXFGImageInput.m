@@ -41,6 +41,10 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     dispatch_queue_t _encoding;
 }
 - (instancetype)initWithQueue:(id<MTLCommandQueue>)queue color:(id<MTLTexture>)color {
+    return [self initWithQueue:queue color:color preparation:nil];
+}
+- (instancetype)initWithQueue:(id<MTLCommandQueue>)queue color:(id<MTLTexture>)color
+                  preparation:(dispatch_group_t)preparation {
     if (!(self=[super init]) || !fxfg_image_extent_supported(color.width,color.height)) return nil;
     const BOOL native1440 = color.width==2560;
     _grid = native1440 ? (FXFGVTGridCalibration){2560,1440,160,90,8,8,16,16,2,true}
@@ -67,6 +71,8 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     _motion=[queue.device newTextureWithDescriptor:d];
     d.pixelFormat=color.pixelFormat; d.usage=MTLTextureUsageShaderRead|MTLTextureUsageRenderTarget;
     _output=[queue.device newTextureWithDescriptor:d];
+    if (preparation && !native1440 && _output)
+        [_bridge primeOnQueue:_generationQueue scratch:_output preparation:preparation];
     _changes=[queue.device newBufferWithLength:sizeof(uint32_t) options:MTLResourceStorageModeShared];
     MTLRenderPipelineDescriptor *p=[MTLRenderPipelineDescriptor new];
     p.vertexFunction=[lib newFunctionWithName:@"fxfg_image_vs"];

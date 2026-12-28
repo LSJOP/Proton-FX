@@ -324,7 +324,7 @@ BOOL fxfg_offscreen_submit_scene(id object, id<MTLCommandBuffer> buffer, double 
             dispatch_group_async(state.imagePreparation, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
                 @autoreleasepool {
                     if (hasAdmission(state))
-                        state.image = [[FXFGImageInput alloc] initWithQueue:queue color:real];
+                        state.image = [[FXFGImageInput alloc] initWithQueue:queue color:real preparation:state.imagePreparation];
                 }
             });
         }
