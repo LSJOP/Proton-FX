@@ -84,6 +84,19 @@ kernel void fxfg_register_vt_grid(
     result.write(half4(half2(vector),0.0h,1.0h),p);
 }
 
+#ifdef FXFG_SPLIT_MATCH
+// Only FXFGImageInput owns this constant-depth, full-viewport calibration.
+// At (8,8)+16n the nearest center is floor(p/16). The final partial
+// row has its center at y=1080, outside [0,1080), so row 66 wins.
+kernel void fxfg_expand_flat_vt(
+    texture2d<float,access::read> grid [[texture(0)]],
+    texture2d<half,access::write> result [[texture(2)]],
+    uint2 p [[thread_position_in_grid]]) {
+    if(any(p>=uint2(1920,1080)))return;
+    result.write(half4(half2(grid.read(min(p/16,uint2(119,66))).xy),0,1),p);
+}
+#endif
+
 // Sparse aggregate only. Pixels remain GPU resident.
 kernel void fxfg_image_compare(texture2d<float,access::read> a [[texture(0)]],
  texture2d<float,access::read> b [[texture(1)]], device atomic_uint *changed [[buffer(0)]], uint2 p [[thread_position_in_grid]]) {

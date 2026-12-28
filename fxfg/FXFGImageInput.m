@@ -56,7 +56,6 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     atomic_init(&_busy,false);
     _encoding=dispatch_queue_create("Proton-FX.FXFG.ImageEncode",DISPATCH_QUEUE_SERIAL);
     id<MTLComputePipelineState> luma=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_color_luma"] error:NULL];
-    _register=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_register_vt_grid"] error:NULL];
     _compare=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_image_compare"] error:NULL];
     _bridge=[[FXFGVTBridge alloc] initWithQueue:queue lumaPipeline:luma colorSize:MTLSizeMake(color.width,color.height,1) calibratedGridSize:MTLSizeMake(_grid.gridWidth,_grid.gridHeight,1)];
     MTLTextureDescriptor *d=[MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR32Float width:color.width height:color.height mipmapped:NO];
@@ -73,6 +72,13 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     const char *mode=getenv("PROTON_FX_BETA10");
     _compareMode=fxfg_compare_mode();
     BOOL quality=_compareMode || (mode && !strcmp(mode,"quality1121"));
+    if (!quality && !native1440 && mode && !strcmp(mode,"tail1121")) {
+        id<MTLFunction> expand=[lib newFunctionWithName:@"fxfg_expand_flat_vt"];
+        if (expand) _register=[queue.device newComputePipelineStateWithFunction:expand error:NULL];
+        if (_register.maxTotalThreadsPerThreadgroup<64) _register=nil;
+    }
+    if (!_register)
+        _register=[queue.device newComputePipelineStateWithFunction:[lib newFunctionWithName:@"fxfg_register_vt_grid"] error:NULL];
     p.fragmentFunction=[lib newFunctionWithName:quality ? @"fxfg_image_quality" : @"fxfg_image_protect_motion"];
     if (_compareMode==2) p.fragmentFunction=[lib newFunctionWithName:@"fxfg_image_quality_audit"];
     if (quality && mode && (!strcmp(mode,"repair1121") || !strcmp(mode,"rebase1121") || !strcmp(mode,"split1121") || !strcmp(mode,"tail1121"))) {
