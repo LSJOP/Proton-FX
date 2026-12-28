@@ -106,11 +106,39 @@ kernel void fxfg_image_compare(texture2d<float,access::read> a [[texture(0)]],
 vertex float4 fxfg_image_vs(uint i [[vertex_id]]) {
  return float4(i==1 ? 3 : -1,i==2 ? 3 : -1,0,1);
 }
+#ifdef FXFG_SPLIT_MATCH
+// The image pass covers a full even-sized target. Each 2x2 fragment quad
+// needs a 6x6 union of texels. Each lane owns its outer 3x3 quadrant and
+// passes the inner two columns, then the inner two rows, to its neighbour.
+inline half fxfg_quad_change(texture2d<half,access::read> a,
+ texture2d<half,access::read> b, uint2 p) {
+    int2 dir=int2(p%2)*2-1;
+    int2 hi=int2(b.get_width()-1,b.get_height()-1);
+    half3 rows;
+    for(int y=0;y<3;y++) {
+        half3 values;
+        for(int x=0;x<3;x++) {
+            uint2 q=uint2(clamp(int2(p)+dir*int2(x,y),int2(0),hi));
+            half3 d=abs(a.read(q).rgb-b.read(q).rgb);
+            values[x]=max(d.x,max(d.y,d.z));
+        }
+        half inner=max(values.x,values.y);
+        rows[y]=max(values.z,max(inner,quad_shuffle_xor(inner,1)));
+    }
+    half inner=max(rows.x,rows.y);
+    return max(rows.z,max(inner,quad_shuffle_xor(inner,2)));
+}
+#endif
 fragment half4 fxfg_image_protect_motion(float4 position [[position]],
  texture2d<half,access::read> a [[texture(0)]], texture2d<half,access::read> b [[texture(1)]],
  texture2d<half,access::read> generated [[texture(2)]],
  texture2d<half,access::read> motion [[texture(3)]]) {
  uint2 p=uint2(position.xy); half change=0;
+#ifdef FXFG_SPLIT_MATCH
+ if (b.get_width()==1920 && b.get_height()==1080) {
+   change=fxfg_quad_change(a,b,p);
+ } else
+#endif
  for(int y=-2;y<=2;++y) for(int x=-2;x<=2;++x) {
    uint2 at=uint2(clamp(int2(p)+int2(x,y),int2(0),int2(b.get_width()-1,b.get_height()-1)));
    half3 d=abs(a.read(at).rgb-b.read(at).rgb); change=max(change,max(d.r,max(d.g,d.b)));
