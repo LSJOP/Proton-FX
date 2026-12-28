@@ -268,6 +268,96 @@ fragment half4 fxfg_image_quality(float4 position [[position]],
 }
 
 #ifndef FXFG_COMPARE_AUDIT
+#ifdef FXFG_SPLIT_MATCH
+// Full-HD experimental quality only. The field maps current to previous,
+// so at a midpoint z the current endpoint lies at z - v/2. One lookup
+// there corrects the initial cell only if the new motion also has support.
+struct FXFGRepair {
+    half3 color;
+    half confidence;
+};
+inline float2 fxfg_vector(texture2d<half,access::read> motion,float2 p,float2 hi) {
+    return float2(motion.read(uint2(clamp(p,0.f,hi))).xy);
+}
+inline FXFGRepair fxfg_midpoint(texture2d<half> a,texture2d<half> b,
+    texture2d<half,access::read> motion,float2 z,float2 hi,float2 v,half3 generated,half fromCurrent) {
+    float2 reach=min(z-.5f,hi+.5f-z);
+    float2 w=fxfg_vector(motion,z-.5f*v,hi);
+    if (!all(isfinite(w)) || any(abs(w)>hi)) return {generated,0};
+    float delta=distance_squared(w,v);
+    float2 check=fxfg_vector(motion,z-.5f*w,hi);
+    if (!all(isfinite(check))) return {generated,0};
+    float other=distance_squared(check,w);
+    if (delta<36.f || (other<9.f && all(abs(w)*.5f<reach))) {
+        v=w;
+        delta=other;
+    }
+    float2 h=.5f*v;
+    if (any(abs(h)>reach)) return {generated,0};
+    constexpr sampler linear(coord::pixel,address::clamp_to_edge,filter::linear);
+    half3 x=a.sample(linear,z+h,level(0.f)).rgb, y=b.sample(linear,z-h,level(0.f)).rgb;
+    half3 estimate=(x+y)*.5h;
+    half mismatch=fxfg_dist(x,y);
+    // A single matching texel is weak evidence on repeating patterns.
+    half error=0;
+    for(int i=-2;i<=2;i+=4) {
+        float2 q=z+float2(i);
+        error+=fxfg_dist(a.sample(linear,q+h,level(0.f)).rgb,b.sample(linear,q-h,level(0.f)).rgb);
+    }
+    half neighbors=1-smoothstep(.10h,.37h,error*2.h);
+    half support=max(neighbors,1-smoothstep(2.h,6.h,half(sqrt(delta))));
+    half agreement=max((1-smoothstep(.03h,.10h,mismatch))*mix(.45h,1.h,neighbors),
+                       neighbors*(1-smoothstep(.06h,.19h,mismatch)));
+    half need=max(smoothstep(.025h,.125h,fxfg_dist(generated,estimate)),
+                  1-smoothstep(.002h,.04h,fromCurrent));
+    return {estimate,agreement*need*support};
+}
+
+fragment half4 fxfg_image_local_motion(float4 position [[position]],
+    texture2d<half> a [[texture(0)]],texture2d<half> b [[texture(1)]],
+    texture2d<half,access::read> generated [[texture(2)]],
+    texture2d<half,access::read> motion [[texture(3)]]) {
+    int2 p=int2(position.xy),limit=int2(b.get_width(),b.get_height())-1;
+    float2 hi=float2(limit),z=position.xy;
+    half4 cur=b.read(uint2(p)),g=generated.read(uint2(p));
+    float2 v=float2(motion.read(uint2(p)).xy);
+    if (!all(isfinite(g)) || !all(isfinite(v)) || any(abs(v)>hi)) return cur;
+    float2 prev=float2(p)+round(v);
+    if (any(prev<0.f)||any(prev>hi)) return cur;
+
+    half delta=fxfg_dist(cur.rgb,a.read(uint2(p)).rgb), change=delta, contrast=0;
+    const int2 taps[4]={int2(-4,0),int2(4,0),int2(0,-4),int2(0,4)};
+    float2 alt=v;
+    float edge=0;
+    for(int i=0;i<4;i++) {
+        uint2 q=uint2(clamp(p+taps[i],int2(0),limit));
+        half3 c=b.read(q).rgb;
+        change=max(change,fxfg_dist(a.read(q).rgb,c));
+        contrast=max(contrast,fxfg_dist(cur.rgb,c));
+        float2 w=float2(motion.read(q).xy);
+        if (distance_squared(w,v)>4 && all(isfinite(w)) && all(abs(w)<hi)) {
+            // Only the nearest disagreeing side of this 8x8 refinement cell.
+            float proximity=dot(float2(taps[i])*.25f,float2(p%8)-3.5f);
+            if (proximity>edge) {edge=proximity;alt=w;}
+        }
+    }
+    if (change<.025h || (delta==0 && contrast>.075h)) return cur;
+    if (edge==0 && dot(v,v)<4) return g;
+    half fromCurrent=fxfg_dist(g.rgb,cur.rgb);
+    FXFGRepair local=fxfg_midpoint(a,b,motion,z,hi,v,g.rgb,fromCurrent);
+    half3 color=mix(g.rgb,local.color,local.confidence);
+    if (edge>.5f) {
+        FXFGRepair side=fxfg_midpoint(a,b,motion,z,hi,alt,g.rgb,fromCurrent);
+        // Keep each hypothesis separate through reprojection. The residual
+        // weight (1 - local) * (1 - side) retains the MetalFX midpoint.
+        half s=side.confidence*smoothstep(.5h,4.h,half(edge));
+        half l=local.confidence;
+        color=g.rgb+(local.color-g.rgb)*(l*(1.h-.5h*s))+(side.color-g.rgb)*(s*(1.h-.5h*l));
+    }
+    return half4(color,g.a);
+}
+#endif
+
 // 1080p DEV only. One group per registered 16x16 cell. Test the dominant
 // local displacement against the original match before replacing an outlier.
 inline float fxfg_patch_error(texture2d<half,access::read> a,texture2d<half,access::read> b,

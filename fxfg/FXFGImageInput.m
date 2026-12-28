@@ -98,7 +98,18 @@ BOOL fxfg_image_extent_supported(NSUInteger width, NSUInteger height) {
     }
     if (!p.fragmentFunction) return nil;
     p.colorAttachments[0].pixelFormat=color.pixelFormat;
-    _protect=[queue.device newRenderPipelineStateWithDescriptor:p error:NULL];
+    id<MTLFunction> legacy=p.fragmentFunction;
+    if (_direct) {
+        id<MTLFunction> local=[lib newFunctionWithName:@"fxfg_image_local_motion"];
+        if (local) {
+            p.fragmentFunction=local;
+            _protect=[queue.device newRenderPipelineStateWithDescriptor:p error:NULL];
+        }
+    }
+    if (!_protect) {
+        p.fragmentFunction=legacy;
+        _protect=[queue.device newRenderPipelineStateWithDescriptor:p error:NULL];
+    }
     _interpolator=[[FXFGInterpolator alloc] initWithColor:color depth:_depth motion:_motion];
     return _bridge && _register && _compare && _protect && _interpolator && _changes && _output ? self : nil;
 }
