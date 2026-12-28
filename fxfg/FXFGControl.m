@@ -98,29 +98,31 @@ void fxfg_observe_present(id<CAMetalDrawable> drawable, BOOL acquired, id<MTLCom
     BOOL image = imageMode && !strcmp(imageMode,"1");
     BOOL diagnostic = atomic_load_explicit(&acquiredMode, memory_order_relaxed) || image;
     const FXFGSessionFrame streamFrame = fxfg_session_frame(drawable.layer);
-    if (streamFrame.layer) {
-        [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
-            if (done.status == MTLCommandBufferStatusCompleted)
-                fxfg_session_receipt(streamFrame,"render",done.GPUEndTime);
-        }];
-        [drawable addPresentedHandler:^(id<MTLDrawable> shown) {
-            fxfg_session_receipt(streamFrame,"real",shown.presentedTime);
-        }];
-    }
-    if (!(epoch & 1) && !diagnostic) return;
+    const BOOL observe = (epoch & 1) || diagnostic;
+    if (!streamFrame.layer && !observe) return;
     const BOOL traceStock = !acquired && (epoch & 1) && atomic_load_explicit(&fixtureTrace, memory_order_relaxed);
     if (traceStock) atomic_fetch_add_explicit(&tracedStockSubmissions, 1, memory_order_relaxed);
     if ((epoch & 1) || image) atomic_fetch_add_explicit(&sourceSubmissions, 1, memory_order_relaxed);
-    fxfg_trace_source(buffer,drawable.layer,"stock_source_submit");
-    if (acquired && !(epoch&1)) fxfg_trace_event(buffer,"handoff",0,0);
-    id trace=fxfg_trace_handle(buffer);
-    if (trace) [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
-        fxfg_trace_event(trace,"stock_source_gpu_done",done.GPUStartTime,done.GPUEndTime);
+    if (observe) {
+        fxfg_trace_source(buffer,drawable.layer,"stock_source_submit");
+        if (acquired && !(epoch&1)) fxfg_trace_event(buffer,"handoff",0,0);
+    }
+    id trace=observe ? fxfg_trace_handle(buffer) : nil;
+    if (streamFrame.layer || trace) [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
+        if (streamFrame.layer && done.status == MTLCommandBufferStatusCompleted)
+            fxfg_session_receipt(streamFrame,"render",done.GPUEndTime);
+        if (trace) fxfg_trace_event(trace,"stock_source_gpu_done",done.GPUStartTime,done.GPUEndTime);
     }];
+    // One handler for the authenticated layer and aggregate telemetry. Keep
+    // per-frame stderr formatting out of normal passthrough presentation.
     [drawable addPresentedHandler:^(id<MTLDrawable> presented) {
-        fxfg_trace_event(trace,"stock_feedback",presented.presentedTime,0);
-        BOOL shown = isfinite(presented.presentedTime) && presented.presentedTime > 0;
-        if (image && shown && !getenv("PROTON_FX_FXFG_TRACE")) fprintf(stderr,"FXFG_STOCK_RECEIPT %.9f\n",presented.presentedTime);
+        double time=presented.presentedTime;
+        if (streamFrame.layer) fxfg_session_receipt(streamFrame,"real",time);
+        if (!observe) return;
+        if (trace) fxfg_trace_event(trace,"stock_feedback",time,0);
+        BOOL shown = isfinite(time) && time > 0;
+        if (image && shown && !trace && getenv("WMTR_PRESENT_TRACE"))
+            fprintf(stderr,"FXFG_STOCK_RECEIPT %.9f\n",time);
         if (diagnostic) {
             atomic_fetch_add_explicit(acquired ? &acquiredCallbacks : &stockCallbacks, 1, memory_order_relaxed);
             if (shown)
