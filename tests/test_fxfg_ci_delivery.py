@@ -18,6 +18,11 @@ class Delivery(unittest.TestCase):
 
     def test_locked_guest_binding(self):
         guest = self.lock["guest"]
+        for version in (guest["componentVersion"], "0.1.0-beta.4"):
+            raw = ci.canonical(dict(self.release, componentVersion=version))
+            files = {**self.pin["files"], ci.LOCK: sha256(raw).hexdigest()}
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "Unexpected Guest"):
+                ci.validate_locks(dict(self.pin, files=files), self.lock, raw)
         for key in ("wineMetalPESHA256", "wineMetalELFSHA256", "componentVersion", "baseTool", "wineMetalSlots"):
             with self.subTest(key=key), self.assertRaises(ValueError):
                 ci.validate_locks(self.pin, dict(self.lock, guest=dict(guest, **{key: "invalid"})), self.raw)
@@ -63,7 +68,8 @@ class Delivery(unittest.TestCase):
         source = "e" * 40
         m = ci.manifest(source, self.release, self.lock["guest"], {ci.LOCK: self.raw})
         self.assertEqual(m["sourceCommit"], source)
-        self.assertEqual(m["version"], "0.1.0-beta.2")
+        self.assertEqual(m["version"], "0.1.0-beta.3")
+        self.assertEqual(m["guestRuntime"]["componentVersion"], "0.1.0-beta.2")
         self.assertEqual(m["architecture"], "arm64")
         self.assertEqual(m["channel"], "beta")
         self.assertEqual(m["renderExtent"], dict(width=1920, height=1080))

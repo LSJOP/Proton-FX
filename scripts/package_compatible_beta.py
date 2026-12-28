@@ -61,7 +61,9 @@ def validate_locks(pin, lock, release_bytes):
             and COMMIT.fullmatch(release["coreSource"]) and COMMIT.fullmatch(release["environmentCommit"]),
             "Release lock differs from Compatible source")
     guest = lock["guest"]
-    require(guest["componentVersion"] == release["componentVersion"]
+    # Beta.13 replaces only the host pair. Keep the deployed Guest receipt byte-identical.
+    require((release["componentVersion"], guest["componentVersion"]) == ("0.1.0-beta.3", "0.1.0-beta.2")
+            and files.get(DEPLOY) == "38f824aa5da6aa0992ab72e138117db48461ce8ee8038e74696662f27e5760d5"
             and guest["baseTool"] == "proton-fx-compatible-reclaim"
             and guest["schema"] == guest["windowProtocol"] == 1 and guest["wineMetalSlots"] == 147
             and set(guest["files"]) == GUEST_FILES and set(lock["layer"]) == RENDERER,
