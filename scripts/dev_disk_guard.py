@@ -71,7 +71,12 @@ def check_arguments(argv, disk, layer):
 # pathname. Keep system frameworks, drivers and normal per-user OS caches.
 # Only Apple's immutable ps can query process identity outside this extra
 # profile. The launcher, FX, VM worker and disk helpers all inherit it.
-POLICY = r"""
+VOLUMES = Path("/Volumes")
+# Keep the same mount and staging pattern for both writers. The profile's
+# regex dialect needs six explicit character classes for the random suffix.
+REPLACEMENT = rf"^{VOLUMES}/[^/]+/\.TemporaryItems/folders\.[0-9]+/TemporaryItems/NSIRD_"
+SUFFIX = "[a-zA-Z0-9]" * 6
+POLICY = rf"""
 (version 1)
 (allow default)
 (deny process-exec (literal "/usr/bin/open"))
@@ -79,17 +84,17 @@ POLICY = r"""
 (deny mach-lookup (global-name "com.apple.cfprefsd.agent") (global-name "com.apple.cfprefsd.daemon"))
 (deny file-read-data file-write*
   (require-all
-    (require-any (subpath "/Volumes") (subpath (param "DATA_VOLUMES")))
+    (require-any (subpath "{VOLUMES}") (subpath (param "DATA_VOLUMES")))
     (require-not (require-any (subpath (param "APP")) (subpath (param "FX"))
       (subpath (param "HOME")) (subpath (param "LOG")) (subpath (param "TMP"))
       (subpath (param "PAYLOAD")) (subpath (param "CONTROL"))
       (subpath (param "CAPTURE")) (literal (param "DISK"))
       (require-all
         (subpath (param "ATOMIC_ROOT"))
-        (regex #"^/Volumes/[^/]+/\.TemporaryItems/folders\.[0-9]+/TemporaryItems/NSIRD_FX Steam Launcher_[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9](/status\.json)?$"))
+        (regex #"{REPLACEMENT}FX Steam Launcher_{SUFFIX}(/status\.json)?$"))
       (require-all
         (subpath (param "BETA_ATOMIC_ROOT"))
-        (regex #"^/Volumes/[^/]+/\.TemporaryItems/folders\.[0-9]+/TemporaryItems/NSIRD_(HELLDIVERS 2 FX Launcher Beta|绝地潜兵2 FX启动器 Beta|絕地潛兵 2 FX 啟動器 Beta)_[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9](/(enabled|quality))?$"))))))
+        (regex #"{REPLACEMENT}(HELLDIVERS 2 FX Launcher Beta|绝地潜兵2 FX启动器 Beta|絕地潛兵 2 FX 啟動器 Beta)_{SUFFIX}(/(enabled|quality))?$"))))))
 (deny file-read* file-write*
   (require-all
     (regex #"\.[iI][mM][gG]$")
@@ -139,7 +144,7 @@ os.execve(cmd[0], cmd, dict(os.environ))
 def sandbox_command(*, root, app, fx, disk, layer, home, logs, temp, command,
                     identity, preflight=False, payload=None, state=None, capture=None):
     """Build the enforced exec. Called only after component and receipt checks."""
-    require(sys.platform == "darwin" and root.is_relative_to("/Volumes") and
+    require(sys.platform == "darwin" and root.is_relative_to(VOLUMES) and
             len(root.parts) >= 4 and canonical(root) == root, "external macOS DEV root required")
     local = root / ".local"
     # Direct FXFG clients can supply a separately verified, read-only host
