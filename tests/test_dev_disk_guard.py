@@ -94,6 +94,41 @@ class GuardTests(unittest.TestCase):
         with self.assertRaises(guard.Refused):
             self.args_for_launch()
 
+
+    @unittest.skipUnless(sys.platform == "darwin" and ROOT.is_relative_to("/Volumes") and (ROOT / ".local").is_dir(), "external Mac DEV required")
+    def test_private_host_and_control(self):
+        payload, state = self.base / "payload", self.base / "control"
+        for path in (payload, state):
+            path.mkdir(mode=0o700)
+        library = payload / "libwmtr_host.dylib"
+        inputs = payload / "FXFGInputs.metallib"
+        bad = payload / "steamos.img"
+        for path in (library, inputs, bad):
+            path.write_bytes(b"marker")
+        probe = '''import os,sys,errno
+for path in sys.argv[1:3]:
+    assert open(path,'rb').read()==b'marker'
+    try: os.open(path,os.O_WRONLY)
+    except OSError as error: assert error.errno==errno.EPERM
+    else: sys.exit(4)
+for mode in (os.O_RDONLY,os.O_WRONLY):
+    try: os.open(sys.argv[3],mode)
+    except OSError as error: assert error.errno==errno.EPERM
+    else: sys.exit(5)
+open(sys.argv[4],'xb').close()'''
+        args = ["/usr/bin/python3", "-IBS", "-c", probe, str(library), str(inputs), str(bad), str(state / "ready")]
+        self.worker.write_text("#!/bin/sh\nexec " + shlex.join(args) + "\n")
+        command = [str(self.worker), "--wmtr-lib", str(library)] + self.args
+        def launch():
+            return guard.sandbox_command(root=ROOT, app=self.fx, fx=self.fx, home=self.home, temp=self.home,
+                logs=self.home, layer=self.layer, disk=self.disk, identity=self.identity,
+                command=command, payload=payload, state=state)
+        subprocess.run(launch(), check=True, timeout=15, cwd=self.home)
+        self.assertTrue((state / "ready").is_file())
+        command[2] = str(inputs)
+        with self.assertRaises(guard.Refused):
+            launch()
+
     def args_for_launch(self):
         return guard.sandbox_command(root=ROOT, app=self.app, fx=self.fx, home=self.home, temp=self.home,
                                      logs=self.home, layer=self.layer, disk=self.disk, identity=self.identity,

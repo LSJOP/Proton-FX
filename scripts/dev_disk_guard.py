@@ -82,16 +82,18 @@ POLICY = r"""
     (require-any (subpath "/Volumes") (subpath (param "DATA_VOLUMES")))
     (require-not (require-any (subpath (param "APP")) (subpath (param "FX"))
       (subpath (param "HOME")) (subpath (param "LOG")) (subpath (param "TMP"))
-      (literal (param "DISK"))))))
+      (subpath (param "PAYLOAD")) (subpath (param "CONTROL"))
+      (subpath (param "CAPTURE")) (literal (param "DISK"))))))
 (deny file-read* file-write*
   (require-all
     (regex #"\.[iI][mM][gG]$")
     (require-not (literal (param "DISK"))) (require-not (literal (param "LAYER"))))
   (regex #"^/dev/r?disk[0-9]")
   (subpath (param "PREF")) (subpath (param "FXDATA"))
-  (subpath (param "NATIVE")) (subpath (param "BETA")))
+  (subpath (param "NATIVE")) (subpath (param "BETA"))
+  (subpath (param "STABLE_ID")) (subpath (param "BETA_ID")))
 (deny file-write* (literal (param "LAYER")) (subpath (param "APP"))
-  (subpath (param "FX")) (subpath "/Applications"))
+  (subpath (param "FX")) (subpath (param "PAYLOAD")) (subpath "/Applications"))
 (deny file-write-unlink file-write-mode (literal (param "DISK")))
 """
 
@@ -129,12 +131,17 @@ os.execve(cmd[0], cmd, dict(os.environ))
 
 
 def sandbox_command(*, root, app, fx, disk, layer, home, logs, temp, command,
-                    identity, preflight=False):
+                    identity, preflight=False, payload=None, state=None, capture=None):
     """Build the enforced exec. Called only after component and receipt checks."""
     require(sys.platform == "darwin" and root.is_relative_to("/Volumes") and
             len(root.parts) >= 4 and canonical(root) == root, "external macOS DEV root required")
     local = root / ".local"
-    for d in (home, logs, temp):
+    # Direct FXFG clients can supply a separately verified, read-only host
+    # payload and isolated control / measurement directories. The launcher
+    # always uses its own sealed payload and private home.
+    if any(x is not None for x in (payload, state, capture)):
+        require(app == fx, "external payload not allowed for launcher")
+    for d in filter(None, (home, logs, temp, payload, state, capture)):
         require(d.is_relative_to(local) and d != local and
                 private_directory(d).st_dev == identity[0], "invalid private directory")
     require(disk.is_relative_to(local) and fingerprint(disk) == identity, "stale DEV binding")
@@ -149,6 +156,14 @@ def sandbox_command(*, root, app, fx, disk, layer, home, logs, temp, command,
     if app == fx:
         require(executable == vendor, "not the bound FX executable")
         check_arguments(command, disk, layer)
+        if payload is not None:
+            host = payload / "libwmtr_host.dylib"
+            require(command.count("--wmtr-lib") == 1 and
+                    command[command.index("--wmtr-lib")+1:][:1] == [str(host)], "unbound WMTR host")
+            files[str(host)] = fingerprint(host)
+            inputs = payload / "FXFGInputs.metallib"
+            if inputs.exists() or inputs.is_symlink():
+                files[str(inputs)] = fingerprint(inputs)
     else:
         require(app.is_relative_to(local) and disk == home / "Library/Application Support/es.fxgam.steamac/steamos.img"
                 and command.count("-NativeDefaultFXPath") == 1 and
@@ -162,7 +177,10 @@ def sandbox_command(*, root, app, fx, disk, layer, home, logs, temp, command,
     support = library / "Application Support"
     params = dict(DATA_VOLUMES=Path("/System") / "Volumes" / "Data" / "Volumes",
                   APP=canonical(app), FX=canonical(fx), DISK=disk, LAYER=layer, HOME=home, LOG=logs, TMP=temp,
+                  PAYLOAD=payload or fx, CONTROL=state or home, CAPTURE=capture or logs,
                   PREF=library / "Preferences", FXDATA=support / "es.fxgam.steamac",
+                  STABLE_ID=support / "com.lsjop.helldivers2fx.native.phase1",
+                  BETA_ID=support / "com.lsjop.helldivers2fx.native.phase1.beta",
                   NATIVE=support / "Helldivers2FXLauncher", BETA=support / "Helldivers2FXLauncherBeta")
     spec = dict(control=str(control), files=files, command=command, preflight=preflight)
     args = ["/usr/bin/sandbox-exec"]
@@ -171,7 +189,7 @@ def sandbox_command(*, root, app, fx, disk, layer, home, logs, temp, command,
     return args + ["-p", POLICY, "/usr/bin/python3", "-IBS", "-c", ENTER, json.dumps(spec)]
 
 
-def execute(argv, home, temp, launcher=False, disk_id=None):
+def execute(argv, home, temp, launcher=False, disk_id=None, dev_domain=None):
     env = {k: os.environ[k] for k in ("USER", "LOGNAME", "LANG", "SHELL", "__CF_USER_TEXT_ENCODING") if k in os.environ}
     env.update(PATH="/usr/bin:/bin:/usr/sbin:/sbin", HOME=str(home), CFFIXED_USER_HOME=str(home),
                TMPDIR=str(temp) + "/")
@@ -180,7 +198,15 @@ def execute(argv, home, temp, launcher=False, disk_id=None):
         env.update(HD2FX_NATIVE_TEST_ROOT=str(home / "data"),
                    HD2FX_NATIVE_TEST_REQUIRED_DISK=f"{disk_id[0]}:{disk_id[1]}")
     else:
-        env.update(STEAMAC_DEFAULTS_DOMAIN="io.github.lsjop.protonfx.native",
+        if dev_domain is not None:
+            require(dev_domain.startswith("io.github.lsjop.protonfx.") and
+                    dev_domain.removeprefix("io.github.lsjop.protonfx.").isalnum(), "invalid DEV domain")
+            keys = {"WMTR_DRAWABLES", "WMTR_CALLSTATS_TRIGGER", "WMTR_CALLSTATS_POLL_MS"}
+            keys.update("PROTON_FX_FXFG_" + name for name in (
+                "BOUND_SESSION", "CONTROL", "FIXTURE_RATE", "IMAGE", "INPUT_LIBRARY",
+                "OFFSCREEN_REAL", "SESSION_KEY", "TRACE", "TRACE_ON_ONLY", "VENDOR"))
+            env.update({k: os.environ[k] for k in keys if k in os.environ})
+        env.update(STEAMAC_DEFAULTS_DOMAIN=dev_domain or "io.github.lsjop.protonfx.native",
                    STEAMAC_GAME_STATS_FILE=str(home / "Library/Application Support/Proton-FX/game-stats.json"),
                    STEAMAC_STREAM_DIR=str(home / "Library/Application Support/Proton-FX/stream"))
     os.chdir(home)
