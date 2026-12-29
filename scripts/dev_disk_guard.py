@@ -231,7 +231,10 @@ def execute(argv, home, temp, launcher=False, disk_id=None, dev_domain=None):
                 "BOUND_SESSION", "CONTROL", "FIXTURE_RATE", "IMAGE", "INPUT_LIBRARY",
                 "OFFSCREEN_REAL", "SESSION_KEY", "TRACE", "TRACE_ON_ONLY", "VENDOR"))
             env.update({k: os.environ[k] for k in keys if k in os.environ})
+        # GameStatsStore uses the bundled service when the override is empty.
+        # A nonempty URL that Foundation rejects keeps DEV sessions local.
         env.update(STEAMAC_DEFAULTS_DOMAIN=dev_domain or "io.github.lsjop.protonfx.native",
+                   STEAMAC_GAME_STATS_URL="https://[",
                    STEAMAC_GAME_STATS_FILE=str(home / "Library/Application Support/Proton-FX/game-stats.json"),
                    STEAMAC_STREAM_DIR=str(home / "Library/Application Support/Proton-FX/stream"))
     os.chdir(home)

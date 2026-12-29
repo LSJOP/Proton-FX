@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -76,6 +77,16 @@ class GuardTests(unittest.TestCase):
         # The macOS birth time is a launch requirement. Linux CI can
         # still exercise arguments, alias refusal and inode replacement.
         self.identity = guard.fingerprint(self.disk) if sys.platform == "darwin" else None
+
+    def test_dev_stats_stay_local(self):
+        with mock.patch.dict(os.environ, STEAMAC_GAME_STATS_URL="https://example.invalid"), \
+             mock.patch.object(os, "chdir"), mock.patch.object(os, "closerange"), \
+             mock.patch.object(os, "execve") as launch:
+            guard.execute(["fixture"], self.home, self.base)
+        env = launch.call_args.args[2]
+        self.assertEqual(env["STEAMAC_GAME_STATS_URL"], "https://[")
+        self.assertEqual(Path(env["STEAMAC_GAME_STATS_FILE"]),
+                         self.home / "Library/Application Support/Proton-FX/game-stats.json")
 
     def test_argv(self):
         guard.check_arguments(self.args, self.disk, self.layer)
