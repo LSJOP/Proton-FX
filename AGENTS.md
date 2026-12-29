@@ -6,6 +6,8 @@ For launcher features, fixes and optimizations, continue from the latest launche
 
 ## FX runtime binding
 
+Every FX-capable DEV or launcher test must follow the [mandatory DEV boundary](docs/environment/isolation.md#mandatory-dev-boundary). Enforce OS denial of the play disk throughout the process tree before any test client runs, including when every argument is lost. Require a verified private copy and direct execution. Missing or ambiguous inputs and unproven protection stop the test. Never probe the play disk or change its permissions, location, mount or FX defaults for testing.
+
 Use `.local/FX/FX Steam Launcher - Proton.app` through `scripts/boot-dev-offline.sh` with `.local/environments/DEV-NATIVE/steamos.img`. The sibling HD2 project owns `FX/FX Steam Launcher.app` and `Images/steamos.img`. Keep the vendor signature and Bundle ID. The Proton launch sets its own preference domain, private FX home and explicit disk, renderer and network settings.
 
 Before Guest writes, use `--verify-running` and check the authenticated Guest boot and private paths. Coordinate live VMs by checking process ownership and workload, and leave another project's running session alone. Keep BASELINE offline and immutable. DEV-LEGACY is an FX archive without a writable disk. Keep host-specific receipts, logs, app bundles, images, credentials and build output under ignored `.local`. See the [FX binding and development procedure](docs/environment/isolation.md).

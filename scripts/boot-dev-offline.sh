@@ -11,28 +11,6 @@ if [[ $# -gt 2 || ($# -eq 2 && ($1 != --verify-running || $2 != --online)) ||
     echo "Usage: bash scripts/boot-dev-offline.sh [--preflight|--online|--verify-running [--online]]" >&2
     exit 2
 fi
-python3 - "$disk" "$app" <<'PY'
-import json
-from pathlib import Path
-import stat
-import sys
-
-disk, app = map(Path, sys.argv[1:])
-receipt = json.loads(Path(".local/evidence/cow-receipt.json").read_text())
-matches = [item for item in receipt["images"] if item["path"] == str(disk)]
-info = disk.lstat()
-if (
-    len(matches) != 1
-    or disk.resolve() != disk
-    or app.resolve(strict=True) != app
-    or not stat.S_ISREG(info.st_mode)
-    or info.st_nlink != 1
-    or (info.st_dev, info.st_ino) != (matches[0]["device"], matches[0]["inode"])
-):
-    sys.exit("DEV image binding is absent or has changed")
-PY
-codesign --verify --strict \
-    -R='anchor apple generic and certificate leaf[subject.OU] = "V25VKGTW55" and identifier "es.fxgam.steamac"' "$app"
 executable="$app/Contents/MacOS/steamac-vm"
 layer="$app/Contents/Resources/steamac-layer.img"
 wmtr="$app/Contents/Frameworks/libwmtr_host.dylib"
@@ -44,7 +22,8 @@ for component in "$executable" "$layer" "$wmtr"; do
 done
 
 if [[ ${1:-} == --verify-running ]]; then
-    python3 - "$executable" "$disk" "$layer" "${2:-}" <<'PY'
+    /usr/bin/python3 -IB scripts/dev_disk_guard.py --verify-binding
+    /usr/bin/python3 -IB - "$executable" "$disk" "$layer" "${2:-}" <<'PY'
 import subprocess
 import sys
 
@@ -99,37 +78,26 @@ PY
     exit 0
 fi
 
-if [[ ${1:-} == --preflight ]]; then
-    echo "DEV image binding and FX signature verified."
-    exit 0
-fi
-if pgrep -x steamac-vm >/dev/null || pgrep -x gvproxy >/dev/null; then
-    echo "FX is active. Defer this VM boot until the host session is idle." >&2
-    exit 1
-fi
+guard=--preflight
 umask 077
 fx_home="$root/.local/config/fx-home"
 logs="$root/.local/logs"
 tmp="$root/.local/cache/tmp"
-mkdir -p "$fx_home/Library/Preferences" "$logs" "$tmp"
-for directory in "$fx_home" "$logs" "$tmp"; do
-    [[ $directory == "$(cd "$directory" && pwd -P)" ]] || exit 1
-done
+if [[ ${1:-} != --preflight ]]; then
+    if pgrep -x steamac-vm >/dev/null || pgrep -x gvproxy >/dev/null || pgrep -x gvproxy-eim >/dev/null; then
+        echo "FX is active. Defer this VM boot until the host session is idle." >&2
+        exit 1
+    fi
+    guard=--exec
+fi
 
-export STEAMAC_DEFAULTS_DOMAIN=io.github.lsjop.protonfx.native
-export STEAMAC_GAME_STATS_FILE="$fx_home/Library/Application Support/Proton-FX/game-stats.json"
-export STEAMAC_STREAM_DIR="$fx_home/Library/Application Support/Proton-FX/stream"
-export HOME="$fx_home" CFFIXED_USER_HOME="$fx_home" TMPDIR="$tmp"
-unset STEAMAC_VM_CHILD STEAMAC_RUN_DIR STEAMAC_NET_SOCK STEAMAC_BOOT STEAMAC_PROFILE_DRIVER
-/usr/bin/defaults write "$STEAMAC_DEFAULTS_DOMAIN" shareGameStats -bool false
-mkdir -p "$(dirname "$STEAMAC_GAME_STATS_FILE")"
 network=(--no-net)
 cpus=4
 if [[ ${1:-} == --online ]]; then
     network=(--gvproxy "$app/Contents/Resources/gvproxy" --perf-stats)
     cpus=8
 fi
-exec "$executable" \
+exec /usr/bin/python3 -IB scripts/dev_disk_guard.py "$guard" "$executable" \
     --disk "$disk" --disk "$layer:ro" \
     --no-share --no-share-library "${network[@]}" --no-ssh --no-lan-remote-play \
     --no-crash-reports --cpus "$cpus" --mem "${PROTON_FX_DEV_MEM_MIB:-6144}" --display 1920x1080 --refresh 120 \
