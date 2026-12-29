@@ -1,25 +1,34 @@
 # Runtime evidence and release acceptance
 
-Match the check to the change. Documentation, comments and UI work outside the runtime path need only relevant static or interface checks. Version changes need consistency checks. Packaging and independent modules need the affected pipeline or component probe. Substantive Proton, FEX, Wine, DXMT or game-launch work needs a targeted session on the affected DEV route through official Steam and EAC. For game launch and rendering, record the actual loaded components and reach the affected playable scenario. When exit handling changes, verify process termination, resource release and recovery of controls. Game errors confined to a requested exit need no investigation or rerun and do not block acceptance or release. Keep existing evidence private. Unconfirmed termination still protects active resources. Crashes during play and failures in launcher transactions remain in scope. For performance claims, use a matched comparison. Extend captures only to resolve a reproduced stall, variability or a material evidence gap.
+## Scope from launcher v1.6.4-beta.17
 
-Use the [launcher Beta baseline](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/BETA_DEVELOPMENT_RULES.md#开发与验收) for launcher integration. The [FXFG handoff](https://github.com/LSJOP/Proton-FX/blob/dev/fxfg/docs/handoff/README.md) records the released launcher, compatible payload and rollback. A Beta integration does not promote either repository to Stable or main.
+Follow [AGENTS.md](../../AGENTS.md) and the [shared acceptance matrix](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/BETA_DEVELOPMENT_RULES.md#开发与验收). Reuse valid results for the same affected inputs, target and conditions. Combine checks in one session when possible. Keep the existing Beta.16 acceptance and release process intact.
 
-Exercise the affected install, upgrade, relaunch or rollback path when the installer/replacement mechanism, package format, signing, integrity or asset selection, tool identity/path/permissions or configuration migration changes materially, or when user feedback or an explicit regression risk warrants it. Match retained evidence to the component inputs and DEV conditions. Stable release asset integrity checks always apply. Historical Levels 00–06 index evidence.
+| Change | Normal evidence |
+| --- | --- |
+| Documentation or rules | Consistency, scope and links only. No build or runtime. |
+| Launcher UI | Compile and inspect only affected views and interactions. |
+| Ordinary functionality | Targeted automated checks of changed behavior and failures. |
+| Graphics runtime | About 30 seconds of solo gameplay on the affected supported route. |
+| Frame-generation quality | 15–30 seconds of matched motion, occlusion and HUD inspection. |
+| Beta release | Necessary regressions, one real smoke test on the actual candidate and release integrity. |
+| Stable release | Core functionality, update and recovery mechanisms, and release integrity. |
+
+Expand regression only for major shared architecture changes, critical dependency upgrades, reproducing an actual fault or Stable release. Preserve valid tests, failures, blocked checks and evidence gaps. Do not rerun unchanged validations, replays or live sessions. No routine pre-1.14 FX, FXFG, frozen graphics paths, multi-generation migration matrix, historical screenshot source matching, mandatory Beta in-place upgrade, five-minute run or multiplayer requirement.
+
+For a material installer, packaging, migration, tool identity, permission, signing or recovery change, verify the affected transaction and its rollback. Retain existing component source, identity, architecture, ABI, checksum, signature and channel checks. A verified result can be reused only while its inputs and trust boundary hold. Exercise a real Beta in-place update only when that behavior changed materially or the user requests it, within the authorized scope.
 
 Apply the [mandatory DEV boundary](../environment/isolation.md#mandatory-dev-boundary) before boot, including independent denial of read and write on parameter loss. Confirm the DEV binding and isolation for writes. Use an authenticated serial console or SSH. Before a live Steam run, confirm account authorization, a recovery path and Cloud protection in the signed-in DEV client. Cloud has re-enabled at login in prior runs. Record runtime evidence with the relevant component fingerprints.
 
+For launch or rendering claims, verify the loaded components and reach the affected playable scenario through official Steam and game security checks. Keep synthetic probes, live results and release verification separate. Ignore errors confined to a requested exit. Verify process termination, resource release and control recovery before declaring exit. Preserve locks on uncertainty. Treat a crash during play or failed transaction as a failure.
+
 ## Performance comparisons
 
-| Baseline | Runtime |
-| --- | --- |
-| A | Original FX, historical playable Proton-JE and DX11/DXMT |
-| B | The named Compatible Stable release |
-| C | The candidate and its changed component fingerprints |
-| D | Native Experimental after official game acceptance |
+Use the [shared benchmark protocol](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/docs/testing/FX_BENCHMARK_PROTOCOL.md). Choose a matched supported control and the changed route only when making a comparison. Record the game build, effective tool and renderer, graphics settings, scene, display, resource limits and timing source. Compare only equivalent conditions and label confounds. Separate original, generated and actual display counts. Presentation latency does not measure input response.
 
-Use a retained run when component hashes, scene, resolution, graphics settings and relevant host conditions match. Otherwise collect the minimum matched pair. Prefer a stationary bridge window of roughly 30–60 seconds for frame-time or CPU changes. Use the observed growth or stall to choose a memory or exit window. Record average FPS, the reciprocal of mean slowest 1% frame times, P95 and P99 when the change affects rendering. Record CPU per core, Guest RSS/PSS and SwapPss, FX footprint, Metal allocation and host swap only when relevant. Align Guest and host samples by the observed event and time range. FX's compressed-memory counter belongs to the VM process and overlaps its footprint. Metal and shared-memory allocation counters can also overlap.
+Use actual frame intervals for 1% low and P99. Collect CPU, GPU, memory and swap only where relevant. Align events before comparing Host and Guest samples. Do not add overlapping physical, compressed and unified-memory counters. Report missing measurements as unknown. Retain failures separately from valid windows.
 
-Attribute candidate gains against B and cumulative gains against A only when the respective comparisons are valid. Report ARM gains from an independent architecture comparison in the same game scenario. Keep historical DX12-to-DX11 gains and probe-only results out of core release gains. If a comparison is missing, record the metric as unconfirmed.
+The dated measurements and historical commands below remain evidence for their original environments. They do not define a supported-version matrix, a default control group or a release checklist.
 
 ## Standalone Compatible · 2026-12-03
 
@@ -42,6 +51,8 @@ In an offline DEV fixture, the launcher worker deployed the staged private insta
 The launcher screenshots are isolated real App windows for the two planned states. The worker testing used serial with the bound DEV Guest. The App-to-Guest SSH flow, automatic package delivery to a fresh Guest, multiplayer and performance changes require separate evidence.
 
 ## Native smoke test
+
+The Native procedures and dated examples below document earlier experiments and their rollback. They are outside routine Beta.17 acceptance.
 
 Stage verified payloads in DEV-NATIVE after confirming the disk, authenticated session and isolated writable paths. Use the pinned FX ARM64EC Overlay with its `STEAMAC_DXMT_DIR` option and the Steam-provided Valve Proton ARM64 depot. Keep the existing JE mapping available for the historical DX11 recheck and restoration.
 
@@ -74,7 +85,7 @@ The real DEV tool was then disabled, removed from the compatibility-tools direct
 
 The [DXVK D3D11 triangle sample](https://github.com/doitsujin/dxvk-tests/blob/257d9e47c1e6092df1f5da4ab36367769cb13f35/d3d11/d3d11_triangle.cpp) renders through a Win32 swap chain. The project patch writes the result after 180 successful Presents or on a failed Present. It retains the sample's renderer. The [ARM64 build](https://github.com/LSJOP/Proton-FX/actions/runs/46481283132) produced x86-64 PE SHA-256 `2481dacb36cd57e4a314f341c198476956c228d1a0b2dbcfcd9e55218edeafbb`, which matched the downloaded executable.
 
-Reuse the bound offline Guest, ARM64 Runtime 4, signed 1.9.17 executor, experimental tool and independent probe prefix. Record the Present count, exit status, WMTR Host Executor drawable timestamps under `WMTR_PRESENT_TRACE=1`, and Wine, FEX and DXMT mappings. The readback log and the five-file [payload fingerprints](../research/native-payload-20261201.md) remain the baseline evidence.
+The recorded probe used the bound offline Guest, ARM64 Runtime 4, signed 1.9.17 executor, experimental tool and independent probe prefix. Record the Present count, exit status, WMTR Host Executor drawable timestamps under `WMTR_PRESENT_TRACE=1`, and Wine, FEX and DXMT mappings. The readback log and the five-file [payload fingerprints](../research/native-payload-20261201.md) remain the baseline evidence.
 
 On 2026-12-01 the reused probe exited 0 after 180 successful Presents. In the direct serial launch, the Host Executor logged 180 drawable callbacks and zero positive presentation timestamps. FX keeps the WMTR game layer hidden while Gamescope focuses Steam. A repeat with a temporary Gamescope ID for the probe window, on the game Xwayland display, recorded the FX focus transition and 174 positive drawable timestamps across the same 180 callbacks. The probe exited 0 and the original Gamescope focus order was restored.
 
