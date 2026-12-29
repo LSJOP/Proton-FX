@@ -42,7 +42,7 @@ jobs:
             pin=$(jq -er .coreSource manifests/fxfg-release.json)
             changed=$(git diff --name-only "$pin" HEAD -- fxfg patches/wmtr-fxfg-host.patch scripts/build_fxfg_host.sh 'tests/fxfg_*.m' 'tests/fxfg_*.c')
             if [[ "$changed" == fxfg/FXFGInputConvert.metal ]] &&
-               ! git diff --quiet "$BASE" HEAD -- fxfg/FXFGInputConvert.metal; then
+               ! git diff --quiet "$BASE" HEAD -- fxfg/FXFGInputConvert.metal scripts/build_fxfg_inputs.sh; then
               echo 'fxfg=true' >> "$GITHUB_OUTPUT"
               echo 'metal_only=true' >> "$GITHUB_OUTPUT"
               exit 0
@@ -115,7 +115,7 @@ jobs:
             xcodebuild -downloadComponent MetalToolchain
           fi
           out="$RUNNER_TEMP/fxfg-library"
-          PROTON_FX_BETA10=tail1121 bash scripts/build_fxfg_inputs.sh "$out" --metallib-only
+          bash scripts/build_fxfg_inputs.sh "$out" --route-b-library
           cd "$out"
           printf '%s\n' "$GITHUB_SHA" > SOURCE-COMMIT
           shasum -a 256 FXFGInputs.metallib SOURCE-COMMIT > SHA256SUMS

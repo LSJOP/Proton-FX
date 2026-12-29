@@ -4,6 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out=${1:?absolute output directory required}
 [[ $out == /* ]]
+# One shipping profile for both hosted arm64 and the Mac mini fallback.
+case ${2:-} in
+    --route-b-library) export PROTON_FX_BETA10=tail1121 ;;
+    "") ;;
+    *) echo "Unknown FXFG build mode" >&2; exit 2 ;;
+esac
 mkdir -p "$out"
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
@@ -20,7 +26,7 @@ if [[ ${PROTON_FX_BETA10:-} == compare1121 || ${PROTON_FX_BETA10:-} == repair112
     inputs+=("$scratch/audit.air")
 fi
 xcrun --sdk macosx metallib "${inputs[@]}" -o "$out/FXFGInputs.metallib"
-if [[ ${2:-} == --metallib-only ]]; then exit 0; fi
+if [[ ${2:-} == --route-b-library ]]; then exit 0; fi
 xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror \
     -framework Foundation -framework Metal -framework MetalFX \
     fxfg/FXFGOpticalFlow.m fxfg/FXFGTemporalInput.m fxfg/FXFGInterpolator.m \
