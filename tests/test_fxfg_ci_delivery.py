@@ -30,6 +30,14 @@ class Delivery(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 ci.validate_locks(dict(self.pin, files={**self.pin["files"], path: "0" * 64}), self.lock, self.raw)
 
+    def test_the_official_host_is_not_the_legacy_component_target(self):
+        plain = self.release["plainHost"]
+        for key in ("fxVersion", "fxBuild", "fxGitCommit", "officialWMTRSHA256", "layerSHA256"):
+            raw = ci.canonical(dict(self.release, plainHost={**plain, key: self.release.get(key)}))
+            pin = dict(self.pin, files={**self.pin["files"], ci.LOCK: sha256(raw).hexdigest()})
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "plain Compatible host"):
+                ci.validate_locks(pin, self.lock, raw)
+
     def test_wrong_source_and_data_commit(self):
         with patch.dict(ci.os.environ, {"GITHUB_SHA": "f" * 40}), patch.object(ci, "git", return_value=b"a" * 40):
             with self.assertRaisesRegex(ValueError, "checkout"):

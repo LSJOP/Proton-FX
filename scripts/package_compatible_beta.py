@@ -61,7 +61,14 @@ def validate_locks(pin, lock, release_bytes):
             and COMMIT.fullmatch(release["coreSource"]) and COMMIT.fullmatch(release["environmentCommit"]),
             "Release lock differs from Compatible source")
     guest = lock["guest"]
-    # Beta.15 replaces only the Metal library. Keep the deployed Guest receipt byte-identical.
+    # Beta.16 adds a plain Compatible installation path, with an independent
+    # publisher layer. The legacy Host and installed tool stay byte-identical.
+    plain = release.get("plainHost")
+    require(isinstance(plain, dict) and plain.get("fxVersion") == plain.get("fxBuild") == "1.14.0"
+            and plain.get("fxGitCommit") == "ccc8749936"
+            and plain.get("officialWMTRSHA256") == "64735b404391bb558d62c54462eedbb772fc625fd0377be700f39d5ab42494c6"
+            and plain.get("layerSHA256") == "075cfd4d81108d2e081ecd7981bdd8ebde6240ba4c42b1d164f03511eed8a7fe",
+            "Invalid plain Compatible host")
     require((release["componentVersion"], guest["componentVersion"]) == ("0.1.0-beta.5", "0.1.0-beta.2")
             and files.get(DEPLOY) == "38f824aa5da6aa0992ab72e138117db48461ce8ee8038e74696662f27e5760d5"
             and guest["baseTool"] == "proton-fx-compatible-reclaim"

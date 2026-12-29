@@ -162,6 +162,61 @@ class Provision(unittest.TestCase):
                 installer.build_base(root, root, {"installerSHA256": "0" * 64}, None)
             run.assert_not_called()
 
+    def test_official_layer_does_not_authorize_legacy_host(self):
+        import hashlib
+        proof = self.base / "renderer"
+        proof.write_bytes(b"verified")
+        pin = hashlib.sha256(b"verified").hexdigest()
+        installer.verify_layer(self.base, {"renderer": pin})
+        with self.assertRaises(installer.guest.Refused):
+            installer.verify_layer(self.base, {"renderer": "0" * 64})
+        self.assertEqual(set(installer.OFFICIAL_LAYER), set(installer.retained.SOURCES))
+        self.assertEqual(len(installer.OFFICIAL_LAYER), 5)
+        self.assertNotEqual(installer.OFFICIAL_LAYER, installer.retained.SOURCES)
+        self.assertNotIn(installer.BUNDLED_BASE, ci.compatible_lock()["baseInventorySHA256"].values())
+
+    def test_plain_check_cannot_arm_or_issue_a_guest_variant(self):
+        archive = self.base / "dispatch.pyz"
+        builder.build(archive, release=True)
+        inventory = ci.compatible_lock()["installedInventorySHA256"]
+        guest = installer.guest
+        with patch.object(installer.beta, "sealed", return_value=self.base), \
+                patch.object(guest, "check_boot"), patch.object(guest, "runtime", return_value=self.base), \
+                patch.object(installer, "snapshot"), patch.object(installer, "check_install") as check, \
+                patch.object(guest, "reconcile_prefix", return_value="ready"), \
+                patch.object(guest, "main", side_effect=AssertionError("FXFG dispatch")), \
+                patch.object(guest, "cache_dir", side_effect=AssertionError("FXFG cache")), \
+                patch.object(installer, "checked_variant", side_effect=AssertionError("FXFG variant")), \
+                patch.object(sys, "argv", [str(archive), "check-compatible", "boot", inventory]):
+            self.assertEqual(installer.main(), dict(boot="boot", inventory=inventory, prefix="ready"))
+            self.assertIs(check.call_args.args[-1], installer.OFFICIAL_LAYER)
+            sys.argv[-1] = "0" * 64
+            with self.assertRaises(guest.Refused):
+                installer.main()
+            check.assert_called_once()
+
+    def test_plain_prepare_preserves_existing_install_and_never_stages_a_variant(self):
+        guest = installer.guest
+        root = self.base / "compatibilitytools.d" / guest.TOOL
+        root.mkdir(parents=True)
+        lock = ci.compatible_lock()
+        pin = lock["installedInventorySHA256"]
+        with patch.object(installer, "verify_layer") as layer, patch.object(guest, "check_boot"), \
+                patch.object(guest, "runtime", return_value=self.base), patch.object(installer, "prepare_idle"), \
+                patch.object(installer, "snapshot", return_value=(123, b"original")), \
+                patch.object(installer, "check_install") as check, patch.object(installer.entry, "idle"), \
+                patch.object(guest, "title_idle"), patch.object(guest, "reconcile_prefix", return_value="ready"), \
+                patch.object(guest, "cache_dir", side_effect=AssertionError("FXFG cache")), \
+                patch.object(installer, "build_base", side_effect=AssertionError("redeployed")), \
+                patch.object(installer, "checked_variant", side_effect=AssertionError("FXFG variant")):
+            result = installer.prepare(root, None, "boot", pin, lock, {}, {}, self.base, plain=True)
+            self.assertEqual(result, dict(boot="boot", inventory=pin, prefix="ready"))
+            layer.assert_called_once_with(self.base, installer.OFFICIAL_LAYER)
+            self.assertEqual(check.call_count, 2)
+            self.assertTrue(all(c.args[-1] is installer.OFFICIAL_LAYER for c in check.call_args_list))
+            with self.assertRaises(guest.Refused):
+                installer.prepare(root, None, "boot", "0" * 64, lock, {}, {}, self.base, plain=True)
+
     def test_delivery_refuses_different_profile_and_stale_inventory(self):
         release = (ROOT / "manifests/fxfg-release.json").read_bytes()
         lock = ci.compatible_lock()

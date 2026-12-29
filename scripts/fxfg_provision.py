@@ -32,8 +32,22 @@ HELPERS = {"__main__.py", beta.LOCK, "fxfg_compatible.py", "fxfg_entry.py",
            "fxfg_beta9_layer.py", "release.json"}
 
 
-def verify_layer(layer):
-    for name, digest in retained.SOURCES.items():
+# The 1.14.0 contract admits only the ordinary Compatible tool. Its signed
+# layer is a host compatibility check, never the source of a mixed renderer.
+OFFICIAL_LAYER = {
+    "x86_64-unix/winemetal.so": "4e89e2573e4dcdf2670019073bd2ada0866dc79e62a70a4383187f0b090f275e",
+    "x86_64-windows/d3d10core.dll": "23e994ab575d45747bf903da5da5c284ca3fa20d61f5b48fdaaca5938c6ba476",
+    "x86_64-windows/d3d11.dll": "c7c3bf853a962f13c817c78e8e257d7870e035ba0f84c60411e7fc559fed1691",
+    "x86_64-windows/dxgi.dll": "0ed99b28561b5152674d44a975b1699414c63f8340e9e73538dee4cd50dbb2ec",
+    "x86_64-windows/winemetal.dll": "1f4e21db7ff766d7da849472594caa04fee64f842f41145b34fce138aafaeb30",
+}
+# The 53 base files from v0.3.2 with the exact five bundled Beta renderer files.
+# Keep this intermediate hash private to this build, never accept it on disk.
+BUNDLED_BASE = "65acf5344163f0bc9df847abf6cdb7776c7a66db08d8563040ca61a30cb59044"
+
+
+def verify_layer(layer, sources=retained.SOURCES):
+    for name, digest in sources.items():
         path = layer / name
         require(path.resolve(strict=True) == path and path.is_file() and 0 < path.stat().st_size <= 16 << 20)
         require(hashlib.sha256(path.read_bytes()).hexdigest() == digest)
@@ -69,8 +83,8 @@ def snapshot(root, lock):
     return st.st_dev, st.st_ino, st.st_ctime_ns, raw
 
 
-def check_install(layer, lock, root, entries):
-    retained.verify_retained(layer, lock, root, entries)
+def check_install(layer, lock, root, entries, sources=retained.SOURCES):
+    retained.verify_retained(layer, lock, root, entries, sources)
     template = root / "tool/files/share/default_pfx/drive_c/windows/system32/winemetal.dll"
     require(template.resolve(strict=True) == root / guest.LIB / guest.PE / "winemetal.dll")
     for name in ("run-proton-fx", "tool/proton", "tool/files/bin/wine",
@@ -92,7 +106,28 @@ def checked_variant(root, cache, digest, upload=None):
     return dest, data
 
 
-def build_base(candidate, upload, release, layer):
+def bundled_recipe(installer, lock):
+    # The signed installer's original recipe consumes the 1.12.1 layer.
+    # Give the same assembler a separate, fully pinned Beta build directory.
+    # Neither the original manifest nor the archive is edited.
+    recipe = installer.parent / "bundled"
+    recipe.mkdir(mode=0o700)
+    for name in ("assemble_compatible.py", "protonfx_version.py", "run-proton-fx",
+                 "compatible_profile.py", "VERSION"):
+        shutil.copy2(installer / name, recipe / name)
+    components = json.loads((installer / "compatible.json").read_bytes())
+    require(components["fx"]["dxmt_source_sha256"] == retained.SOURCES)
+    require(set(lock["layer"]) == set(OFFICIAL_LAYER))
+    components["fx"]["dxmt_source_sha256"] = {k: v["source"] for k, v in lock["layer"].items()}
+    for name in ("d3d11", "dxgi", "d3d10core"):
+        components["dxmt"][name + "_sha256"] = lock["layer"]["x86_64-windows/" + name + ".dll"]["installed"]
+    components["winemetal"]["unix_sha256"] = lock["layer"]["x86_64-unix/winemetal.so"]["installed"]
+    components["winemetal"]["pe_sha256"] = lock["layer"]["x86_64-windows/winemetal.dll"]["installed"]
+    (recipe / "compatible.json").write_text(json.dumps(components))
+    return recipe
+
+
+def build_base(candidate, upload, release, layer, bundled=None):
     # Reuse the signed upstream 0.3.2 installer with its own JE, RF and layer
     # checks. Never execute a module from the existing installation or cache.
     raw = guest.read(upload / "Compatible/installer.tar.gz", release["installerSHA256"], 4 << 20)
@@ -105,11 +140,12 @@ def build_base(candidate, upload, release, layer):
             require(all(m.isfile() or m.isdir() for m in tar.getmembers()))
             tar.extractall(temp, filter="data")
         installer, = Path(temp).iterdir()
+        recipe = bundled_recipe(installer, bundled) if bundled is not None else installer
         candidate.mkdir(mode=0o700)
         command = ("import sys; from pathlib import Path; sys.path.insert(0, str(Path.cwd())); "
                    "from assemble_compatible import assemble; assemble(*map(Path,sys.argv[1:]))")
         subprocess.run([sys.executable, "-I", "-B", "-c", command, candidate, archive, rf,
-                        layer, installer / "ntdll.so"], cwd=installer, timeout=140, check=True)
+                        layer, installer / "ntdll.so"], cwd=recipe, timeout=140, check=True)
 
 
 def replace_checked(root, incoming, previous, verify):
@@ -187,10 +223,14 @@ def prepare_idle():
             os.close(fd)
 
 
-def prepare(root, upload, boot, digest, lock, release, entries, layer):
+def prepare(root, upload, boot, digest, lock, release, entries, layer, *, plain=False):
     guest.check_boot(boot)
-    require(guest.contract(upload, digest) == lock["guest"])
-    verify_layer(layer)
+    sources = OFFICIAL_LAYER if plain else retained.SOURCES
+    if plain:
+        require(digest == lock["installedInventorySHA256"])
+    else:
+        require(guest.contract(upload, digest) == lock["guest"])
+    verify_layer(layer, sources)
     before = snapshot(root, lock)
     state = root.parent.parent / ("." + guest.TOOL)
     require(state.resolve() == state and root.parent.resolve() == root.parent)
@@ -206,13 +246,13 @@ def prepare(root, upload, boot, digest, lock, release, entries, layer):
         matched = False
         if before is not None and before[-1] is not None:
             try:
-                check_install(layer, lock, root, entries)
+                check_install(layer, lock, root, entries, sources)
                 matched = True
             except (OSError, guest.Refused):
                 pass
         backup = Path(tempfile.mkdtemp(dir=state, prefix="fxfg-original-"))
         candidate = backup / guest.TOOL
-        cache = guest.cache_dir()
+        cache = None if plain else guest.cache_dir()
         saved = None
         committing = False
         prefix = None
@@ -224,9 +264,10 @@ def prepare(root, upload, boot, digest, lock, release, entries, layer):
                 # Validate both the source and the installed form of all five
                 # renderer files before unpacking the much larger base.
                 list(beta.renderer(renderer, lock))
-                build_base(candidate, upload, release, layer)
+                build_base(candidate, upload, release, renderer if plain else layer, lock if plain else None)
                 info = json.loads(guest.read(candidate / entry.RECEIPT, limit=8192))
-                beta.assemble(candidate, info, lock, renderer)
+                assembly = dict(lock, baseInventorySHA256={"bundled": BUNDLED_BASE}) if plain else lock
+                beta.assemble(candidate, info, assembly, renderer)
                 for name, data in entries.items():
                     path = candidate / name
                     require(path.resolve() == path and path.parent == candidate)
@@ -234,22 +275,24 @@ def prepare(root, upload, boot, digest, lock, release, entries, layer):
                     path.chmod(0o755 if name == "run-proton-fx" else 0o600)
                     info["sha256"][name] = hashlib.sha256(data).hexdigest()
                 guest.atomic(candidate / entry.RECEIPT, info)
-                check_install(layer, lock, candidate, entries)
-            dest = cache / (guest.source_id(candidate) + "-" + digest)
-            if os.path.lexists(dest):
-                guest.private(dest)
-                try:
-                    checked_variant(candidate, cache, digest)
-                except (OSError, guest.Refused, ValueError, KeyError):
-                    saved = Path(tempfile.mkdtemp(dir=cache, prefix="retained-")) / "variant"
-                    dest.rename(saved)
-            _, data = checked_variant(candidate, cache, digest, upload)
+                check_install(layer, lock, candidate, entries, sources)
+            if not plain:
+                dest = cache / (guest.source_id(candidate) + "-" + digest)
+                if os.path.lexists(dest):
+                    guest.private(dest)
+                    try:
+                        checked_variant(candidate, cache, digest)
+                    except (OSError, guest.Refused, ValueError, KeyError):
+                        saved = Path(tempfile.mkdtemp(dir=cache, prefix="retained-")) / "variant"
+                        dest.rename(saved)
+                _, data = checked_variant(candidate, cache, digest, upload)
 
             def verify():
                 nonlocal prefix
                 guest.check_boot(boot)
-                check_install(layer, lock, root, entries)
-                checked_variant(root, cache, digest)
+                check_install(layer, lock, root, entries, sources)
+                if not plain:
+                    checked_variant(root, cache, digest)
                 # Last step inside the tool exchange. A failed Prefix check
                 # restores its prior files, then replace_checked reverts root.
                 prefix = guest.reconcile_prefix(root, root.parent.parent / guest.TITLE_DATA, repair=True)
@@ -273,6 +316,8 @@ def prepare(root, upload, boot, digest, lock, release, entries, layer):
             raise
         if not any(backup.iterdir()):
             backup.rmdir()
+        if plain:
+            return dict(boot=boot, inventory=digest, prefix=prefix)
         return dict(boot=boot, sha256=digest, files=data["files"], prefix=prefix)
 
 
@@ -286,6 +331,23 @@ def main():
         entries = {n: z.read(n) for n in z.namelist() if n not in HELPERS}
         release = json.loads(z.read("release.json"))
     layer = beta.sealed()
+    if verb in ("prepare-compatible", "check-compatible"):
+        # This route has no variant, session key, witness, image plug-in or arm operation.
+        boot, inventory = args[-2:]
+        guest.check_boot(boot)
+        require(inventory == lock["installedInventorySHA256"])
+        if verb == "prepare-compatible":
+            directory, _, _ = args
+            upload = guest.private(Path(directory))
+            require(upload.parent == guest.runtime())
+            return prepare(root, upload, boot, inventory, lock, release, entries, layer, plain=True)
+        require(len(args) == 2)
+        with guest.locked():
+            snapshot(root, lock)
+            check_install(layer, lock, root, entries, OFFICIAL_LAYER)
+            prefix = guest.reconcile_prefix(root, root.parent.parent / guest.TITLE_DATA)
+            guest.check_boot(boot)
+        return dict(boot=boot, inventory=inventory, prefix=prefix)
     if verb == "prepare":
         directory, boot, digest = args
         upload = guest.private(Path(directory))

@@ -19,7 +19,7 @@ SOURCES = {
 }
 
 
-def verify_retained(layer, lock, root, entries):
+def verify_retained(layer, lock, root, entries, sources=SOURCES):
     # Only the sealed layer changed. Never mix these five files into the
     # already verified Beta.1 inventory or use them for a fresh installation.
     info = json.loads(guest.read(root / ".proton-fx-compatible.json", limit=8192))
@@ -29,8 +29,8 @@ def verify_retained(layer, lock, root, entries):
         guest.read(root / name, pin, 256 << 20)
     for name, data in entries.items():
         require(guest.read(root / name, limit=2 << 20) == data)
-    require(set(lock["layer"]) == set(SOURCES))
-    for name, digest in SOURCES.items():
+    require(set(lock["layer"]) == set(sources))
+    for name, digest in sources.items():
         path = layer / name
         require(path.resolve(strict=True) == path and path.is_file() and 0 < path.stat().st_size <= 16 << 20)
         require(hashlib.sha256(path.read_bytes()).hexdigest() == digest)
