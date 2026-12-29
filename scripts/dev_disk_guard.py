@@ -89,7 +89,7 @@ POLICY = r"""
         (regex #"^/Volumes/[^/]+/\.TemporaryItems/folders\.[0-9]+/TemporaryItems/NSIRD_FX Steam Launcher_[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9](/status\.json)?$"))
       (require-all
         (subpath (param "BETA_ATOMIC_ROOT"))
-        (regex #"^/Volumes/[^/]+/\.TemporaryItems/folders\.[0-9]+/TemporaryItems/NSIRD_HELLDIVERS 2 FX Launcher Beta_[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9](/(enabled|quality))?$"))))))
+        (regex #"^/Volumes/[^/]+/\.TemporaryItems/folders\.[0-9]+/TemporaryItems/NSIRD_(HELLDIVERS 2 FX Launcher Beta|绝地潜兵2 FX启动器 Beta|絕地潛兵 2 FX 啟動器 Beta)_[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9](/(enabled|quality))?$"))))))
 (deny file-read* file-write*
   (require-all
     (regex #"\.[iI][mM][gG]$")

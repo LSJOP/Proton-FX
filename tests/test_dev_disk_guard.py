@@ -177,12 +177,17 @@ int main(int argc, char **argv) {
                        check=True, timeout=30)
         env = dict(HOME=str(self.home), CFFIXED_USER_HOME=str(self.home),
                    TMPDIR=str(self.home)+"/", PATH="/usr/bin:/bin")
-        for app, filename in (("FX Steam Launcher", "status.json"),
-                              ("HELLDIVERS 2 FX Launcher Beta", "enabled"),
-                              ("HELLDIVERS 2 FX Launcher Beta", "quality")):
-            with self.subTest(filename=filename):
+        # Bundle Display Name, including the localized forms used by the
+        # helper process. A name mismatch blocks the transition after admission.
+        cases = [("FX Steam Launcher", "status.json")]
+        for display in ("HELLDIVERS 2 FX Launcher Beta", "绝地潜兵2 FX启动器 Beta", "絕地潛兵 2 FX 啟動器 Beta"):
+            cases.extend([(display, "enabled"), (display, "quality")])
+        for app, filename in cases:
+            with self.subTest(app=app, filename=filename):
+                (self.home / filename).unlink(missing_ok=True)
                 (self.fx / "Contents/Info.plist").write_bytes(plistlib.dumps(dict(
                     CFBundleIdentifier="test.fx.atomic", CFBundleName=app,
+                    CFBundleDisplayName=app,
                     CFBundleExecutable="steamac-vm", CFBundlePackageType="APPL")))
                 cmd = shlex.join([str(self.worker), str(self.fallback), filename])
                 self.exe.write_text("#!/bin/sh\nexec " + cmd + "\n")
