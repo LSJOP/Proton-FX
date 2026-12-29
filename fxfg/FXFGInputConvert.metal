@@ -306,7 +306,10 @@ inline FXFGRepair fxfg_midpoint(texture2d<half> a,texture2d<half> b,
     }
     half neighbors=1-smoothstep(.10h,.37h,error*2.h);
     half support=max(neighbors,1-smoothstep(2.h,6.h,half(sqrt(delta))));
-    half agreement=max((1-smoothstep(.03h,.10h,mismatch))*mix(.45h,1.h,neighbors),
+    // Let a close point match through on thin moving edges, but only
+    // with the independent correspondence test above. Weaker matches
+    // still need the surrounding patch.
+    half agreement=max(1-smoothstep(.03h,.10h,mismatch),
                        neighbors*(1-smoothstep(.06h,.19h,mismatch)));
     half need=max(smoothstep(.025h,.125h,fxfg_dist(generated,estimate)),
                   1-smoothstep(.002h,.04h,fromCurrent));
@@ -343,14 +346,24 @@ fragment half4 fxfg_image_local_motion(float4 position [[position]],
     }
     if (change<.025h || (delta==0 && contrast>.075h)) return cur;
     if (edge==0 && dot(v,v)<4) return g;
+    if (edge==0 && dot(v,v)>=16) {
+        // A disoccluding edge can move past the four local taps. Look
+        // across the midpoint for a competing hypothesis. This is still
+        // the current field, never a presumed reverse flow.
+        float2 w=fxfg_vector(motion,z+.5f*v,hi);
+        if (all(isfinite(w)) && all(abs(w)<hi) && distance_squared(w,v)>4.f) {
+            edge=4; alt=w;
+        }
+    }
     half fromCurrent=fxfg_dist(g.rgb,cur.rgb);
     FXFGRepair local=fxfg_midpoint(a,b,motion,z,hi,v,g.rgb,fromCurrent);
     half3 color=mix(g.rgb,local.color,local.confidence);
-    if (edge>.5f) {
+    if (edge>0) {
         FXFGRepair side=fxfg_midpoint(a,b,motion,z,hi,alt,g.rgb,fromCurrent);
         // Keep each hypothesis separate through reprojection. The residual
         // weight (1 - local) * (1 - side) retains the MetalFX midpoint.
-        half s=side.confidence*smoothstep(.5h,4.h,half(edge));
+        // The cell boundary locates a candidate, not the physical edge.
+        half s=side.confidence;
         half l=local.confidence;
         color=g.rgb+(local.color-g.rgb)*(l*(1.h-.5h*s))+(side.color-g.rgb)*(s*(1.h-.5h*l));
     }
