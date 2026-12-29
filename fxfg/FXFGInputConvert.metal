@@ -412,7 +412,9 @@ template<typename T>
 kernel void fxfg_refine_impl(texture2d<half,access::read> a [[texture(0)]],
  texture2d<half,access::read> b [[texture(1)]],texture2d<T,access::read> m [[texture(2)]],
  texture2d<half,access::write> out [[texture(3)]],uint2 group [[threadgroup_position_in_grid]],
- uint tid [[thread_index_in_threadgroup]],uint2 p [[thread_position_in_grid]]) {
+ uint tid [[thread_index_in_threadgroup]],uint2 p [[thread_position_in_grid]],
+ uint waves [[simdgroups_per_threadgroup]]) {
+ (void)waves;
  threadgroup float2 neighbors[25],best;
  threadgroup uint support[25];
  constexpr bool direct=is_same_v<T,float>;
@@ -425,6 +427,24 @@ kernel void fxfg_refine_impl(texture2d<half,access::read> a [[texture(0)]],
     neighbors[tid]=float2(half2(m.read(at).xy));
  }
  threadgroup_barrier(mem_flags::mem_threadgroup);
+#ifdef FXFG_SPLIT_MATCH
+ if (direct && waves==1) {
+    // This direct group contains 32 threads. The same 3x3 supplies
+    // all four quadrants and nine of the center votes. If every
+    // competitor is within 4 px the center cannot be replaced, and
+    // none of the three competing quadrant costs can be admitted.
+    int2 tap=int2(tid%5,tid/5)-2;
+    float2 v=neighbors[12];
+    bool inside=all(abs(tap)<=1);
+    if (simd_all(!inside || distance_squared(neighbors[min(tid,24u)],v)<16.f)) {
+        for (uint i=tid;i<256;i+=32) {
+            uint2 xy=group*16+uint2(i%16,i/16);
+            if (xy.y<1080) out.write(half4(half2(v),0,1),xy);
+        }
+        return;
+    }
+ }
+#endif
  if(tid<25) {
     uint votes=0;
     for(uint i=0;i<25;i++) votes+=uint(distance_squared(neighbors[tid],neighbors[i])<=64);
@@ -490,10 +510,10 @@ kernel void fxfg_refine_impl(texture2d<half,access::read> a [[texture(0)]],
 }
 template [[host_name("fxfg_refine_motion")]]
 kernel void fxfg_refine_impl<half>(texture2d<half,access::read>,texture2d<half,access::read>,
-    texture2d<half,access::read>,texture2d<half,access::write>,uint2,uint,uint2);
+    texture2d<half,access::read>,texture2d<half,access::write>,uint2,uint,uint2,uint);
 #ifdef FXFG_SPLIT_MATCH
 template [[host_name("fxfg_refine_flat_vt")]]
 kernel void fxfg_refine_impl<float>(texture2d<half,access::read>,texture2d<half,access::read>,
-    texture2d<float,access::read>,texture2d<half,access::write>,uint2,uint,uint2);
+    texture2d<float,access::read>,texture2d<half,access::write>,uint2,uint,uint2,uint);
 #endif
 #endif
