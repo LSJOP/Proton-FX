@@ -20,6 +20,7 @@ if [[ ${PROTON_FX_BETA10:-} == compare1121 || ${PROTON_FX_BETA10:-} == repair112
     inputs+=("$scratch/audit.air")
 fi
 xcrun --sdk macosx metallib "${inputs[@]}" -o "$out/FXFGInputs.metallib"
+if [[ ${2:-} == --metallib-only ]]; then exit 0; fi
 xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror \
     -framework Foundation -framework Metal -framework MetalFX \
     fxfg/FXFGOpticalFlow.m fxfg/FXFGTemporalInput.m fxfg/FXFGInterpolator.m \

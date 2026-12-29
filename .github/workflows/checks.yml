@@ -20,6 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       fxfg: ${{ steps.scope.outputs.fxfg }}
+      metal_only: ${{ steps.scope.outputs.metal_only }}
       package: ${{ steps.scope.outputs.package }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -33,6 +34,20 @@ jobs:
           BASE: ${{ github.event.before }}
         run: |
           set -euo pipefail
+          # A shader-only push first produces the shipping metallib. The subsequent
+          # delivery pin packages it with the unchanged Host and Guest exactly once.
+          if [[ "$GITHUB_REF" == refs/heads/dev/fxfg && "$GITHUB_EVENT_NAME" == push ]] &&
+             git cat-file -e "$BASE^{commit}" 2>/dev/null &&
+             git diff --quiet "$BASE" HEAD -- manifests/compatible-beta-delivery.json manifests/fxfg-release.json; then
+            pin=$(jq -er .coreSource manifests/fxfg-release.json)
+            changed=$(git diff --name-only "$pin" HEAD -- fxfg patches/wmtr-fxfg-host.patch scripts/build_fxfg_host.sh 'tests/fxfg_*.m' 'tests/fxfg_*.c')
+            if [[ "$changed" == fxfg/FXFGInputConvert.metal ]] &&
+               ! git diff --quiet "$BASE" HEAD -- fxfg/FXFGInputConvert.metal; then
+              echo 'fxfg=true' >> "$GITHUB_OUTPUT"
+              echo 'metal_only=true' >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          fi
           # Do not re-export the same binary set for workflow, test or docs changes.
           if [[ -z "$BASE" ]] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null ||
              ! git diff --quiet "$BASE" HEAD -- . ':(exclude).github/' ':(exclude)tests/' ':(exclude,glob)**/*.md'; then
@@ -91,11 +106,34 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+      - name: Compile only the changed Route B library
+        if: needs.check.outputs.metal_only == 'true'
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          if ! xcrun --sdk macosx metal --version; then
+            xcodebuild -downloadComponent MetalToolchain
+          fi
+          out="$RUNNER_TEMP/fxfg-library"
+          PROTON_FX_BETA10=tail1121 bash scripts/build_fxfg_inputs.sh "$out" --metallib-only
+          cd "$out"
+          printf '%s\n' "$GITHUB_SHA" > SOURCE-COMMIT
+          shasum -a 256 FXFGInputs.metallib SOURCE-COMMIT > SHA256SUMS
+          shasum -a 256 -c SHA256SUMS
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: needs.check.outputs.metal_only == 'true'
+        with:
+          name: fxfg-inputs-arm64
+          path: ${{ runner.temp }}/fxfg-library
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: needs.check.outputs.metal_only != 'true'
         with:
           path: .local/build/fxfg-source-*/work/cache/dxmt
           key: fxfg-dxmt-source-v2
       - name: Check the pinned development host (compile and ABI exports only)
+        if: needs.check.outputs.metal_only != 'true'
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/fxfg-fixture"
@@ -103,11 +141,13 @@ jobs:
           xcrun lipo "${RUNNER_TEMP}/fxfg-fixture/libwmtr_host.dylib" -verify_arch arm64
           codesign --verify --strict "${RUNNER_TEMP}/fxfg-fixture/libwmtr_host.dylib"
       - name: Check bounded host trace without GPU execution
+        if: needs.check.outputs.metal_only != 'true'
         run: |
           xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror -I fxfg \
             -framework Foundation -framework QuartzCore -framework Metal fxfg/FXFGTrace.m tests/fxfg_trace.m -o "${RUNNER_TEMP}/fxfg_trace"
           "${RUNNER_TEMP}/fxfg_trace" "${RUNNER_TEMP}/fxfg-trace-fixture.jsonl"
       - name: Check resident exact-layer admission and receipt lifecycle without GPU execution
+        if: needs.check.outputs.metal_only != 'true'
         run: |
           xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror -I fxfg \
             -framework AppKit -framework QuartzCore fxfg/FXFGSessionReceipts.m tests/fxfg_session_receipts.m -o "${RUNNER_TEMP}/fxfg_session_receipts"
@@ -125,11 +165,13 @@ jobs:
           xcrun clang -std=c11 -Wall -Wextra -Werror -I fxfg tests/fxfg_dev_wine_pair.c -o "${RUNNER_TEMP}/fxfg_dev_wine_pair"
           "${RUNNER_TEMP}/fxfg_dev_wine_pair"
       - name: Check drawable ordering and original fallback without GPU execution
+        if: needs.check.outputs.metal_only != 'true'
         run: |
           xcrun clang -arch arm64 -mmacosx-version-min=26.0 -fobjc-arc -Wall -Wextra -Werror -I fxfg \
             -DCACurrentMediaTime=FXFGReplayClock -framework Foundation -framework QuartzCore -framework Metal fxfg/FXFGPresenter.m tests/fxfg_present_order.m -o "${RUNNER_TEMP}/fxfg_present_order"
           "${RUNNER_TEMP}/fxfg_present_order"
       - name: Compile and link the arm64 MetalFX fixture (no GPU execution)
+        if: needs.check.outputs.metal_only != 'true'
         run: |
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/fxfg-fixture"
@@ -151,7 +193,7 @@ jobs:
           # A tarball preserves the executable mode through the Actions artifact ZIP.
           tar -czf "${RUNNER_TEMP}/fxfg-arm64-compile-fixture.tar.gz" "${files[@]}" SHA256SUMS SOURCE-COMMIT FX-SOURCE README.txt
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/dev/dot' || github.ref == 'refs/heads/dev/fxfg')
+        if: needs.check.outputs.metal_only != 'true' && github.event_name == 'push' && (github.ref == 'refs/heads/dev/dot' || github.ref == 'refs/heads/dev/fxfg')
         with:
           name: fxfg-arm64-compile-fixture
           path: ${{ runner.temp }}/fxfg-arm64-compile-fixture.tar.gz
