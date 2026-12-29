@@ -73,7 +73,9 @@ class GuardTests(unittest.TestCase):
             default=str(self.fallback), unrelated=str(self.other), alias=str(self.alias),
             unapproved=str(self.unapproved), disk=str(self.disk), layer=str(self.layer), worker=str(self.worker))))
         self.args = ["--disk", str(self.disk), "--disk", str(self.layer) + ":ro"]
-        self.identity = guard.fingerprint(self.disk)
+        # The macOS birth time is a launch requirement. Linux CI can
+        # still exercise arguments, alias refusal and inode replacement.
+        self.identity = guard.fingerprint(self.disk) if sys.platform == "darwin" else None
 
     def test_argv(self):
         guard.check_arguments(self.args, self.disk, self.layer)
@@ -92,6 +94,9 @@ class GuardTests(unittest.TestCase):
         (self.home / "extra").unlink()
         self.disk.rename(self.home / "old")
         self.disk.write_bytes(b"fixture")
+        self.assertFalse(os.path.samefile(self.disk, self.home / "old"))
+        if sys.platform == "darwin":
+            self.assertNotEqual(guard.fingerprint(self.disk), self.identity)
         with self.assertRaises(guard.Refused):
             self.args_for_launch()
 
