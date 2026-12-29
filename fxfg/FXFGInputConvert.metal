@@ -345,6 +345,28 @@ fragment half4 fxfg_image_local_motion(float4 position [[position]],
         }
     }
     if (change<.025h || (delta==0 && contrast>.075h)) return cur;
+    // A moving high-contrast stroke can be narrower than a VT cell.
+    // Require both endpoints to corroborate a short translation and
+    // the facing inner samples to agree. Never blend conflicting axes.
+    if (delta>.47h && contrast>.2h && all(p>=4) && all(p+4<=limit)) {
+        half3 old=a.read(uint2(p)).rgb;
+        half3 value=g.rgb;
+        half confidence=0;
+        for (int i=0;i<4;i++) {
+            int2 d=taps[i];
+            half motionCost=max(fxfg_dist(cur.rgb,a.read(uint2(p+d)).rgb),
+                                fxfg_dist(old,b.read(uint2(p-d)).rgb));
+            half3 x=a.read(uint2(p+d/4)).rgb;
+            half3 y=b.read(uint2(p-d/4)).rgb;
+            half err=max(motionCost,fxfg_dist(x,y));
+            half weight=1.h-smoothstep(.02h,.125h,err);
+            if (weight>0) {
+                if (confidence>0 && fxfg_dist(value,x)>.1h) { confidence=0; break; }
+                if (weight>confidence) { confidence=weight; value=(x+y)*.5h; }
+            }
+        }
+        if (confidence>0) return half4(mix(g.rgb,value,confidence),g.a);
+    }
     if (edge==0 && dot(v,v)<4) return g;
     if (edge==0 && dot(v,v)>=16) {
         // A disoccluding edge can move past the four local taps. Look
