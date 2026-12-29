@@ -1,4 +1,4 @@
-# Corresponding source for bundled FXFG in HD2FXNative Beta.14
+# Corresponding source for bundled FXFG in HD2FXNative Beta.15
 
 Source for the bundled binaries follows. No user data or VM image is shipped.
 
@@ -39,8 +39,8 @@ Source for the bundled binaries follows. No user data or VM image is shipped.
   Uses BSD-3-Clause WMTR source from FX 62e3371f3ae2aaa0af12dec304e5cc14e105c345
   (provided in the source archive) with the Proton-FX WMTR patch and source
   additions at 127635eec3ec4494da3af9442dc71f20f45cb4ee, built by `scripts/build_fxfg_host.sh --check`.
-  The matching FXFGInputs.metallib uses the same revision with
-  `PROTON_FX_BETA10=tail1121 scripts/build_fxfg_inputs.sh`.
+  The matching FXFGInputs.metallib uses 6feee1f35b7f6264d1d69ad39fcc17ecc6083676 with
+  `bash scripts/build_fxfg_inputs.sh "$out" --route-b-library`.
   No FX stock dylib nor Apple framework is shipped in the FXFG payload;
   the host dispatches to the locally installed vendor library when required.
   See the FX upstream NOTICE for other source-component terms rather than
