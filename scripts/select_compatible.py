@@ -28,15 +28,54 @@ def helper():
     return runpy.run_path(str(FX / "steam-compat-default"))
 
 
+def mapping_input(fx, text):
+    # FX 1.14 passes the VDF parse result to both mapping helpers.
+    if not callable(fx.get("mappings")):
+        raise ValueError("Unsupported FX Steam mapping helper")
+    if callable(fx.get("set_mapping")):
+        return text
+    if not all(callable(fx.get(k)) for k in ("vdf_entries", "edit_mappings")):
+        raise ValueError("Unsupported FX Steam mapping helper")
+    return fx["vdf_entries"](text)
+
+
+def read_mappings(fx, text):
+    parsed = mapping_input(fx, text)
+    return fx["mappings"](parsed)
+
+
+def select_mapping(fx, text, tool):
+    parsed = mapping_input(fx, text)
+    current = fx["mappings"](parsed)
+    fields = {"name": tool, "config": "", "priority": "250"}
+    if callable(fx.get("set_mapping")):
+        updated = fx["set_mapping"](text, HD2, fields)
+    else:
+        present = HD2 in current
+        if present:
+            previous = current[HD2]
+            if not isinstance(previous, dict) or not isinstance(previous.get("name"), str):
+                raise ValueError("Unrecognized Steam compatibility mapping")
+            # edit_mappings only needs the new name. Preserve Steam's priority,
+            # config, other fields, other games and the user's wildcard mapping.
+            fields = {**previous, "name": tool}
+            if fields == previous:
+                return text
+        updated = fx["edit_mappings"](text, parsed, set(),
+                                      {HD2: tool} if present else {}, {} if present else {HD2: tool})
+    if read_mappings(fx, updated) != {**current, HD2: fields}:
+        raise ValueError("FX changed an unexpected Steam compatibility mapping")
+    return updated
+
+
 def select(steam, tool=None):
     fx = helper()
     config = steam / "config/config.vdf"
     if config.resolve() != config or config.stat().st_nlink != 1:
         raise ValueError("Unexpected Steam configuration path")
     before = config.read_text()
-    mapping = fx["mappings"](before).get(HD2)
     if not tool:
-        return {"mapping": mapping}
+        return {"mapping": read_mappings(fx, before).get(HD2)}
     require_steam_stopped()
     target = steam / "compatibilitytools.d" / tool
     if target.resolve() != target:
@@ -45,7 +84,7 @@ def select(steam, tool=None):
         check(target)
     elif not (target / "compatibilitytool.vdf").is_file() or not (target / "proton").is_file():
         raise ValueError("The original Proton-JE DXMT tool is unavailable")
-    after = fx["set_mapping"](before, HD2, {"name": tool, "config": "", "priority": "250"})
+    after = select_mapping(fx, before, tool)
     if after != before:
         with tempfile.NamedTemporaryFile(mode="w", dir=config.parent, delete=False) as staged:
             staged.write(after)
@@ -58,7 +97,7 @@ def select(steam, tool=None):
             path.replace(config)
         finally:
             path.unlink(missing_ok=True)
-    return {"mapping": fx["mappings"](config.read_text()).get(HD2)}
+    return {"mapping": read_mappings(fx, config.read_text()).get(HD2)}
 
 
 def main():

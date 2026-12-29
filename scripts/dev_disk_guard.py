@@ -94,6 +94,9 @@ POLICY = rf"""
         (regex #"{REPLACEMENT}FX Steam Launcher_{SUFFIX}(/status\.json)?$"))
       (require-all
         (subpath (param "BETA_ATOMIC_ROOT"))
+        (regex #"{REPLACEMENT}FX Steam Launcher_{SUFFIX}/game-stats\.json$"))
+      (require-all
+        (subpath (param "BETA_ATOMIC_ROOT"))
         (regex #"{REPLACEMENT}(HELLDIVERS 2 FX Launcher Beta|绝地潜兵2 FX启动器 Beta|絕地潛兵 2 FX 啟動器 Beta)_{SUFFIX}(/(enabled|quality))?$"))))))
 (deny file-read* file-write*
   (require-all
@@ -186,7 +189,7 @@ def sandbox_command(*, root, app, fx, disk, layer, home, logs, temp, command,
     import pwd
     library = Path(pwd.getpwuid(os.getuid()).pw_dir) / "Library"
     support = library / "Application Support"
-    # NSDataWritingAtomic stages the heartbeat and Beta switches on the destination
+    # NSDataWritingAtomic stages the heartbeat, launcher-bound game ledger and switches on the destination
     # volume. Scope these Foundation replacements to this uid.
     atomic_root = (Path(*root.parts[:3]) / ".TemporaryItems" /
                    f"folders.{os.getuid()}" / "TemporaryItems")

@@ -169,7 +169,7 @@ int main(int argc, char **argv) {
         }
         if (fopen(argv[1], "r") || errno != EPERM) return 44;
         // A different target under the same Foundation prefix is still
-        // outside the three approved atomic filenames.
+        // outside the approved atomic filenames.
         NSString *other = [@(getenv("HOME")) stringByAppendingPathComponent:@"other.json"];
         NSError *error = nil;
         if ([[NSData data] writeToFile:other options:NSDataWritingAtomic error:&error]) return 45;
@@ -184,7 +184,7 @@ int main(int argc, char **argv) {
                    TMPDIR=str(self.home)+"/", PATH="/usr/bin:/bin")
         # Bundle Display Name, including the localized forms used by the
         # helper process. A name mismatch blocks the transition after admission.
-        cases = [("FX Steam Launcher", "status.json")]
+        cases = [("FX Steam Launcher", "status.json"), ("FX Steam Launcher", "game-stats.json")]
         for display in ("HELLDIVERS 2 FX Launcher Beta", "绝地潜兵2 FX启动器 Beta", "絕地潛兵 2 FX 啟動器 Beta"):
             cases.extend([(display, "enabled"), (display, "quality")])
         for app, filename in cases:
