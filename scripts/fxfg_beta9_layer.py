@@ -19,7 +19,9 @@ SOURCES = {
 }
 
 
-def verify_retained(layer, lock, root, entries, sources=SOURCES):
+def verify_retained(layer, lock, root, entries, sources=None):
+    if sources is None:
+        sources = SOURCES
     # Only the sealed layer changed. Never mix these five files into the
     # already verified Beta.1 inventory or use them for a fresh installation.
     info = json.loads(guest.read(root / ".proton-fx-compatible.json", limit=8192))
