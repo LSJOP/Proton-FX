@@ -4,7 +4,7 @@ Match the check to the change. Documentation, comments and UI work outside the r
 
 Exercise the affected install, upgrade, relaunch or rollback path when the installer/replacement mechanism, package format, signing, integrity or asset selection, tool identity/path/permissions or configuration migration changes materially, or when user feedback or an explicit regression risk warrants it. Match retained evidence to the component inputs and DEV conditions. Stable release asset integrity checks always apply. Historical Levels 00–06 index evidence.
 
-Confirm the DEV binding and isolation for writes. Use an authenticated serial console or SSH. Before a live Steam run, confirm account authorization, a recovery path and Cloud protection in the signed-in DEV client. Cloud has re-enabled at login in prior runs. Record runtime evidence with the relevant component fingerprints.
+Apply the [mandatory DEV boundary](../environment/isolation.md#mandatory-dev-boundary) before boot, including independent denial of read and write on parameter loss. Confirm the DEV binding and isolation for writes. Use an authenticated serial console or SSH. Before a live Steam run, confirm account authorization, a recovery path and Cloud protection in the signed-in DEV client. Cloud has re-enabled at login in prior runs. Record runtime evidence with the relevant component fingerprints.
 
 ## Starting an authorized FXFG test
 

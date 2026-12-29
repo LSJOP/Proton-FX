@@ -6,6 +6,8 @@ data=$(cd .local && pwd -P)
 dev="$data/environments/DEV-NATIVE"
 app="$data/FX/FX Steam Launcher - FXFG 1.10.1.app"
 graphics=()
+vendor=
+
 profile=fxfg-1.10.1
 domain=io.github.lsjop.protonfx.fxfg
 receipt="$data/evidence/cow-receipt.json"
@@ -62,26 +64,21 @@ if [[ $# -gt 2 || ($# -eq 2 && ($1 != --verify-running || $2 != --online)) ||
     echo "Usage: bash scripts/boot-dev-offline.sh [--preflight|--online|--fxfg-fixture-30|--fxfg-fixture-60|--verify-running [--online]]" >&2
     exit 2
 fi
-python3 - "$disk" "$app" "$receipt" <<'PY'
+/usr/bin/python3 -IB - "$disk" "$app" "$receipt" <<'PYCODE'
 import json
 from pathlib import Path
-import stat
 import sys
+sys.path.insert(0, str(Path.cwd() / "scripts"))
+import dev_disk_guard as guard
 
-disk, app, receipt_path = map(Path, sys.argv[1:])
-receipt = json.loads(receipt_path.read_text())
-matches = [item for item in receipt["images"] if item["path"] == str(disk)]
-info = disk.lstat()
-if (
-    len(matches) != 1
-    or disk.resolve() != disk
-    or app.resolve(strict=True) != app
-    or not stat.S_ISREG(info.st_mode)
-    or info.st_nlink != 1
-    or (info.st_dev, info.st_ino) != (matches[0]["device"], matches[0]["inode"])
-):
-    sys.exit("DEV image binding is absent or has changed")
-PY
+disk, app, record = map(Path, sys.argv[1:])
+guard.canonical(app)
+guard.fingerprint(record)
+images = json.loads(record.read_bytes())["images"]
+target = [entry for entry in images if entry["path"] == str(disk)]
+guard.require(len(target) == 1, "missing or ambiguous CoW image")
+guard.check_disk(Path.cwd(), disk, target[0])
+PYCODE
 codesign --verify --strict \
     -R='anchor apple generic and certificate leaf[subject.OU] = "V25VKGTW55" and identifier "es.fxgam.steamac"' "$app"
 executable="$app/Contents/MacOS/steamac-vm"
@@ -222,24 +219,9 @@ PY
     exit 0
 fi
 
+guard_mode=--exec
 if [[ ${1:-} == --preflight ]]; then
-    echo "DEV image binding and FX signature verified."
-    exit 0
-fi
-# Stop for an active FX worker or a held DEV image, not desktop activity.
-if pids=$(/usr/bin/pgrep -x steamac-vm 2>&1); then
-    echo "Cannot start a second DEV VM: existing FX worker PID(s): $pids" >&2
-    exit 1
-elif [[ $? != 1 || -n $pids ]]; then
-    echo "Could not verify whether an FX worker is running." >&2
-    exit 1
-fi
-if disk_holders=$(/usr/sbin/lsof -n -t "$disk" 2>&1); then
-    echo "Cannot boot the bound DEV image: it is held by PID(s): $disk_holders" >&2
-    exit 1
-elif [[ $? != 1 || -n $disk_holders ]]; then
-    echo "Could not verify whether the bound DEV image is in use." >&2
-    exit 1
+    guard_mode=--preflight
 fi
 umask 077
 unset PROTON_FX_FXFG_CONTROL PROTON_FX_FXFG_VENDOR PROTON_FX_FXFG_FIXTURE_RATE
@@ -252,8 +234,10 @@ if [[ ${PROTON_FX_DEV_FXFG:-0} == 1 ]]; then
     codesign --verify --strict "$fxfg/libwmtr_host.dylib"
     export PROTON_FX_FXFG_VENDOR="$wmtr"
     export PROTON_FX_FXFG_CONTROL="$data/config/fxfg"
-    mkdir -p -m 700 "$PROTON_FX_FXFG_CONTROL"
-    test "$PROTON_FX_FXFG_CONTROL" = "$(cd "$PROTON_FX_FXFG_CONTROL" && pwd -P)"
+    if [[ $guard_mode == --exec ]]; then
+        mkdir -p -m 700 "$PROTON_FX_FXFG_CONTROL"
+        test "$PROTON_FX_FXFG_CONTROL" = "$(cd "$PROTON_FX_FXFG_CONTROL" && pwd -P)"
+    fi
     wmtr="$fxfg/libwmtr_host.dylib"
     if ((fixture)); then
         export PROTON_FX_FXFG_OFFSCREEN_REAL=1
@@ -261,7 +245,7 @@ if [[ ${PROTON_FX_DEV_FXFG:-0} == 1 ]]; then
         echo "FXFG controlled fixture only: do not run a game in this session." >&2
     fi
 fi
-if [[ ${PROTON_FX_BETA9:-} == fxfg || ${PROTON_FX_BETA9:-} == fxfg1111 || ${PROTON_FX_BETA10:-} == perf1121 || ${PROTON_FX_BETA10:-} == quality1121 || ${PROTON_FX_BETA10:-} == compare1121 || ${PROTON_FX_BETA10:-} == repair1121 || ${PROTON_FX_BETA10:-} == rebase1121 || ${PROTON_FX_BETA10:-} == split1121 || ${PROTON_FX_BETA10:-} == tail1121 ]]; then
+if [[ $guard_mode == --exec && -n ${vendor:-} ]]; then
     [[ ${PROTON_FX_FXFG_SESSION_KEY:-} =~ ^[0-9a-f]{64}$ ]] || exit 2
     # A fresh directory per worker prevents stale intent and claim reuse.
     PROTON_FX_FXFG_CONTROL=$(mktemp -d "$data/config/fxfg-beta9.XXXXXXXX")
@@ -285,15 +269,14 @@ export STEAMAC_GAME_STATS_FILE="$fx_home/Library/Application Support/Proton-FX/g
 export STEAMAC_STREAM_DIR="$fx_home/Library/Application Support/Proton-FX/stream"
 export HOME="$fx_home" CFFIXED_USER_HOME="$fx_home" TMPDIR="$tmp"
 unset STEAMAC_VM_CHILD STEAMAC_RUN_DIR STEAMAC_NET_SOCK STEAMAC_BOOT STEAMAC_PROFILE_DRIVER
-/usr/bin/defaults write "$STEAMAC_DEFAULTS_DOMAIN" shareGameStats -bool false
-mkdir -p "$(dirname "$STEAMAC_GAME_STATS_FILE")"
 network=(--no-net)
 cpus=4
 if [[ ${1:-} == --online ]]; then
     network=(--gvproxy "$app/Contents/Resources/gvproxy" --perf-stats)
     cpus=8
 fi
-exec "$executable" \
+exec /usr/bin/python3 -IB scripts/guard_fxfg_dev.py "$guard_mode" "$receipt" "$app" "$disk" "$fx_home" "$domain" \
+    "$executable" \
     --disk "$disk" --disk "$layer:ro" \
     --no-share --no-share-library "${network[@]}" --no-ssh --no-lan-remote-play \
     --no-crash-reports --cpus "$cpus" --mem "${PROTON_FX_DEV_MEM_MIB:-6144}" --display 1920x1080 --refresh 120 \
