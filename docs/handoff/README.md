@@ -1,5 +1,6 @@
 # Handoff
 
+- [Beta.15 candidate](fxfg.md#beta15) · launcher `c6f9c25`, build 2026122904, FXFG 0.1.0-beta.5, payload `3ef9ba9`. Keep the signed local package for the release decision.
 - [Published Beta.14](../../PROJECT_STATUS.md#launcher-beta14--fx-1121) · launcher build 2026122903, FXFG 0.1.0-beta.4, inventory `7161dc3`. #320 is retired. Use the [mandatory DEV boundary](../environment/isolation.md#mandatory-dev-boundary) before any cold launch.
 - [Published Beta.13 and rollback](../../PROJECT_STATUS.md#launcher-beta13--fx-1121) · launcher `dev/dot` from `d170214`, Proton-FX payload `121401a`, [Beta.12 rollback](../../PROJECT_STATUS.md#launcher-beta12--fx-1121). A3 and A4 remain frozen. See the [Beta acceptance rules](../testing/acceptance.md#fxfg-beta-core-gate).
 - [Beta.11 live evidence](../../PROJECT_STATUS.md#beta11--fx-1121--rollback) · rollback launcher `e33e00b` with the Beta.12 payload `3bac7c7`.

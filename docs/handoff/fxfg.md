@@ -2,6 +2,22 @@
 
 ## Current delivery
 
+<a id="beta15"></a>
+
+### Beta.15 candidate
+
+[Launcher c6f9c25](https://github.com/LSJOP/helldivers2-fx-launcher/commit/c6f9c251724b73a4a61f72c24f94c617867cdbde), build 2026122904, embeds FXFG 0.1.0-beta.5 and Compatible 0.3.3-beta.2. [Compatible #256](https://github.com/LSJOP/Proton-FX/actions/runs/52486938376) uses delivery commit `3ef9ba9` and the [macOS 26 Metal library from #254](https://github.com/LSJOP/Proton-FX/actions/runs/52484931131). The library SHA-256 starts with `ef67e5d9`. Keep the macOS 27 build and #255 out of delivery. All 34 payload files were checked. The Host and Guest executables remain byte-identical to Beta.14.
+
+Experimental Quality alone gained a competing local motion check on exposed edges (`c70bf72`), two-endpoint checks for thin strokes (`b9a3f76`) and a fast path when all nine votes preclude a quadrant override (`90290a7`). Keep the slow path, previous kernel, original-frame admission, history reset and fallback. The independent diagnostic host stays on the local research branch, with method and results at `7a8b5c1`.
+
+In one isolated M4 Pro session at 1080p and 120 Hz, the Quality generation command buffer median fell from 2.972 to 2.885 ms and from 2.970 to 2.886 ms across reversed 30-second pairs. P95 moved in opposite directions. All twelve paired five-second medians fell. Original FPS, 1% low, memory use and display timing showed no consistent improvement. End-to-end input latency was not measured. The second candidate window had six original-only intervals in two runs of two and four. Both recovered on the next pair. Keep the existing scheduler, WMTR waits and translation paths. Shared OFF and unchanged Performance provide context only.
+
+Each 15-second view yielded 51 same-input comparisons, with one side displayed. Stable edge drift over four codes fell from 0.277% to 0.263% and from 0.217% to 0.202%. Thin scrolling text can still worsen. Fast turns, cloth and occlusion remain imperfect. Six enable/disable cycles recovered real-only presentation. Three controlled sequences compared the metered build with the delivered library with no difference across 31,104,000 vectors or 24,883,200 post-pass RGB pixels.
+
+The final local DMG passed a one-click cold launch on a bound private CoW. The Quality interval recorded 193 strictly bracketed intermediate displays. OFF resumed original-only output. Its separate batch sample had 303 positive originals, 297 unique times, seven missing frame IDs, no time reversal and no generated frames. Reject that sample for continuous-frame or FPS claims. One deadline fallback was recorded across the full session. The game, FX, launcher, disk handles and listener were released. Steam Cloud stayed disabled. Private evidence remains in `.local/evidence/beta15/containment`. Await explicit publication authorization. To roll back, use the full [Beta.14 release](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.14), launcher `4db62d3` and payload `7161dc3`.
+
+### Published Beta.14
+
 [Beta.14 #320](https://github.com/LSJOP/helldivers2-fx-launcher/actions/runs/52375772658) is retired. [Proton-FX CI](https://github.com/LSJOP/Proton-FX/actions/runs/52368851847) verified the delivery lock `7161dc3`, host `127635e`, release lock `7de53df` and input `28757b9`. The launcher pins the Compatible artifact `18079344872` and its 34 entries. Only the Host, Metal library, release manifest and source notice differ from Beta.13. Reuse the whole Beta.13 app for rollback.
 
 Performance uses the calibrated flat motion grid. Quality alone uses local subpixel refinement. Consecutive reference reuse, constant-depth initialization, private VT warmup, shared reads and combined stock observers retain the prior fallbacks. In a single M4 Pro ship session, 30-second pairs reduced median generation GPU time from 6.533 to 5.713 ms in Performance, and 6.178 to 5.947 and 6.160 to 5.833 ms in Quality. Original GPU completion to display increased by 0.46–1.59 ms at the median. One fast-turn sample had two acquisition deadlines and a zero original display time. Keep the existing presenter and scheduling. The local research branch records results in `42e43a2` and contains the diagnostics only.

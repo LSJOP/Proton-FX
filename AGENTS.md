@@ -22,7 +22,7 @@ Use the existing historical CoW clone. Keep writable Steam tools, runtimes, pref
 
 Prefer GitHub Actions ARM64 builds. If an ARM64 job stays queued for over 10 minutes, switch automatically to the local Mac mini. Switch immediately if GitHub reports insufficient runner capacity or cancels the job for lack of resources. No additional permission is needed. Never resubmit the same build to compete for a runner. Start the local replacement, recheck both queues, and cancel only its exact duplicate if still unstarted. Protect unrelated work and completed outputs. Never clear storage or caches for runner shortages.
 
-Use the same frozen commit, pinned components, Release settings and architecture. Reuse verified dependencies, caches and completed stages. Record local toolchain and provenance. Serialize local builds with FX and game testing. Retain the same packaging, code signature, Beta update signing, integrity checks and applicable real acceptance. A verified local artifact can ship directly under existing Beta release authorization without a second cloud build. Preserve rollback and the independent Stable trust root. Do not add FXFG signing or manual approvals.
+Use the same frozen commit, pinned components, Release settings and architecture. Match deployment targets too. For the Route B Metal library, use `MACOSX_DEPLOYMENT_TARGET=26.0` in both environments and check the embedded AIR target against the component minimum. Reuse verified dependencies, caches and completed stages. Record local toolchain and provenance. Serialize local builds with FX and game testing. Retain the same packaging, code signature, Beta update signing, integrity checks and applicable real acceptance. A verified local artifact can ship directly under existing Beta release authorization without a second cloud build. Preserve rollback and the independent Stable trust root. Do not add FXFG signing or manual approvals.
 
 For Actions storage errors apply the [shared maintenance policy](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/docs/development/ACTIONS_MAINTENANCE.md) automatically across both repositories. Reclaim only verified obsolete artifacts or caches after protecting unique evidence and rollback inputs. Verify the remaining inventory before resuming unfinished work.
 
@@ -65,9 +65,10 @@ For launcher integration use the latest **launcher** `dev/dot` containing the re
 
 See the [FXFG Beta admission guide](docs/testing/acceptance.md#fxfg-beta-core-gate).
 Keep FXFG independently testable and versioned inside Proton-FX Compatible.
-Only the launcher's trusted CI, native code signing, notarization where used,
-and authenticated update channel distribute it. Bind the reviewed build source,
-architecture, version, ABI and complete SHA-256 inventory. Do not create an
+Distribute it through the launcher's verified cloud or local arm64 builds.
+Keep native app signing, notarization where used and authenticated updates.
+Bind the reviewed build source, architecture, version, ABI and complete
+SHA-256 inventory. Do not create an
 FXFG signer, owner intake, separate approval, download, update path or duplicate
 authorization. Keep CI checks out of the player workflow. Preserve window
 and process admission, active leases, safe fallback and transactional repairs.

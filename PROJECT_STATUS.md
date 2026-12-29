@@ -1,5 +1,9 @@
 # Project status
 
+## Launcher Beta.15 candidate · FX 1.12.1
+
+[Build 2026122904](https://github.com/LSJOP/helldivers2-fx-launcher/commit/c6f9c251724b73a4a61f72c24f94c617867cdbde) includes FXFG 0.1.0-beta.5 and Compatible 0.3.3-beta.2 from [3ef9ba9](https://github.com/LSJOP/Proton-FX/commit/3ef9ba9bc930290d1ce937b6a92b52853ba43987). [Two Quality comparisons and an isolated cold start](docs/handoff/fxfg.md#beta15) support the local edge changes and lower median GPU cost. The OFF window confirmed passthrough but had duplicate timestamps and gaps. Preserve the unchanged Presenter and full Beta.14 rollback. Beta.15 awaits release authorization.
+
 ## Launcher Beta.14 · FX 1.12.1
 
 [Beta.14](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.14) uses [4db62d3](https://github.com/LSJOP/helldivers2-fx-launcher/commit/4db62d36641ab7f587b97f53d2806e7b4efe1feb) (2026122903) and the [7161dc3 inventory](https://github.com/LSJOP/Proton-FX/actions/runs/52368851847) with FXFG 0.1.0-beta.4, Compatible 0.3.3-beta.2 and Guest 0.1.0-beta.2. Keep the payload binding at 2026122902. [Scoped results](docs/handoff/fxfg.md#current-delivery) support lower generation GPU time and less drift at stable edges. Original render rate, input latency and memory savings remain unproved. The replacement build passed a one-click bridge check under the inherited [DEV policy](docs/environment/isolation.md#mandatory-dev-boundary). #320 remains retired. Use the complete Beta.13 app to roll back.
