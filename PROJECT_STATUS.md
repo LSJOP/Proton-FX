@@ -1,5 +1,9 @@
 # Project status
 
+## FX 1.14.0 · DEV integration
+
+Compatible 0.3.3 uses the signed FX layer, the standard 54-file inventory and existing tool identity. The launcher controls selection and boot. Only FX owns MetalFX. The previous [Beta.16](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.4-beta.16) is published. The 0.3.3 local assembly and scoped tests passed. Live launcher acceptance is separate. Proton-FX Stable stays at v0.3.2.
+
 ## HELLDIVERS 2 bridge transition · 2026-12-12
 
 The first DEV capture used game build 27243501, the historical Proton-JE 11.0-20261014-3 DX11/DXMT tool and signed FX 1.9.17 with its original WMTR. Steam required a game update from 26568081. The loaded D3D11 and WineMetal hashes begin `139a2752b292` and `187eb37633f1`. The run used the existing 8-vCPU, 10-GiB online DEV profile at 120 Hz with FXFG off. EAC returned 301. Movement and Acquisitions worked, the Guest's stereo sink produced a non-silent signal, and the title returned to Steam after its normal window-close request. Steam recorded wrapper exit 0 and Cloud sync disabled at launch and exit.

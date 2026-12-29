@@ -55,7 +55,9 @@ def stage_native_dxmt(data, destination):
     check_machine(data, 0x8664, destination.name)
     if destination.parent.resolve() != destination.parent:
         raise ValueError("Unexpected DXVK directory")
-    # Match FX's legacy overlay: Proton loads these as native DXVK DLLs.
+    # The signed FX layer supplies Wine builtins. Proton expects native DXVK DLLs here.
+    if data[64:80] != b"Wine builtin DLL":
+        raise ValueError("Unexpected DXMT DLL format")
     destination.unlink(missing_ok=True)
     destination.write_bytes(data[:64] + bytes(16) + data[80:])
 
@@ -111,7 +113,7 @@ def assemble(stage, archive, rf, fx_payload, module):
     critical = [
         "run-proton-fx", "compatible_profile.py", "toolmanifest.vdf", "compatibilitytool.vdf",
         "tool/proton", "tool/version", "tool/files/bin/wine", "tool/files/bin/wineserver",
-        f"tool/{MODULE}", *(f"tool/{DXVK}/{name}.dll" for name in ("d3d11", "dxgi", "d3d10core")),
+        f"tool/{MODULE}", f"tool/{WINE}/x86_64-unix/winepulse.so", *(f"tool/{DXVK}/{name}.dll" for name in ("d3d11", "dxgi", "d3d10core")),
         *(f"tool/{WINE}/{name}" for name in ("x86_64-unix/winemetal.so", "x86_64-windows/winemetal.dll")),
         *(f"rf-fex/{name}" for name in components["fex"]["files"]),
     ]

@@ -31,15 +31,12 @@ class SteamMappingTests(unittest.TestCase):
 
         return {"vdf_entries": parse, "mappings": lambda parsed: parsed[0], "edit_mappings": edit}
 
-    def test_legacy_text_and_modern_parsed_api(self):
-        legacy = {"mappings": json.loads,
-                  "set_mapping": lambda s, k, fields: json.dumps({**json.loads(s), k: fields})}
-        for fx in (legacy, self.modern()):
-            with self.subTest(helper=tuple(fx)):
-                result = selector.select_mapping(fx, json.dumps(self.others), selector.TOOL_ID)
-                self.assertEqual(selector.read_mappings(fx, result), {**self.others, selector.HD2: self.standard})
-                restored = selector.select_mapping(fx, result, selector.JE)
-                self.assertEqual(selector.read_mappings(fx, restored)[selector.HD2]["name"], selector.JE)
+    def test_add_and_restore_title(self):
+        fx = self.modern()
+        result = selector.select_mapping(fx, json.dumps(self.others), selector.TOOL_ID)
+        self.assertEqual(selector.read_mappings(fx, result), {**self.others, selector.HD2: self.standard})
+        restored = selector.select_mapping(fx, result, selector.JE)
+        self.assertEqual(selector.read_mappings(fx, restored)[selector.HD2]["name"], selector.JE)
 
     def test_modern_name_change_preserves_custom_fields_and_round_trips(self):
         fx = self.modern()

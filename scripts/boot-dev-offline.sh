@@ -21,6 +21,14 @@ for component in "$executable" "$layer" "$wmtr"; do
     }
 done
 
+/usr/bin/python3 -IB - "$app/Contents/Info.plist" <<'PYVERSION'
+import plistlib, re, sys
+with open(sys.argv[1], 'rb') as info:
+    version = plistlib.load(info).get("CFBundleShortVersionString", "")
+if not re.fullmatch(r"[0-9]+(?:[.][0-9]+){1,3}", version) or tuple(map(int, version.split(".")))[:2] < (1, 14):
+    sys.exit("Update the private DEV copy to FX 1.14.0 or later before testing")
+PYVERSION
+
 if [[ ${1:-} == --verify-running ]]; then
     /usr/bin/python3 -IB scripts/dev_disk_guard.py --verify-binding
     /usr/bin/python3 -IB - "$executable" "$disk" "$layer" "${2:-}" <<'PY'

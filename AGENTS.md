@@ -9,7 +9,7 @@ Use `dev/core` for integration. Keep HELLDIVERS 2 FX Launcher separate on the la
 - Stop maintaining the FXFG performance and quality modes, motion estimation, Presenter, custom WMTR hooks and dedicated controls. Keep historical work in Git, research branches and existing release artifacts. Exclude it from routine development, builds and acceptance. Freeze A1, A3, A4, GPTK and related motion research.
 - Retain only compatibility components still needed by an active route. Confirm official coverage of affected launches, settings, Steam mappings, Prefix handling and recovery before removing redundant manual Proton-JE selection and associated deployment logic. A required JE input can remain after the selector goes away. Never remove a component still used by a running or supported configuration.
 - Remove obsolete branches, duplicate state, unused APIs, dependencies and tests specific to retired paths together. Hiding a control leaves the maintenance burden in place. Preserve required configuration migration and rollback without carrying an indefinite chain of migrations. Keep disk isolation, credentials, microphone permissions, component integrity and update signatures intact.
-- These decisions govern future work. Preserve the [Beta.16 candidate and its original rules](https://github.com/LSJOP/helldivers2-fx-launcher/blob/be1991bffa0902650bc27fa5787b74a6c9caa307/BETA_DEVELOPMENT_RULES.md), frozen inputs, acceptance and publication path. No change to Stable or public channels.
+- Preserve [Beta.16 and its original rules](https://github.com/LSJOP/helldivers2-fx-launcher/blob/be1991bffa0902650bc27fa5787b74a6c9caa307/BETA_DEVELOPMENT_RULES.md), frozen inputs, acceptance and published rollback assets.
 
 ## FX runtime binding
 

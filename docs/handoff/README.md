@@ -1,5 +1,7 @@
 # Handoff
 
+- [Compatible 0.3.3 · FX 1.14 integration](../../PROJECT_STATUS.md#fx-1140--dev-integration) · [authenticated launcher installation](../integration/launcher-integration.md) and rollback.
+
 ## HELLDIVERS 2 bridge transition
 
 - See the [DEV captures and Wine comparison](../../PROJECT_STATUS.md#helldivers-2-bridge-transition--2026-12-12). The stock renderer stayed CPU-active while DXMT workers slept during the reproducible exterior pause. The adaptive address-wake experiments passed the Wine sync suite and produced no measured reduction in the exterior gap. The reported 1–2 s interior stall and any shared root cause with the FXFG investigation remain open.
