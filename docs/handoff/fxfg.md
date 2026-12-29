@@ -4,7 +4,7 @@
 
 <a id="beta15"></a>
 
-### Beta.15 candidate
+### Published Beta.15
 
 [Launcher c6f9c25](https://github.com/LSJOP/helldivers2-fx-launcher/commit/c6f9c251724b73a4a61f72c24f94c617867cdbde), build 2026122904, embeds FXFG 0.1.0-beta.5 and Compatible 0.3.3-beta.2. [Compatible #256](https://github.com/LSJOP/Proton-FX/actions/runs/52486938376) uses delivery commit `3ef9ba9` and the [macOS 26 Metal library from #254](https://github.com/LSJOP/Proton-FX/actions/runs/52484931131). The library SHA-256 starts with `ef67e5d9`. Keep the macOS 27 build and #255 out of delivery. All 34 payload files were checked. The Host and Guest executables remain byte-identical to Beta.14.
 
@@ -14,7 +14,11 @@ In one isolated M4 Pro session at 1080p and 120 Hz, the Quality generation comma
 
 Each 15-second view yielded 51 same-input comparisons, with one side displayed. Stable edge drift over four codes fell from 0.277% to 0.263% and from 0.217% to 0.202%. Thin scrolling text can still worsen. Fast turns, cloth and occlusion remain imperfect. Six enable/disable cycles recovered real-only presentation. Three controlled sequences compared the metered build with the delivered library with no difference across 31,104,000 vectors or 24,883,200 post-pass RGB pixels.
 
-The final local DMG passed a one-click cold launch on a bound private CoW. The Quality interval recorded 193 strictly bracketed intermediate displays. OFF resumed original-only output. Its separate batch sample had 303 positive originals, 297 unique times, seven missing frame IDs, no time reversal and no generated frames. Reject that sample for continuous-frame or FPS claims. One deadline fallback was recorded across the full session. The game, FX, launcher, disk handles and listener were released. Steam Cloud stayed disabled. Private evidence remains in `.local/evidence/beta15/containment`. Await explicit publication authorization. To roll back, use the full [Beta.14 release](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.14), launcher `4db62d3` and payload `7161dc3`.
+The final local DMG passed a one-click cold launch on a bound private CoW. The Quality interval recorded 193 strictly bracketed intermediate displays. OFF resumed original-only output. Its separate batch sample had 303 positive originals, 297 unique times, seven missing frame IDs, no time reversal and no generated frames. Reject that sample for continuous-frame or FPS claims. One deadline fallback was recorded across the full session. The game, FX, launcher, disk handles and listener were released. Steam Cloud stayed disabled. Private evidence remains in `.local/evidence/beta15/containment`. [Beta.15](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.15) shipped with all 12 assets matching the accepted bytes. The Beta.14 client resolved the public signed update. To roll back, use the full [Beta.14 release](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.14), launcher `4db62d3` and payload `7161dc3`.
+
+### Beta.16 handoff
+
+Continue from the [launcher ledger](https://github.com/LSJOP/helldivers2-fx-launcher/blob/9328d0fbe043aca8026bfbf4da6ccf0233efa5db/docs/DEVELOPMENT_TASKS.md#beta16) and the unchanged Beta.15 timing baseline. Track original rendering performance, Presenter latency, GPU scheduling and memory management separately. Reproduce the passthrough gaps and repeated timestamps, short original-only bursts, uneven pacing, occlusion artifacts and scrolling text blur. Compare matched scenes on an isolated DEV image. A3, A4, DX12 and GPTK remain frozen.
 
 ### Published Beta.14
 

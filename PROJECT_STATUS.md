@@ -1,8 +1,8 @@
 # Project status
 
-## Launcher Beta.15 candidate · FX 1.12.1
+## Launcher Beta.15 · FX 1.12.1
 
-[Build 2026122904](https://github.com/LSJOP/helldivers2-fx-launcher/commit/c6f9c251724b73a4a61f72c24f94c617867cdbde) includes FXFG 0.1.0-beta.5 and Compatible 0.3.3-beta.2 from [3ef9ba9](https://github.com/LSJOP/Proton-FX/commit/3ef9ba9bc930290d1ce937b6a92b52853ba43987). [Two Quality comparisons and an isolated cold start](docs/handoff/fxfg.md#beta15) support the local edge changes and lower median GPU cost. The OFF window confirmed passthrough but had duplicate timestamps and gaps. Preserve the unchanged Presenter and full Beta.14 rollback. Beta.15 awaits release authorization.
+[Beta.15](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.1-beta.15) was published as a pre-release. [Build 2026122904](https://github.com/LSJOP/helldivers2-fx-launcher/commit/c6f9c251724b73a4a61f72c24f94c617867cdbde) includes FXFG 0.1.0-beta.5 and Compatible 0.3.3-beta.2 from [3ef9ba9](https://github.com/LSJOP/Proton-FX/commit/3ef9ba9bc930290d1ce937b6a92b52853ba43987). [Two Quality comparisons and an isolated cold start](docs/handoff/fxfg.md#beta15) support the local edge changes and lower median GPU cost. The OFF window confirmed passthrough but had duplicate timestamps and gaps. Preserve the unchanged Presenter and full Beta.14 rollback. [Beta.16](https://github.com/LSJOP/helldivers2-fx-launcher/blob/9328d0fbe043aca8026bfbf4da6ccf0233efa5db/docs/DEVELOPMENT_TASKS.md#beta16) tracks the remaining rendering, Presenter, scheduling, memory, stability and image quality work. A3, A4, DX12 and GPTK remain frozen.
 
 ## Launcher Beta.14 · FX 1.12.1
 
