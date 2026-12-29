@@ -83,7 +83,13 @@ POLICY = r"""
     (require-not (require-any (subpath (param "APP")) (subpath (param "FX"))
       (subpath (param "HOME")) (subpath (param "LOG")) (subpath (param "TMP"))
       (subpath (param "PAYLOAD")) (subpath (param "CONTROL"))
-      (subpath (param "CAPTURE")) (literal (param "DISK"))))))
+      (subpath (param "CAPTURE")) (literal (param "DISK"))
+      (require-all
+        (subpath (param "ATOMIC_ROOT"))
+        (regex #"^/Volumes/[^/]+/\.TemporaryItems/folders\.[0-9]+/TemporaryItems/NSIRD_FX Steam Launcher_[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9](/status\.json)?$"))
+      (require-all
+        (subpath (param "BETA_ATOMIC_ROOT"))
+        (regex #"^/Volumes/[^/]+/\.TemporaryItems/folders\.[0-9]+/TemporaryItems/NSIRD_HELLDIVERS 2 FX Launcher Beta_[a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9][a-zA-Z0-9](/(enabled|quality))?$"))))))
 (deny file-read* file-write*
   (require-all
     (regex #"\.[iI][mM][gG]$")
@@ -175,7 +181,18 @@ def sandbox_command(*, root, app, fx, disk, layer, home, logs, temp, command,
     import pwd
     library = Path(pwd.getpwuid(os.getuid()).pw_dir) / "Library"
     support = library / "Application Support"
-    params = dict(DATA_VOLUMES=Path("/System") / "Volumes" / "Data" / "Volumes",
+    # NSDataWritingAtomic stages the heartbeat and Beta switches on the destination
+    # volume. Scope these Foundation replacements to this uid.
+    atomic_root = (Path(*root.parts[:3]) / ".TemporaryItems" /
+                   f"folders.{os.getuid()}" / "TemporaryItems")
+    if app != fx or payload is not None:
+        info = private_directory(atomic_root)
+        require(info.st_dev == identity[0] and not info.st_mode & 0o077, "untrusted replacement directory")
+    else:
+        # A stock DEV boot needs no external Foundation exception.
+        atomic_root = home
+    params = dict(ATOMIC_ROOT=atomic_root, BETA_ATOMIC_ROOT=atomic_root if app != fx else home,
+                  DATA_VOLUMES=Path("/System") / "Volumes" / "Data" / "Volumes",
                   APP=canonical(app), FX=canonical(fx), DISK=disk, LAYER=layer, HOME=home, LOG=logs, TMP=temp,
                   PAYLOAD=payload or fx, CONTROL=state or home, CAPTURE=capture or logs,
                   PREF=library / "Preferences", FXDATA=support / "es.fxgam.steamac",

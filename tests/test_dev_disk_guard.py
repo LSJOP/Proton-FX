@@ -1,6 +1,7 @@
 """Byte-sized markers and a disposable process tree. Never start FX or a VM."""
 import json
 import os
+import plistlib
 from pathlib import Path
 import shlex
 import subprocess
@@ -143,6 +144,51 @@ open(sys.argv[4],'xb').close()'''
         self.assertEqual(trial.returncode, 0, trial.stderr[-900:])
         self.assertEqual(trial.stdout.splitlines(), ["worker protected", "worker protected", "parent protected"])
         self.assertEqual(self.fallback.read_bytes(), original)
+
+    @unittest.skipUnless(sys.platform == "darwin" and ROOT.is_relative_to("/Volumes") and (ROOT / ".local").is_dir(), "external Mac DEV required")
+    def test_heartbeat_atomic_replacement(self):
+        # Do not start FX. Its Foundation host timer replaces status.json,
+        # using a transient NSIRD directory on the destination volume.
+        source = self.base / "heartbeat.m"
+        source.write_text(r'''
+#import <Foundation/Foundation.h>
+#include <errno.h>
+int main(int argc, char **argv) {
+    @autoreleasepool {
+        if (argc != 3) return 45;
+        NSString *file = [@(getenv("HOME")) stringByAppendingPathComponent:@(argv[2])];
+        for (int i=0; i<2; ++i) {
+            NSData *data = [@(i ? "second" : "first") dataUsingEncoding:NSUTF8StringEncoding];
+            if (![data writeToFile:file options:NSDataWritingAtomic error:NULL]) return 42;
+            if (![data isEqualToData:[NSData dataWithContentsOfFile:file]]) return 43;
+        }
+        if (fopen(argv[1], "r") || errno != EPERM) return 44;
+        // A different target under the same Foundation prefix is still
+        // outside the three approved atomic filenames.
+        NSString *other = [@(getenv("HOME")) stringByAppendingPathComponent:@"other.json"];
+        NSError *error = nil;
+        if ([[NSData data] writeToFile:other options:NSDataWritingAtomic error:&error]) return 45;
+        if (error.code != NSFileWriteNoPermissionError) return 46;
+    }
+    return 0;
+}
+''')
+        subprocess.run(["xcrun", "clang", str(source), "-framework", "Foundation", "-o", str(self.worker)],
+                       check=True, timeout=30)
+        env = dict(HOME=str(self.home), CFFIXED_USER_HOME=str(self.home),
+                   TMPDIR=str(self.home)+"/", PATH="/usr/bin:/bin")
+        for app, filename in (("FX Steam Launcher", "status.json"),
+                              ("HELLDIVERS 2 FX Launcher Beta", "enabled"),
+                              ("HELLDIVERS 2 FX Launcher Beta", "quality")):
+            with self.subTest(filename=filename):
+                (self.fx / "Contents/Info.plist").write_bytes(plistlib.dumps(dict(
+                    CFBundleIdentifier="test.fx.atomic", CFBundleName=app,
+                    CFBundleExecutable="steamac-vm", CFBundlePackageType="APPL")))
+                cmd = shlex.join([str(self.worker), str(self.fallback), filename])
+                self.exe.write_text("#!/bin/sh\nexec " + cmd + "\n")
+                subprocess.run(self.args_for_launch(), check=True, timeout=15, env=env, cwd=self.home)
+                self.assertEqual((self.home / filename).read_bytes(), b"second")
+        self.assertEqual(self.fallback.read_bytes(), b"fixture")
 
     @unittest.skipUnless(sys.platform == "darwin" and ROOT.is_relative_to("/Volumes") and (ROOT / ".local").is_dir(), "external Mac DEV required")
     def test_no_policy_or_replaced_target(self):
