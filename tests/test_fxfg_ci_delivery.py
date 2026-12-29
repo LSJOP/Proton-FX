@@ -50,6 +50,14 @@ class Delivery(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     ci.read_payload(pin)
 
+    def test_library_matches_advertised_deployment_target(self):
+        good = b"MTLB...air64_v28-apple-macosx26.0.0"
+        ci.verify_binary("FXFGInputs.metallib", good)
+        newer = b"air64_v29-apple-macosx27.3.0"
+        for invalid in (b"MTLB", b"MTLB" + newer, good + newer, good.replace(b"26.0.0", b"26.1.0")):
+            with self.subTest(binary=invalid), self.assertRaises(ValueError):
+                ci.verify_binary("FXFGInputs.metallib", invalid)
+
     def test_reject_wrong_architecture(self):
         for path in (ci.HOST, "Guest/wrong.dll", "Guest/wrong.so", "FXFGInputs.metallib"):
             with self.subTest(path=path), self.assertRaises(ValueError):

@@ -107,6 +107,8 @@ jobs:
         with:
           persist-credentials: false
       - name: Compile only the changed Route B library
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "26.0"
         if: needs.check.outputs.metal_only == 'true'
         run: |
           set -euo pipefail

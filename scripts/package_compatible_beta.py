@@ -109,7 +109,11 @@ def verify_binary(name, data):
     elif name.endswith(".so"):
         valid = data[:7] == b"\x7fELF\x02\x01\x01" and data[16:20] == b"\x03\0\x3e\0"
     elif name.endswith(".metallib"):
-        valid = data[:4] == b"MTLB"
+        # Check each embedded AIR deployment target against minimumMacOS.
+        # A newer local SDK can otherwise raise the floor silently.
+        targets = re.findall(rb"air64(?:_v[0-9]+)?-apple-macosx([0-9]+[.][0-9]+(?:[.][0-9]+)?)", data)
+        valid = data[:4] == b"MTLB" and targets and all(
+            tuple(map(int, target.split(b"."))) <= (26, 0, 0) for target in targets)
     else:
         return
     require(valid, "Invalid architecture or file type: " + name)

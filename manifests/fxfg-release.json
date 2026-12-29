@@ -20,7 +20,7 @@
     "Compatible/renderer/x86_64-windows/d3d11.dll": "a16879942130a406d840b4e2e1cc9f61ff4c1d7238878f2e460d217510e4b5b2",
     "Compatible/renderer/x86_64-windows/dxgi.dll": "870781f7631ba0390cd0590d658f451796bd66e670ea951aca1ef71ee6809ac4",
     "Compatible/renderer/x86_64-windows/winemetal.dll": "8ee1d518f69cc7430e23d3ff231b43914a50fbc45d1def8eee84b1fea17dad22",
-    "FXFGInputs.metallib": "557029a02c947f1fc6899c89442c22d17e7b968af7bdd7f0aba3b7784b472d58",
+    "FXFGInputs.metallib": "ef67e5d9baf094964978cedb6d54a09d8b87ce96fa90740de7fe88a5a39858cc",
     "Guest/compatibility.json": "38f824aa5da6aa0992ab72e138117db48461ce8ee8038e74696662f27e5760d5",
     "Guest/dispatch.pyz": "cc928c0cdbdaa41924a994646e76945a587ae8361c58cfe4f321a2e6595362e9",
     "Guest/x86_64-unix/fxfg_window_v1.so": "18ff3d2de2161b4327f02c26ed3389a6acbaf5ba7f60dd73df65070e086a53c2",
