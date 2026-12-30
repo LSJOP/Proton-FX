@@ -80,20 +80,6 @@ def unrelated_wine(maps):
                 and wine.resolve() == wine and wine.with_name("ntdll.so").resolve() == wine.with_name("ntdll.so"))
 
 
-def idle():
-    for name in Path("/proc").glob("[0-9]*/comm"):
-        try:
-            if name.stat().st_uid == os.getuid():
-                comm = name.read_text().strip().lower()
-                if comm == "wine" and unrelated_wine((name.parent / "maps").read_text()):
-                    continue
-                require(comm not in {
-                    "reaper", "helldivers2.exe", "start_protected", "wineserver", "wineserver64",
-                    "wine", "wine64", "proton", "run-proton-fx"})
-        except (FileNotFoundError, ProcessLookupError):
-            continue
-
-
 def rename(root, candidate, flags):
     libc = ctypes.CDLL(None, use_errno=True)
     # Use RENAME_EXCHANGE (2) or RENAME_NOREPLACE (1) with AT_FDCWD.
@@ -119,19 +105,23 @@ def pending_wine():
             if name.stat().st_uid != os.getuid():
                 continue
             comm = name.read_text().strip().lower()
-            require(comm not in {"helldivers2.exe", "start_protected", "reaper", "proton",
-                                 "run-proton-fx", "wineserver", "wineserver64"})
-            if comm not in {"wine", "wine64"}:
+            require(comm not in {"helldivers2.exe", "start_protected", "reaper", "proton", "run-proton-fx"})
+            if comm not in {"wine", "wine64", "wineserver", "wineserver64", "winedevice.exe"}:
                 continue
             maps = (name.parent / "maps").read_text()
             if comm == "wine" and unrelated_wine(maps):
                 continue
-            require("/ntdll.so" in maps
-                    and "helldivers2.exe" not in maps.lower() and "start_protected_game.exe" not in maps.lower())
+            # Steam's wine64 loader can be visible before ntdll is mapped.
+            # Treat even an unclassified loader as busy until it actually exits.
+            require("helldivers2.exe" not in maps.lower() and "start_protected_game.exe" not in maps.lower())
             pending = int(name.parent.name)
         except (FileNotFoundError, ProcessLookupError):
             continue
     return pending
+
+
+def idle():
+    require(pending_wine() is None)
 
 
 def prepare_idle():
@@ -141,15 +131,9 @@ def prepare_idle():
     while True:
         # Recheck all processes after each exit. A different probe or
         # a game may have started while the installer was waiting.
-        try:
-            idle()
+        pid = pending_wine()
+        if pid is None:
             return
-        except Refused:
-            pid = pending_wine()
-            if pid is None:
-                # The process may already have gone between the scans.
-                idle()
-                return
         require(time.monotonic() < deadline and hasattr(os, "pidfd_open"))
         try:
             fd = os.pidfd_open(pid)

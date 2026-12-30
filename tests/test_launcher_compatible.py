@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import launcher_compatible as runtime
@@ -25,6 +25,41 @@ class LauncherCompatible(unittest.TestCase):
         self.sources = {"dxgi.dll": b"fresh", "d3d11.dll": b"official"}
         for name in self.sources:
             (self.bin / name).write_bytes(b"old")
+
+    def test_cold_boot_probe_is_busy_even_before_ntdll(self):
+        proc = self.steam / "5304"
+        proc.mkdir()
+        comm = proc / "comm"
+        maps = proc / "maps"
+        maps.write_text("0-1 r-xp 0 0 1 " + str(self.root / runtime.LIB / "i386-unix/wine64"))
+        with patch.object(Path, "glob", return_value=[comm]):
+            for name in ("wine64", "wine", "wineserver", "winedevice.exe"):
+                comm.write_text(name)
+                self.assertEqual(runtime.pending_wine(), 5304)
+                with self.assertRaises(runtime.Refused):
+                    runtime.idle()
+            maps.write_text("0-1 r-xp 0 0 1 /game/helldivers2.exe")
+            with self.assertRaises(runtime.Refused):
+                runtime.prepare_idle()
+            maps.write_text("")
+            comm.write_text("start_protected")
+            with self.assertRaises(runtime.Refused):
+                runtime.prepare_idle()
+
+    def test_prepare_rechecks_after_probe_and_refuses_timeout(self):
+        poller = Mock()
+        with patch.object(runtime.os, "pidfd_open", create=True, return_value=23), \
+             patch.object(runtime.os, "close") as close, patch.object(runtime.select, "poll", return_value=poller):
+            poller.poll.return_value = [(23, runtime.select.POLLIN)]
+            with patch.object(runtime, "pending_wine", side_effect=[5304, 5400, None]):
+                runtime.prepare_idle()
+            self.assertEqual(close.call_count, 2)
+            with patch.object(runtime, "pending_wine", side_effect=[5304, runtime.Refused]), self.assertRaises(runtime.Refused):
+                runtime.prepare_idle()
+            poller.poll.return_value = []
+            with patch.object(runtime, "pending_wine", return_value=5304), self.assertRaises(runtime.Refused):
+                runtime.prepare_idle()
+            self.assertEqual(close.call_count, 4)
 
     def test_repair_only_when_idle_and_only_tracked_dependencies(self):
         settings = self.data / "settings"
