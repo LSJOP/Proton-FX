@@ -2,7 +2,9 @@
 
 ## FX 1.14.0 · DEV integration
 
-Compatible 0.3.3 uses the signed FX layer, the standard 54-file inventory and existing tool identity. The launcher controls selection and boot. Only FX owns MetalFX. The previous [Beta.16](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.4-beta.16) is published. The 0.3.3 local assembly and scoped tests passed. Live launcher acceptance is separate. Proton-FX Stable stays at v0.3.2.
+[Launcher Stable v1.6.5](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.5) and [Beta.17](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.4-beta.17) use the same runtime sources and the same Compatible 0.3.3 installer from [f5a2ee1](https://github.com/LSJOP/Proton-FX/commit/f5a2ee1b8c98960f1e5a3a29fd499189ea110b5f). The launcher verifies the 54 pinned files and keeps the existing Steam tool and prefix identifiers. DX11 uses DXMT and Compatible by default. DX12 uses the stock JE tool. FX alone owns MetalFX, initially off. Proton-FX Stable remains v0.3.2.
+
+The [launcher record](https://github.com/LSJOP/helldivers2-fx-launcher/blob/main/docs/DEVELOPMENT_TASKS.md#beta17) separates isolated DEV gameplay, the matched DX11 sample and microphone signal, the short DX12 check and the final recorded-data replay. No multiplayer test was run. The launcher can roll back to [Stable v1.6.4](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.4) or [Beta.16](https://github.com/LSJOP/helldivers2-fx-launcher/releases/tag/v1.6.4-beta.16). Preserve the original tool, mapping, user settings and backups. Keep general presentation and frame generation work upstream.
 
 ## HELLDIVERS 2 bridge transition · 2026-12-12
 

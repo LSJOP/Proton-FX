@@ -1,6 +1,6 @@
 # Handoff
 
-- [Compatible 0.3.3 · FX 1.14 integration](../../PROJECT_STATUS.md#fx-1140--dev-integration) · [authenticated launcher installation](../integration/launcher-integration.md) and rollback.
+- [Compatible 0.3.3 and FX 1.14](../../PROJECT_STATUS.md#fx-1140--dev-integration) · [installation and recovery](../integration/launcher-integration.md) · [Stable v1.6.5 at e414035](https://github.com/LSJOP/helldivers2-fx-launcher/commit/e414035e0ca5e95d9caf986c7d97595bc59e0d66) · [Beta.17 at 2453cf7](https://github.com/LSJOP/helldivers2-fx-launcher/commit/2453cf7bcc6bbcc1e3984799a8b26bf97165511f).
 
 ## HELLDIVERS 2 bridge transition
 
