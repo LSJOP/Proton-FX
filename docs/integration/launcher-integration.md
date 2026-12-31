@@ -1,6 +1,6 @@
 # 绝地潜兵2 FX启动器 integration
 
-From launcher `v1.6.4-beta.17`, support FX 1.14.0 and later through the actual trusted interfaces and capabilities. Default to DX11 + DXMT, keep DX12 selectable through its verified route and let FX alone provide MetalFX, off by default. The launcher must not bundle or operate a second Presenter. Preserve [Beta.16](https://github.com/LSJOP/helldivers2-fx-launcher/blob/be1991bffa0902650bc27fa5787b74a6c9caa307/BETA_DEVELOPMENT_RULES.md) as accepted.
+Follow the [Stable development policy](../../AGENTS.md#stable-development). Retain the v1.6.5 baseline for rollback. Support FX 1.14.0 and later through verified trusted interfaces and capabilities. Default to DX11 + DXMT with Compatible 0.3.3 and use stock Proton-JE automatically for DX12. Keep DXMT MetalFX upscaling separate from Guest scaling. FX alone provides frame generation, initially off. The launcher must not bundle or operate a second Presenter.
 
 FX Steam Launcher provides the isolated Guest, Metal host service and signed read-only layer. Proton-FX Compatible provides a standard Steam tool, Wine, wineserver, RF FEX, DXMT and WineMetal. It applies the HELLDIVERS 2 launch profile inside the tool. The launcher reads and selects the AppID 553850 Steam mapping, deploys a verified local installer when supplied, and shows installation and runtime evidence.
 

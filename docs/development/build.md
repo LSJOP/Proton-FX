@@ -1,6 +1,6 @@
 # Native DXMT build
 
-For launcher `v1.6.4-beta.17` onward, follow [current scope](../../AGENTS.md) and [CI and artifact reuse](#ci-and-artifact-reuse). Build only necessary components for FX 1.14.0 or later. Historical Native recipes are retained for provenance. They do not require routine builds or testing against unsupported FX releases.
+For launcher integration, follow [Stable development](../../AGENTS.md#stable-development) and [CI and artifact reuse](#ci-and-artifact-reuse). Build only necessary components for FX 1.14.0 or later. Historical Native recipes are retained for provenance. They do not require routine builds or testing against unsupported FX releases.
 
 ## Historical Native recipe
 
@@ -35,7 +35,7 @@ The original [macOS 26 PE run](https://github.com/LSJOP/Proton-FX/actions/runs/4
 
 ## CI and artifact reuse
 
-Use existing Actions workflows and caches. Documentation and rules need only consistency checks. Do not trigger App or component builds for them. For other changes, select affected inputs, including real changes to a proposed merge result. Reuse identical signed, accepted artifacts and matching successful stages. Retire unused jobs, obsolete targets and duplicate compilation without discarding failure evidence or active coverage. Exclude the old FXFG payload, Presenter and dedicated tests from routine work starting at Beta.17. Keep Beta.16 and older artifacts available for their original use.
+Use existing Actions workflows and caches. Documentation and rules need only consistency checks. Do not trigger App or component builds for them. For other changes, select affected inputs, including real changes to a proposed merge result. Build one Stable candidate and sign each required artifact once. Reuse identical signed, accepted artifacts and matching successful stages. Skip parallel Beta builds and signing. Retire unused jobs, obsolete targets and duplicate compilation without discarding failure evidence or active coverage. Exclude the old FXFG payload, Presenter and dedicated tests from routine work. Retain historical release and rollback assets for both channels.
 
 Apply the [shared Actions policy](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/docs/development/ACTIONS_MAINTENANCE.md). Switch automatically to the local Mac mini after an ARM64 job has queued for more than 10 minutes, or immediately on confirmed runner shortage. Never submit a duplicate. Preserve the exact commit, locks, toolchain requirements, architecture, deployment target, configuration, signatures and verification. Do not add separate approvals or release gates.
 
@@ -86,4 +86,4 @@ Component workflows build and run in-job probes on standard hosted runners. The 
 
 Large component workflows run from `dev/core` for affected paths. Syncing verified inputs to `main` reuses those results. The public Compatible Wine job builds only the timed-wait candidate, reuses the pinned Proton-JE archive and the exact v0.3.1 Wine module for its control, and retains the candidate alongside its corresponding Wine source. DEV determines ARM64 FEX and game applicability before promotion.
 
-For a new Stable version, stage the validated Wine ELF, provenance, corresponding CI source archive and checksum list on the unpublished release draft. Push the matching immutable tag from main. The tag job verifies the ELF and source archive against the component lock, signs the checksums, uploads the five release assets and removes the temporary draft input before publication. The workflow verifies the published files via anonymous URLs. The release signer secret is scoped to the tag-only environment. Use the [acceptance guide](../testing/acceptance.md) to decide whether a runtime or upgrade check is needed for the affected release path.
+After explicit authorization to publish a new Proton-FX Stable version, stage the validated Wine ELF, provenance, corresponding CI source archive and checksum list on the unpublished release draft. Push the matching immutable tag from main. The tag job verifies the ELF and source archive against the component lock, signs the checksums, uploads the five release assets and removes the temporary draft input before publication. The workflow verifies the published files via anonymous URLs. The release signer secret is scoped to the tag-only environment. Use the [acceptance guide](../testing/acceptance.md) to decide whether a runtime or upgrade check is needed for the affected release path.

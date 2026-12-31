@@ -1,8 +1,8 @@
 # Runtime evidence and release acceptance
 
-## Scope from launcher v1.6.4-beta.17
+## Stable candidate scope
 
-Follow [AGENTS.md](../../AGENTS.md) and the [shared acceptance matrix](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/BETA_DEVELOPMENT_RULES.md#开发与验收). Reuse valid results for the same affected inputs, target and conditions. Combine checks in one session when possible. Keep the existing Beta.16 acceptance and release process intact.
+Follow [AGENTS.md](../../AGENTS.md) and the [shared acceptance matrix](https://github.com/LSJOP/helldivers2-fx-launcher/blob/dev/dot/BETA_DEVELOPMENT_RULES.md#开发与验收). Reuse valid results for the same affected inputs, target and conditions. Combine checks in one isolated DEV session when possible. Verify the Stable candidate directly. No Beta build, public prerelease, in-place Beta upgrade or separate Beta acceptance is required.
 
 | Change | Normal evidence |
 | --- | --- |
@@ -11,12 +11,11 @@ Follow [AGENTS.md](../../AGENTS.md) and the [shared acceptance matrix](https://g
 | Ordinary functionality | Targeted automated checks of changed behavior and failures. |
 | Graphics runtime | About 30 seconds of solo gameplay on the affected supported route. |
 | Frame-generation quality | 15–30 seconds of matched motion, occlusion and HUD inspection. |
-| Beta release | Necessary regressions, one real smoke test on the actual candidate and release integrity. |
-| Stable release | Core functionality, update and recovery mechanisms, and release integrity. |
+| Stable candidate | Core functionality, signed updates, component integrity and applicable upgrade and recovery checks. |
 
-Expand regression only for major shared architecture changes, critical dependency upgrades, reproducing an actual fault or Stable release. Preserve valid tests, failures, blocked checks and evidence gaps. Do not rerun unchanged validations, replays or live sessions. No routine pre-1.14 FX, FXFG, frozen graphics paths, multi-generation migration matrix, historical screenshot source matching, mandatory Beta in-place upgrade, five-minute run or multiplayer requirement.
+Expand regression only for specific risks from the change, missing evidence or reproducing an actual fault. Preserve valid tests, failures, blocked checks and evidence gaps. Do not rerun unchanged validations, replays or live sessions. Skip pre-1.14 FX, retired FXFG and frozen graphics paths, multi-generation migration replays, historical screenshot source matching, mandatory five-minute runs and multiplayer.
 
-For a material installer, packaging, migration, tool identity, permission, signing or recovery change, verify the affected transaction and its rollback. Retain existing component source, identity, architecture, ABI, checksum, signature and channel checks. A verified result can be reused only while its inputs and trust boundary hold. Exercise a real Beta in-place update only when that behavior changed materially or the user requests it, within the authorized scope.
+For a material installer, packaging, migration, tool identity, permission, signing or recovery change, verify the affected transaction and its rollback. Retain existing component source, identity, architecture, ABI, checksum, signature and channel checks. A verified result can be reused only while its inputs and trust boundary hold.
 
 Apply the [mandatory DEV boundary](../environment/isolation.md#mandatory-dev-boundary) before boot, including independent denial of read and write on parameter loss. Confirm the DEV binding and isolation for writes. Use an authenticated serial console or SSH. Before a live Steam run, confirm account authorization, a recovery path and Cloud protection in the signed-in DEV client. Cloud has re-enabled at login in prior runs. Record runtime evidence with the relevant component fingerprints.
 
@@ -52,7 +51,7 @@ The launcher screenshots are isolated real App windows for the two planned state
 
 ## Native smoke test
 
-The Native procedures and dated examples below document earlier experiments and their rollback. They are outside routine Beta.17 acceptance.
+The Native procedures and dated examples below document earlier experiments and their rollback. They are outside routine Stable acceptance.
 
 Stage verified payloads in DEV-NATIVE after confirming the disk, authenticated session and isolated writable paths. Use the pinned FX ARM64EC Overlay with its `STEAMAC_DXMT_DIR` option and the Steam-provided Valve Proton ARM64 depot. Keep the existing JE mapping available for the historical DX11 recheck and restoration.
 
